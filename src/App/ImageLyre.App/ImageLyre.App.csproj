@@ -26,8 +26,9 @@
 
   <ItemGroup>
     <!--
-      启动链与桌面入口：CLI 直接使用 Bootstrap 的 Host 构建器与 HostPlan；桌面分支只转交 Presentation.Desktop，
-      欢迎窗、槽位、取壳与 PresentationPlan 都在 L5 工程里。
+      启动链与桌面入口：CLI 直接使用 Bootstrap 的 Host 构建器与 HostPlan，并且需要治理、菜单注册表与壳契约
+      来完成 `plugins`/`platform` 两条无界面命令；桌面分支只转交 Presentation.Desktop，
+      欢迎窗、槽位、取壳与 PresentationPlan 都在 L5 工程里。CLI 需要的这三项引用不构成桌面编排回流。
     -->
     <ProjectReference Include="..\ImageLyre.Bootstrap\ImageLyre.Bootstrap.csproj" />
     <ProjectReference Include="..\ImageLyre.Presentation.Desktop\ImageLyre.Presentation.Desktop.csproj" />
