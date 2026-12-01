@@ -751,7 +751,7 @@ public sealed record RestrictedModeStatus(
 
 ### 5.10 发行清单与受限模式
 
-最小发行清单落在 `src/App/ImageLyre.App/release.manifest.json`，由 csproj 以 `Content` 加 `CopyToOutputDirectory=PreserveNewest` 复制到输出目录，字段为 `schema`（`lyre.release-manifest/v1`）、`requiredContracts`（每项含契约全名与原因）、`officialPlugins`（**每个宿主都必须存在的**官方插件 Id 数组；界面类 Feature 只随桌面宿主出现，不登记在这里）；schema 落在 `docs/spec/cli/schemas/lyre.release-manifest.v1.schema.json`。清单只登记「必须存在的能力」与「每个宿主都该有的插件身份」，不复制插件元数据，避免第二份真源。
+最小发行清单落在 `src/App/ImageLyre.App/release.manifest.json`，由 csproj 以 `Content` 加 `CopyToOutputDirectory=PreserveNewest` 复制到输出目录，字段为 `schema`（`lyre.release-manifest/v1`）、`requiredContracts`（每项含契约全名与原因）、`officialPlugins`（发行时由宿主扫描到的官方插件 Id 数组；CLI 与桌面按 CLI 契约共用同一插件集，因此包含界面 Feature，M1 的 `--plugins` 过渡开关仍走 headless 子集、不参与治理比对）；schema 落在 `docs/spec/cli/schemas/lyre.release-manifest.v1.schema.json`。清单只登记「必须存在的契约」与「官方插件身份」，不复制插件元数据，避免第二份真源。
 
 清单缺失或格式非法时产生 `manifest.invalid` 诊断，应用照常启动；此时无法判断哪些能力是必需的，因此**不据此进入受限模式**，只在诊断里说明清单不可用。受限判定只看 `requiredContracts` 中是否有契约在快照里找不到提供方，命中即 `Restricted` 并列出缺失契约名；`officialPlugins` 里有 Id 缺席时产生 `manifest.mismatch` 诊断，但不改变受限状态，因为「官方插件缺席」与「必需能力缺失」是两件事。受限的呈现是两处：壳的状态栏右侧临时消息区改为受限提示，治理面板顶部列出缺失能力与建议动作；应用仍可用，降低的是能力而不是可用性。
 

@@ -43,6 +43,8 @@
     <ProjectReference Include="..\..\Infrastructure\Contracts\ImageLyre.Shell.Contracts\ImageLyre.Shell.Contracts.csproj" />
     <!-- 菜单注册表是宿主级基础设施（与本地化同类），App 创建实例并在容器里注册同一份给壳与 Feature 使用。 -->
     <ProjectReference Include="..\..\Infrastructure\ImageLyre.Shell.Menus\ImageLyre.Shell.Menus.csproj" />
+    <!-- 治理实例与失败采集在 App 与 CLI 共用，T06 只注册服务，不把治理实现塞进 Bootstrap。 -->
+    <ProjectReference Include="..\..\Infrastructure\ImageLyre.Governance\ImageLyre.Governance.csproj" />
   </ItemGroup>
 
   <!--

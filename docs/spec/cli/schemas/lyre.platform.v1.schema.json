@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lyre.platform/v1",
+  "title": "ImageLyre 平台能力矩阵 v1",
+  "description": "lyre platform 的 data 形状；传输在 lyre.cli/v1 信封内。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["os", "capabilities", "capturedAt"],
+  "properties": {
+    "os": { "type": "string", "enum": ["Windows", "MacOS", "Linux", "Unknown"] },
+    "capabilities": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["capability", "supported"],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "enum": [
+              "SystemTray", "OSCredentials", "OSNotifications", "FileAssociations",
+              "UrlSchemes", "SingleInstance", "AutoUpdate", "CrashDump"
+            ]
+          },
+          "supported": { "type": "boolean" }
+        }
+      }
+    },
+    "capturedAt": { "type": "string", "format": "date-time" }
+  }
+}

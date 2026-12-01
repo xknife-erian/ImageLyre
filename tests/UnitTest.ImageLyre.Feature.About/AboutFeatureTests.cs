@@ -43,6 +43,9 @@ public sealed class AboutFeatureTests
         item.TitleKey.Should().Be(AboutStringKeys.MenuAbout);
         item.Order.Should().Be(0);
         item.Invoke.Should().NotBeNull();
+        item.CommandId.Should().Be("lyre.help.about");
+        item.Gesture.Should().Be("F1");
+        item.IsEnabled.Should().BeTrue();
     }
 
     [Fact(DisplayName = "2.停止后帮助菜单与关于项一并撤销")]

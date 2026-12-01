@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Reflection;
+using System.Text.Json;
 using Cangming.PicoPlugins;
 using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
@@ -7,7 +8,12 @@ using ImageLyre.App.Localization;
 using ImageLyre.App.Startup;
 using ImageLyre.Bootstrap;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Governance;
+using ImageLyre.Contracts.Platform;
+using ImageLyre.Governance;
 using ImageLyre.Localization;
+using ImageLyre.Shell.Contracts.Menus;
+using ImageLyre.Shell.Menus;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ImageLyre.App.Cli;
@@ -98,6 +104,8 @@ public static class CliHost
             {
                 StartupCommand.Version => await WriteVersionAsync(output),
                 StartupCommand.Plugins => await WritePluginsAsync(output, error, cancellationToken),
+                StartupCommand.PluginsCommand => await WritePluginsCommandAsync(output, error, options.Text, cancellationToken),
+                StartupCommand.Platform => await WritePlatformCommandAsync(output, error, options.Text, cancellationToken),
                 StartupCommand.Help => await WriteHelpAsync(output),
                 StartupCommand.Invalid => await WriteInvalidAsync(options, error),
                 _ => throw new ArgumentOutOfRangeException(nameof(options), options.Command, "未知的启动命令。"),
@@ -133,15 +141,7 @@ public static class CliHost
     /// </remarks>
     private static async Task<int> WritePluginsAsync(TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
-        using var loggerFactory = new StderrLoggerFactory(error);
-        var localization = new LocalizationService();
-        localization.AddSource(new AppStringSource());
-
-        await using BootstrapHost host = await BootstrapHost.StartAsync(
-            loggerFactory,
-            HostMode.Headless,
-            services => services.AddSingleton<ILocalizationService>(localization),
-            cancellationToken);
+        await using BootstrapHost host = await StartCliBootstrapAsync(error, HostMode.Headless, cancellationToken);
 
         IImmutableList<IPicoPlugin> plugins = host.PluginManager.Plugins;
         int featureCount = 0;
@@ -167,6 +167,193 @@ public static class CliHost
         // ponytail: 插件清单是纯文本，G2 的插件面板会替换这里的呈现方式；替换时保留 Id、名称、状态与 Feature 四个字段。
         return ExitSuccess;
     }
+
+    /// <summary>启动 CLI 宿主的 Bootstrap，并注册治理、清单与失败采集。</summary>
+    /// <param name="error">诊断流，日志工厂把 Error 复制进治理 sink。</param>
+    /// <param name="mode">插件扫描模式；新命令用 Desktop 保持与桌面同一插件集，但不初始化 UI。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>已启动且治理快照已刷新的宿主。</returns>
+    private static async Task<BootstrapHost> StartCliBootstrapAsync(
+        TextWriter error,
+        HostMode mode,
+        CancellationToken cancellationToken)
+    {
+        var sink = new GovernanceDiagnosticSink();
+        var loggerFactory = new GovernanceLoggerFactory(new StderrLoggerFactory(error), sink);
+        var localization = new LocalizationService();
+        localization.AddSource(new AppStringSource());
+        var menus = new MenuRegistry();
+        ReleaseManifestReadResult manifest = ReleaseManifestReader.Read(
+            Path.Combine(AppContext.BaseDirectory, "release.manifest.json"));
+
+        BootstrapHost host = await BootstrapHost.StartAsync(
+            loggerFactory,
+            mode,
+            services =>
+            {
+                services.AddSingleton<ILocalizationService>(localization);
+                services.AddSingleton<IMenuRegistry>(menus);
+                services.AddSingleton<IGovernanceDiagnosticSink>(sink);
+                services.AddSingleton(manifest);
+                services.AddSingleton<IPluginGovernance>(provider => new PluginGovernance(
+                    provider.GetRequiredService<IPluginManager>(),
+                    sink,
+                    manifest.Manifest,
+                    manifest.Diagnostic));
+            },
+            cancellationToken);
+
+        host.Services.GetRequiredService<IPluginGovernance>().Refresh();
+        return host;
+    }
+
+    /// <summary>输出治理快照：默认 JSON 信封，<c>--text</c> 输出人读文本。</summary>
+    private static async Task<int> WritePluginsCommandAsync(
+        TextWriter output,
+        TextWriter error,
+        bool text,
+        CancellationToken cancellationToken)
+    {
+        await using BootstrapHost host = await StartCliBootstrapAsync(error, HostMode.Desktop, cancellationToken);
+        IPluginGovernance governance = host.Services.GetRequiredService<IPluginGovernance>();
+        PluginSnapshot snapshot = governance.Snapshot;
+
+        if (text)
+        {
+            await WritePluginsTextAsync(output, snapshot);
+        }
+        else
+        {
+            var data = new PluginsData(
+                new RestrictedData(
+                    snapshot.Restricted.IsRestricted,
+                    snapshot.Restricted.MissingContracts,
+                    snapshot.Restricted.Reason),
+                snapshot.Plugins,
+                snapshot.Diagnostics,
+                snapshot.CapturedAt);
+            await WriteEnvelopeAsync(output, "plugins", data);
+        }
+
+        return ExitSuccess;
+    }
+
+    /// <summary>输出平台能力矩阵：默认 JSON 信封，<c>--text</c> 输出人读文本。</summary>
+    private static async Task<int> WritePlatformCommandAsync(
+        TextWriter output,
+        TextWriter error,
+        bool text,
+        CancellationToken cancellationToken)
+    {
+        await using BootstrapHost host = await StartCliBootstrapAsync(error, HostMode.Desktop, cancellationToken);
+        IPlatformCapabilities platform = host.Services.GetService<IPlatformCapabilities>()
+            ?? host.PluginManager.FindModuleBuilder<IPlatformCapabilities>()?.Build().Value
+            ?? throw new InvalidOperationException("平台能力未注册：无界面宿主找不到 IPlatformCapabilities。");
+
+        PlatformCapability[] capabilities = Enum.GetValues<PlatformCapability>();
+        var data = new PlatformData(
+            platform.CurrentOS.ToString(),
+            [.. capabilities.Select(capability => new CapabilityData(capability.ToString(), platform.Supports(capability)))],
+            DateTimeOffset.UtcNow);
+
+        if (text)
+        {
+            await output.WriteAsync("平台能力（无界面宿主）：\n");
+            await output.WriteAsync($"OS: {data.Os}\n");
+            foreach (CapabilityData capability in data.Capabilities)
+                await output.WriteAsync($"{capability.Capability}: {capability.Supported}\n");
+            await output.WriteAsync($"捕获时间: {data.CapturedAt:O}\n");
+        }
+        else
+        {
+            await WriteEnvelopeAsync(output, "platform", data);
+        }
+
+        return ExitSuccess;
+    }
+
+    private static async Task WritePluginsTextAsync(TextWriter output, PluginSnapshot snapshot)
+    {
+        await output.WriteAsync("插件治理（无界面宿主）：\n");
+        await output.WriteAsync($"受限: {snapshot.Restricted.IsRestricted}\n");
+        await output.WriteAsync($"受限原因: {snapshot.Restricted.Reason ?? "<null>"}\n");
+        if (snapshot.Restricted.MissingContracts.Count > 0)
+            await output.WriteAsync($"缺失契约: {string.Join(", ", snapshot.Restricted.MissingContracts)}\n");
+
+        foreach (PluginRecord plugin in snapshot.Plugins)
+        {
+            await output.WriteAsync($"Id: {plugin.Id}\n");
+            await output.WriteAsync($"名称: {plugin.Name}\n");
+            await output.WriteAsync($"版本: {plugin.Version}\n");
+            await output.WriteAsync($"状态: {plugin.State}\n");
+            await output.WriteAsync($"Module: {plugin.IsModule}\n");
+            await output.WriteAsync($"来源: {plugin.Origin}\n");
+            await output.WriteAsync($"程序集: {plugin.Assembly}\n");
+            await output.WriteAsync($"提供契约: {string.Join(", ", plugin.ProvidedContracts)}\n");
+            await output.WriteAsync($"依赖: {plugin.DependencyCount}（{plugin.Grade}）\n");
+            await output.WriteAsync($"失败原因: {plugin.FailureReason ?? "<null>"}\n");
+            await output.WriteAsync("\n");
+        }
+
+        foreach (GovernanceDiagnostic diagnostic in snapshot.Diagnostics)
+        {
+            await output.WriteAsync(
+                $"诊断 {diagnostic.Code}: {diagnostic.Message}（pluginId={diagnostic.PluginId ?? "<null>"}, contract={diagnostic.Contract ?? "<null>"}）\n");
+        }
+        await output.WriteAsync($"捕获时间: {snapshot.CapturedAt:O}\n");
+    }
+
+    private static async Task WriteEnvelopeAsync(TextWriter output, string command, object data)
+    {
+        var envelope = new CliEnvelope(
+            "lyre.cli/v1",
+            "1.0",
+            typeof(CliHost).Assembly.GetName().Version?.ToString() ?? "0.0.0.0",
+            command,
+            "read",
+            Guid.NewGuid().ToString("N"),
+            null,
+            true,
+            data,
+            [],
+            null);
+
+        await output.WriteAsync(JsonSerializer.Serialize(envelope, s_jsonOptions));
+        await output.WriteAsync("\n");
+    }
+
+    private static readonly JsonSerializerOptions s_jsonOptions = new(JsonSerializerDefaults.Web);
+
+    private sealed record CliEnvelope(
+        string Schema,
+        string ContractVersion,
+        string ToolVersion,
+        string Command,
+        string Mode,
+        string InvocationId,
+        string? PlanHash,
+        bool Ok,
+        object Data,
+        IReadOnlyList<string> Warnings,
+        object? Error);
+
+    private sealed record PluginsData(
+        RestrictedData Restricted,
+        IReadOnlyList<PluginRecord> Plugins,
+        IReadOnlyList<GovernanceDiagnostic> Diagnostics,
+        DateTimeOffset CapturedAt);
+
+    private sealed record RestrictedData(
+        bool IsRestricted,
+        IReadOnlyList<string> MissingContracts,
+        string? Reason);
+
+    private sealed record PlatformData(
+        string Os,
+        IReadOnlyList<CapabilityData> Capabilities,
+        DateTimeOffset CapturedAt);
+
+    private sealed record CapabilityData(string Capability, bool Supported);
 
     /// <summary>优先读取构造失败占位条目保留的扫描期插件信息。</summary>
     /// <param name="plugin">插件实例。</param>

@@ -63,6 +63,10 @@ public sealed class MenuRegistry : IMenuRegistry
             if (FindMenu(menu.Id) is not null)
                 throw new InvalidOperationException($"菜单 '{menu.Id}' 已注册，不能重复注册。");
 
+            if (!string.IsNullOrWhiteSpace(menu.CommandId) && CommandIdExists(menu.CommandId))
+                throw new InvalidOperationException(
+                    $"命令 Id '{menu.CommandId}' 已存在，不能重复注册菜单。");
+
             _menus.Add(new MenuEntry(menu, _nextSequence++));
         }
 
@@ -87,6 +91,12 @@ public sealed class MenuRegistry : IMenuRegistry
             if (menu.Items.Any(candidate => candidate.Definition.Id == item.Id))
                 throw new InvalidOperationException(
                     $"菜单 '{item.MenuId}' 下已存在 Id 为 '{item.Id}' 的菜单项。");
+
+            if (!string.IsNullOrWhiteSpace(item.CommandId) && CommandIdExists(item.CommandId))
+            {
+                throw new InvalidOperationException(
+                    $"命令 Id '{item.CommandId}' 已存在，不能重复注册菜单项。");
+            }
 
             menu.Items.Add(new ItemEntry(item, _nextSequence++));
         }
@@ -139,6 +149,11 @@ public sealed class MenuRegistry : IMenuRegistry
 
     private MenuEntry? FindMenu(string menuId) =>
         _menus.FirstOrDefault(entry => entry.Definition.Id == menuId);
+
+    private bool CommandIdExists(string commandId) =>
+        _menus.Any(entry => string.Equals(entry.Definition.CommandId, commandId, StringComparison.Ordinal)) ||
+        _menus.SelectMany(entry => entry.Items)
+              .Any(entry => string.Equals(entry.Definition.CommandId, commandId, StringComparison.Ordinal));
 
     private void RaiseChanged()
     {

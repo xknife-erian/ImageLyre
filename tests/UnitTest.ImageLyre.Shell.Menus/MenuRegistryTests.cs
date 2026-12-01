@@ -8,8 +8,15 @@ namespace UnitTest.ImageLyre.Shell.Menus;
 /// <summary>菜单注册表的注册、排序、撤销与校验口径。</summary>
 public sealed class MenuRegistryTests
 {
-    private static MenuItemDefinition Item(string menuId, string id, int order = 0, Func<Task>? invoke = null) =>
-        new(menuId, id, $"lyre.test.{menuId}.{id}", order, invoke);
+    private static MenuItemDefinition Item(
+        string menuId,
+        string id,
+        int order = 0,
+        Func<Task>? invoke = null,
+        string? commandId = null,
+        string? gesture = null,
+        bool isEnabled = true) =>
+        new(menuId, id, $"lyre.test.{menuId}.{id}", order, invoke, commandId, gesture, isEnabled);
 
     [Fact(DisplayName = "1.注册顶层菜单后按定义原样读回")]
     public void Test001()
@@ -196,5 +203,54 @@ public sealed class MenuRegistryTests
 
         // Assert
         items.Should().BeEmpty();
+    }
+
+    [Fact(DisplayName = "13.重复 CommandId 被拒绝并指出冲突 Id")]
+    public void Test013()
+    {
+        // Arrange
+        var registry = new MenuRegistry();
+        registry.RegisterMenu(new MenuDefinition("help", "lyre.test.help"));
+        registry.RegisterItem(Item("help", "about", commandId: "lyre.help.about"));
+
+        // Act
+        Action act = () => registry.RegisterItem(Item("help", "about-copy", commandId: "lyre.help.about"));
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>().WithMessage("*lyre.help.about*");
+    }
+
+    [Fact(DisplayName = "14.菜单项默认可用，IsEnabled=false 与快捷键原样保留")]
+    public void Test014()
+    {
+        // Arrange
+        var registry = new MenuRegistry();
+        registry.RegisterMenu(new MenuDefinition("help", "lyre.test.help"));
+
+        // Act
+        registry.RegisterItem(Item("help", "default"));
+        registry.RegisterItem(Item("help", "disabled", gesture: "F1", isEnabled: false));
+
+        // Assert
+        MenuItemDefinition defaults = registry.GetItems("help").Single(item => item.Id == "default");
+        defaults.IsEnabled.Should().BeTrue();
+        defaults.CommandId.Should().BeNull();
+        defaults.Gesture.Should().BeNull();
+
+        MenuItemDefinition disabled = registry.GetItems("help").Single(item => item.Id == "disabled");
+        disabled.IsEnabled.Should().BeFalse();
+        disabled.Gesture.Should().Be("F1");
+    }
+
+    [Fact(DisplayName = "15.旧五参数构造仍可编译并保持默认 CommandId、Gesture 与可用状态")]
+    public void Test015()
+    {
+        // Arrange
+        var definition = new MenuItemDefinition("help", "legacy", "lyre.test.legacy", 0, () => Task.CompletedTask);
+
+        // Assert
+        definition.CommandId.Should().BeNull();
+        definition.Gesture.Should().BeNull();
+        definition.IsEnabled.Should().BeTrue();
     }
 }

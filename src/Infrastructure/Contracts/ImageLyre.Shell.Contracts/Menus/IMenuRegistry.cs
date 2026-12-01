@@ -51,7 +51,16 @@ public interface IMenuRegistry
 /// <param name="Id">菜单标识，全局唯一，例如 <c>help</c>；壳不解释其含义。</param>
 /// <param name="TitleKey">标题的资源键，由壳通过本地化服务解析。</param>
 /// <param name="Order">渲染顺序，升序；相同时按注册先后。</param>
-public sealed record MenuDefinition(string Id, string TitleKey, int Order = 0);
+/// <param name="CommandId">命令标识，预留给命令注册表；顶层菜单当前不渲染。</param>
+/// <param name="Gesture">快捷键文本，预留给命令注册表；顶层菜单当前不渲染。</param>
+/// <param name="IsEnabled">顶层菜单是否可用；当前壳始终渲染顶层菜单。</param>
+public sealed record MenuDefinition(
+    string Id,
+    string TitleKey,
+    int Order = 0,
+    string? CommandId = null,
+    string? Gesture = null,
+    bool IsEnabled = true);
 
 /// <summary>一个菜单项的定义。</summary>
 /// <param name="MenuId">所属顶层菜单的标识。</param>
@@ -59,9 +68,15 @@ public sealed record MenuDefinition(string Id, string TitleKey, int Order = 0);
 /// <param name="TitleKey">标题的资源键，由壳通过本地化服务解析；语言切换后壳会重新解析。</param>
 /// <param name="Order">渲染顺序，升序；相同时按注册先后。</param>
 /// <param name="Invoke">点击时执行的动作；为 <see langword="null"/> 时壳把该项渲染为禁用项。</param>
+/// <param name="CommandId">命令标识，供治理与诊断使用；不参与渲染，可空。</param>
+/// <param name="Gesture">快捷键文本，例如 <c>F1</c>；壳在标题右侧显示，可空。</param>
+/// <param name="IsEnabled">是否可用；为 <see langword="false"/> 时壳置灰且不挂点击动作。</param>
 public sealed record MenuItemDefinition(
     string MenuId,
     string Id,
     string TitleKey,
     int Order = 0,
-    Func<Task>? Invoke = null);
+    Func<Task>? Invoke = null,
+    string? CommandId = null,
+    string? Gesture = null,
+    bool IsEnabled = true);

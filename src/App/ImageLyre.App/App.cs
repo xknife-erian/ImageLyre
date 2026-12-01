@@ -4,11 +4,14 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
 using ImageLyre.App.Cli;
 using ImageLyre.App.Startup;
 using ImageLyre.Bootstrap;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Governance;
+using ImageLyre.Governance;
 using Microsoft.Extensions.DependencyInjection;
 using AtomMenuItem = AtomUI.Desktop.Controls.MenuItem;
 
@@ -98,7 +101,10 @@ public sealed partial class App : Application
         try
         {
             // ponytail: WinExe 没有控制台，写 stderr 的日志在双击启动时会丢失；日志管线归后续任务，不为它引入新包。
-            var loggerFactory = new StderrLoggerFactory(Console.Error);
+            var sink = new GovernanceDiagnosticSink();
+            var loggerFactory = new GovernanceLoggerFactory(new StderrLoggerFactory(Console.Error), sink);
+            ReleaseManifestReadResult manifest = ReleaseManifestReader.Read(
+                Path.Combine(AppContext.BaseDirectory, "release.manifest.json"));
 
             BootstrapHost bootstrap = await BootstrapHost.StartAsync(
                 loggerFactory,
@@ -106,10 +112,18 @@ public sealed partial class App : Application
                 services => {
                     services.AddSingleton<ILocalizationService>(_localization);
                     services.AddSingleton<ImageLyre.Shell.Contracts.Menus.IMenuRegistry>(_menus);
+                    services.AddSingleton<IGovernanceDiagnosticSink>(sink);
+                    services.AddSingleton(manifest);
+                    services.AddSingleton<IPluginGovernance>(provider => new PluginGovernance(
+                        provider.GetRequiredService<IPluginManager>(),
+                        sink,
+                        manifest.Manifest,
+                        manifest.Diagnostic));
                 },
                 CancellationToken.None);
 
             _bootstrap = bootstrap;
+            bootstrap.Services.GetRequiredService<IPluginGovernance>().Refresh();
 
             // 启动期间桌面可能已经退出：StopAsync 已把门闩钉在 Stopped，这里不能再建窗口。
             if (_gate.IsStopped)

@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lyre.plugins/v1",
+  "title": "ImageLyre 插件治理快照 v1",
+  "description": "lyre plugins 的 data 形状；传输在 lyre.cli/v1 信封内。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["restricted", "plugins", "diagnostics", "capturedAt"],
+  "properties": {
+    "restricted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["isRestricted", "missingContracts", "reason"],
+      "properties": {
+        "isRestricted": { "type": "boolean" },
+        "missingContracts": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "reason": { "type": ["string", "null"] }
+      }
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id", "name", "version", "state", "isModule", "origin", "assembly",
+          "providedContracts", "dependencyCount", "grade", "failureReason"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "version": { "type": "string" },
+          "state": { "type": "string", "enum": ["Running", "Failed", "Disabled"] },
+          "isModule": { "type": "boolean" },
+          "origin": { "type": "string", "enum": ["Local", "Sandbox"] },
+          "assembly": { "type": "string" },
+          "providedContracts": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "dependencyCount": { "type": "integer", "minimum": 0 },
+          "grade": { "type": "string", "enum": ["None", "Low", "Medium", "High"] },
+          "failureReason": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message", "pluginId", "contract"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "plugin.construction_failed", "plugin.startup_failed", "contract.missing",
+              "contract.multiple_providers", "dependency.cycle", "attachment.failed",
+              "manifest.invalid", "manifest.mismatch"
+            ]
+          },
+          "message": { "type": "string" },
+          "pluginId": { "type": ["string", "null"] },
+          "contract": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "capturedAt": { "type": "string", "format": "date-time" }
+  }
+}

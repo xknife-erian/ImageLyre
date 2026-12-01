@@ -19,6 +19,12 @@ public enum StartupCommand
     /// <summary>带 <c>--plugins</c>：启动 Bootstrap 并输出插件清单后退出。</summary>
     Plugins,
 
+    /// <summary>子命令 <c>plugins</c>：输出治理快照 JSON 或文本。</summary>
+    PluginsCommand,
+
+    /// <summary>子命令 <c>platform</c>：输出平台能力矩阵 JSON 或文本。</summary>
+    Platform,
+
     /// <summary>带 <c>--help</c>：输出用法与退出码约定后退出。</summary>
     Help,
 
@@ -55,10 +61,11 @@ public sealed class StartupOptions
 
     private readonly string[] _rawArguments;
 
-    private StartupOptions(StartupCommand command, string[] rawArguments)
+    private StartupOptions(StartupCommand command, string[] rawArguments, bool text = false)
     {
         Command = command;
         _rawArguments = rawArguments;
+        Text = text;
     }
 
     /// <summary>本次启动要执行的命令。</summary>
@@ -67,6 +74,10 @@ public sealed class StartupOptions
     /// <see cref="StartupCommand.Invalid"/> 只用于让 CLI 输出参数错误，不会进入任何宿主启动逻辑。
     /// </remarks>
     public StartupCommand Command { get; }
+
+    /// <summary>是否使用人读文本输出；仅对 <see cref="StartupCommand.PluginsCommand"/> 与
+    /// <see cref="StartupCommand.Platform"/> 有效，M1 三开关恒为 <see langword="false"/>。</summary>
+    public bool Text { get; private init; }
 
     /// <summary>是否进入无界面分支，等价于 <see cref="Command"/> 不等于 <see cref="StartupCommand.Desktop"/>。</summary>
     /// <remarks>
@@ -102,19 +113,32 @@ public sealed class StartupOptions
         if (args.Length == 0)
             return new StartupOptions(StartupCommand.Desktop, []);
 
-        StartupCommand command = StartupCommand.Invalid;
-        foreach (string arg in args)
+        if (args.Length == 1)
         {
-            if (!s_commands.TryGetValue(arg, out StartupCommand candidate) || command != StartupCommand.Invalid)
-            {
-                command = StartupCommand.Invalid;
-                break;
-            }
+            if (string.Equals(args[0], "plugins", StringComparison.Ordinal))
+                return new StartupOptions(StartupCommand.PluginsCommand, [args[0]]);
+            if (string.Equals(args[0], "platform", StringComparison.Ordinal))
+                return new StartupOptions(StartupCommand.Platform, [args[0]]);
 
-            command = candidate;
+            return s_commands.TryGetValue(args[0], out StartupCommand single)
+                       ? new StartupOptions(single, [args[0]])
+                       : new StartupOptions(StartupCommand.Invalid, [.. args]);
         }
 
-        // ponytail: M1 的命令只有三条，业务命令按 ADR-0001 §2.5 归 G2；届时把这里改成命令表并补参数校验，不再追加分支。
-        return new StartupOptions(command, [.. args]);
+        if (args.Length == 2 && string.Equals(args[1], "--text", StringComparison.Ordinal))
+        {
+            StartupCommand textCommand = args[0] switch
+            {
+                "plugins" => StartupCommand.PluginsCommand,
+                "platform" => StartupCommand.Platform,
+                _ => StartupCommand.Invalid,
+            };
+
+            return textCommand == StartupCommand.Invalid
+                       ? new StartupOptions(StartupCommand.Invalid, [.. args])
+                       : new StartupOptions(textCommand, [.. args], text: true);
+        }
+
+        return new StartupOptions(StartupCommand.Invalid, [.. args]);
     }
 }

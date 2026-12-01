@@ -1,6 +1,8 @@
 using FluentAssertions;
 using ImageLyre.App.Cli;
 using ImageLyre.App.Startup;
+using System.Diagnostics;
+using System.Text.Json;
 using Xunit;
 
 namespace ImageLyre.App.Tests;
@@ -94,6 +96,98 @@ public sealed class CliHostTests
     }
 
     #endregion
+
+    [Fact(DisplayName = "16.plugins 默认输出 lyre.cli/v1 JSON 信封与治理快照")]
+    public async Task Test016()
+    {
+        // Act
+        (int exitCode, string text, _) = await RunAppAsync("plugins");
+
+        // Assert
+        exitCode.Should().Be(0);
+        text.Should().StartWith("{");
+        text.Should().NotContain("\r");
+        using JsonDocument document = JsonDocument.Parse(text);
+        JsonElement root = document.RootElement;
+        root.GetProperty("schema").GetString().Should().Be("lyre.cli/v1");
+        root.GetProperty("command").GetString().Should().Be("plugins");
+        root.GetProperty("ok").GetBoolean().Should().BeTrue();
+        root.GetProperty("warnings").GetArrayLength().Should().Be(0);
+        root.GetProperty("error").ValueKind.Should().Be(JsonValueKind.Null);
+        JsonElement data = root.GetProperty("data");
+        data.GetProperty("plugins").GetArrayLength().Should().Be(6);
+        data.GetProperty("restricted").GetProperty("isRestricted").GetBoolean().Should().BeFalse();
+        data.GetProperty("capturedAt").GetString().Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact(DisplayName = "17.platform 默认输出 lyre.cli/v1 JSON 与八项能力矩阵")]
+    public async Task Test017()
+    {
+        // Act
+        (int exitCode, string text, _) = await RunAppAsync("platform");
+
+        // Assert
+        exitCode.Should().Be(0);
+        using JsonDocument document = JsonDocument.Parse(text);
+        JsonElement root = document.RootElement;
+        root.GetProperty("schema").GetString().Should().Be("lyre.cli/v1");
+        root.GetProperty("command").GetString().Should().Be("platform");
+        root.GetProperty("ok").GetBoolean().Should().BeTrue();
+        JsonElement data = root.GetProperty("data");
+        data.GetProperty("os").GetString().Should().NotBeNullOrWhiteSpace();
+        data.GetProperty("capabilities").GetArrayLength().Should().Be(8);
+    }
+
+    [Fact(DisplayName = "18.plugins --text 与 platform --text 输出人读文本")]
+    public async Task Test018()
+    {
+        (int pluginsExit, string pluginsOutput, _) = await RunAppAsync("plugins", "--text");
+        (int platformExit, string platformOutput, _) = await RunAppAsync("platform", "--text");
+
+        pluginsExit.Should().Be(0);
+        platformExit.Should().Be(0);
+        pluginsOutput.Should().Contain("插件治理");
+        pluginsOutput.Should().Contain("lyre.shell.workbench");
+        platformOutput.Should().Contain("平台能力");
+        platformOutput.Should().Contain("SystemTray");
+    }
+
+    [Fact(DisplayName = "19.plugins 的多余参数返回 2")]
+    public async Task Test019()
+    {
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        int exitCode = await CliHost.RunAsync(
+            StartupOptions.Parse(["plugins", "extra"]), output, error, CancellationToken.None);
+
+        exitCode.Should().Be(2);
+        output.ToString().Should().BeEmpty();
+        error.ToString().Should().Contain("plugins extra");
+    }
+
+    private static async Task<(int ExitCode, string Output, string Error)> RunAppAsync(params string[] arguments)
+    {
+        string app = Path.Combine(AppContext.BaseDirectory, "ImageLyre.App.dll");
+        var startInfo = new ProcessStartInfo("dotnet")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        startInfo.ArgumentList.Add(app);
+        foreach (string argument in arguments)
+            startInfo.ArgumentList.Add(argument);
+
+        using Process process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("无法启动 ImageLyre.App 子进程。");
+        Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
+        Task<string> errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+
+        return (process.ExitCode, await outputTask, await errorTask);
+    }
 
     #region 参数错误与运行失败
 

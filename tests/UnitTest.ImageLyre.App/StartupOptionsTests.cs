@@ -100,5 +100,49 @@ public sealed class StartupOptionsTests
         act.Should().Throw<ArgumentNullException>().WithParameterName("args");
     }
 
+    [Fact(DisplayName = "8.plugins 与 platform 子命令解析为对应命令，--text 单独可选")]
+    public void Test008()
+    {
+        StartupOptions plugins = StartupOptions.Parse(["plugins"]);
+        StartupOptions pluginsText = StartupOptions.Parse(["plugins", "--text"]);
+        StartupOptions platform = StartupOptions.Parse(["platform"]);
+        StartupOptions platformText = StartupOptions.Parse(["platform", "--text"]);
+
+        plugins.Command.Should().Be(StartupCommand.PluginsCommand);
+        plugins.Text.Should().BeFalse();
+        pluginsText.Command.Should().Be(StartupCommand.PluginsCommand);
+        pluginsText.Text.Should().BeTrue();
+        platform.Command.Should().Be(StartupCommand.Platform);
+        platform.Text.Should().BeFalse();
+        platformText.Command.Should().Be(StartupCommand.Platform);
+        platformText.Text.Should().BeTrue();
+    }
+
+    [Theory(DisplayName = "9.新子命令的多余参数或裸 --text 判为无效")]
+    [InlineData("plugins", "extra")]
+    [InlineData("platform", "extra")]
+    [InlineData("--text")]
+    [InlineData("plugins", "--text", "extra")]
+    public void Test009(params string[] arguments)
+    {
+        StartupOptions options = StartupOptions.Parse(arguments);
+
+        options.Command.Should().Be(StartupCommand.Invalid);
+        options.Text.Should().BeFalse();
+        options.RawArguments.Should().Equal(arguments);
+    }
+
+    [Fact(DisplayName = "10.M1 三开关不带 --text，保持原命令与文本标志")]
+    public void Test010()
+    {
+        StartupOptions version = StartupOptions.Parse(["--version"]);
+        StartupOptions plugins = StartupOptions.Parse(["--plugins"]);
+
+        version.Command.Should().Be(StartupCommand.Version);
+        version.Text.Should().BeFalse();
+        plugins.Command.Should().Be(StartupCommand.Plugins);
+        plugins.Text.Should().BeFalse();
+    }
+
     #endregion
 }

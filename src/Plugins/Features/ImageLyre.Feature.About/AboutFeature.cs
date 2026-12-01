@@ -101,7 +101,14 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
         _localization.AddSource(this);
         _menuHandle = _menus.RegisterMenu(new MenuDefinition("help", AboutStringKeys.MenuHelp, 100));
         _itemHandle = _menus.RegisterItem(
-            new MenuItemDefinition("help", "about", AboutStringKeys.MenuAbout, 0, ShowAboutAsync));
+            new MenuItemDefinition(
+                "help",
+                "about",
+                AboutStringKeys.MenuAbout,
+                0,
+                ShowAboutAsync,
+                CommandId: "lyre.help.about",
+                Gesture: "F1"));
 
         s_logger.LogInformation("关于 Feature 已启动，帮助菜单已注册。");
         return Task.FromResult(true);

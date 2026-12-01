@@ -324,6 +324,7 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
             var menu = new AtomMenuItem
             {
                 Header = _localization.Get(definition.TitleKey),
+                IsEnabled = definition.IsEnabled,
             };
 
             foreach (MenuItemDefinition item in _menuRegistry.GetItems(definition.Id))
@@ -338,16 +339,38 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     /// <returns>可加入顶层菜单的 AtomUI 菜单项。</returns>
     private AtomMenuItem CreateMenuItem(MenuItemDefinition item)
     {
+        bool enabled = item.IsEnabled && item.Invoke is not null;
         var menuItem = new AtomMenuItem
         {
-            Header = _localization.Get(item.TitleKey),
-            IsEnabled = item.Invoke is not null,
+            Header = BuildMenuHeader(item),
+            IsEnabled = enabled,
         };
 
-        if (item.Invoke is { } invoke)
+        if (enabled && item.Invoke is { } invoke)
             menuItem.Click += async (_, _) => await InvokeMenuItemAsync(item.Id, invoke);
 
         return menuItem;
+    }
+
+    /// <summary>菜单项标题；有快捷键时在标题右侧以弱化文本显示。</summary>
+    private object BuildMenuHeader(MenuItemDefinition item)
+    {
+        string title = _localization.Get(item.TitleKey);
+        if (string.IsNullOrWhiteSpace(item.Gesture))
+            return title;
+
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 16,
+        };
+        panel.Children.Add(new AtomTextBlock { Text = title });
+        panel.Children.Add(new AtomTextBlock
+        {
+            Text = item.Gesture,
+            Opacity = 0.55,
+        });
+        return panel;
     }
 
     /// <summary>执行菜单项动作并隔离异常，避免一次点击把窗口事件链打断。</summary>

@@ -13,6 +13,8 @@
   "officialPlugins": [
     "lyre.shell.workbench",
     "lyre.capability.platform",
-    "lyre.capability.performance"
+    "lyre.capability.performance",
+    "lyre.feature.diagnostics",
+    "lyre.feature.about"
   ]
 }
