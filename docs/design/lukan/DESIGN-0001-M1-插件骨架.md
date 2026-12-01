@@ -36,6 +36,7 @@
 | 0.32 | 2026-11-23 | 草稿 | lukan | 新增宿主级菜单注册表 `ImageLyre.Shell.Menus`（契约在 `ImageLyre.Shell.Contracts/Menus`）与首个消费者 `ImageLyre.Feature.About`（帮助 → 关于）；菜单贡献从 G2 前移为最小实现（只有菜单、标题键与动作，命令 Id 与快捷键留 G2）；§3.1、§3.2、§4.1、§4.4、§5.7 同步 |
 | 1.0 | 2026-11-23 | 现行 | lukan | M1 完成确认：14 个工程、7 套测试 61 项全绿，A–G 与双宿主/多语言/三端约束验收通过；本文作为现行设计，后续按 G2–G5 演进 |
 | 1.1 | 2026-12-01 | 现行 | lukan | G2 治理设计：新增 §5.8 治理契约与数据形状、§5.9 依赖树与分级、§5.10 发行清单与受限模式、§5.11 治理面板与冒烟入口；§3.1 补 `ImageLyre.Governance` 与 `ImageLyre.Feature.Plugins` 两行，§5.5 补两个 Feature Id，§3.9 补治理钩子 |
+| 1.2 | 2026-12-01 | 现行 | lukan | 治理面板落地回写：`Feature.Plugins` 以可选依赖承载面板与五项运行读数，`Feature.Diagnostics` 移除；§3.1、依赖图、启动时序与 §5.11 同步，§5.10 订正 `officialPlugins` 口径（CLI 与桌面共用插件集）与「清单非法不据此受限」 |
 
 ## 1 目标与范围
 
@@ -89,7 +90,6 @@ M1 的目标是让插件机制在真实宿主上跑通，并证明 ADR-0001 §2.
 | `ImageLyre.Module.Shell` | `src/Plugins/Modules/ImageLyre.Module.Shell` | Module 插件（容器类 Module） | 实现 `ISupportSlotManager` 接收槽位管理器注入，在 `Build()` 里构造 `ShellWindow` 并通过 `IAttachmentRegistry` 贡献四个一级槽位；`IWorkbenchShell` 由 `ShellWindow` 实现；按 `IMenuRegistry` 渲染插件贡献的菜单；实现 `ILocalizationSource` 提供壳文案；持有 `ShellModuleContext`；引用 `ImageLyre.Shell.Contracts`、`ImageLyre.Shell.Attachments`、`ImageLyre.Contracts`、机制包、Avalonia 路线包、AtomUI |
 | `ImageLyre.Module.Platform` | `src/Plugins/Modules/ImageLyre.Module.Platform` | Module 插件 | 提供 `IPlatformCapabilities`：读 `RuntimeInformation` 组装能力矩阵，M1 只声明 Windows 的实测结果，其余平台按未知处理；持有 `PlatformModuleContext` |
 | `ImageLyre.Module.Performance` | `src/Plugins/Modules/ImageLyre.Module.Performance` | Module 插件 | 提供 `IPerformanceMonitor`：按需采样内存、线程与运行时长，`SnapshotUpdated` 返回永不触发的流；声明 `Require<IPlatformCapabilities>` 与 `After<IPlatformCapabilities>`，因为可采指标以平台能力为准；持有 `PerformanceModuleContext` |
-| `ImageLyre.Feature.Diagnostics` | `src/Plugins/Features/ImageLyre.Feature.Diagnostics` | Feature 插件 | 消费 `IPlatformCapabilities` 与 `IPerformanceMonitor`，向工具条附一个刷新按钮、向辅助面板附一页平台与内存读数；持有 `DiagnosticsFeatureContext`；引用 `ImageLyre.Shell.Contracts`、`ImageLyre.Shell.Attachments`、`ImageLyre.Contracts`、路线包与 AtomUI，不引用任何 Module 工程 |
 | `ImageLyre.Feature.About` | `src/Plugins/Features/ImageLyre.Feature.About` | Feature 插件 | 向 `IMenuRegistry` 注册「帮助 → 关于」，点击时打开只读的关于窗口（产品、版本、运行时、操作系统、许可证、版权）；实现 `ILocalizationSource` 提供中英文案；持有 `AboutFeatureContext`；引用 `ImageLyre.Shell.Contracts`、`ImageLyre.Contracts`、路线包与 AtomUI，不引用任何 Module 工程 |
 | `ImageLyre.Module.Broken` | `src/Plugins/Modules/ImageLyre.Module.Broken` | Module 插件（测试） | 构造函数抛异常，验证构造失败隔离；不随产品发布 |
 
@@ -114,8 +114,9 @@ flowchart LR
     MENUS["ImageLyre.Shell.Menus（基础设施）"]
     MC["ImageLyre.Module.Platform"]
     MG["ImageLyre.Module.Performance"]
-    FD["ImageLyre.Feature.Diagnostics"]
+    FD["ImageLyre.Feature.Plugins"]
     ABOUT["ImageLyre.Feature.About"]
+    GOV["ImageLyre.Governance（基础设施）"]
 
     APP --> BOOT
     APP --> SC
@@ -151,6 +152,11 @@ flowchart LR
     FD --> SA
     FD --> DC
     FD --> AVL
+    FD -.->|"Optional"| MC
+    FD -.->|"Optional"| MG
+    GOV --> DC
+    GOV --> CM
+    APP --> GOV
 ```
 
 `ImageLyre.Bootstrap` 与 `ImageLyre.App` 都不按名字引用插件工程；`ImageLyre.App` 引用 `ImageLyre.Contracts` 是为了本地化契约（`ILocalizationService`、`ILocalizationSource`），欢迎界面直接经它取文案，诊断相关契约也随本工程一起可见；M1 不再自造 `IClock` 一类一次性示范契约；发行用的通配引用在 §3.7 单列。
@@ -170,7 +176,7 @@ sequenceDiagram
     participant Boot as Bootstrap
     participant Mgr as IPluginManager
     participant Shell as 壳插件
-    participant Feat as Feature.Diagnostics
+    participant Feat as Feature.Plugins
 
     Entry->>Entry: 解析启动参数
     Entry->>Entry: new LocalizationService()，注册 App 文案源
@@ -188,7 +194,7 @@ sequenceDiagram
     Entry->>Mgr: InjectSlotManager(slotManager)
     Mgr->>Shell: ISupportSlotManager.InjectAsync(Lazy<ISlotManager>)
     Entry->>Mgr: FindModuleBuilder<IWorkbenchShell>().Build().Value
-    Shell->>Shell: (IAttachmentRegistry)slots → ContributeSlot ×3，构造 ShellWindow
+    Shell->>Shell: (IAttachmentRegistry)slots → ContributeSlot ×4，构造 ShellWindow
     Shell-->>Entry: IWorkbenchShell（ShellWindow）
     Entry->>Mgr: RegisterFeatureAttachments(slotManager)
     Mgr->>Feat: RegisterAttachments → AttachToSlot
@@ -449,7 +455,7 @@ M1 实测确认了三件事，后续验收依赖它们：插件工程不必进 `
 
 故障样本要一条显式排除，否则它随通配引用无条件进入产品输出：通配项加 `Exclude="..\Plugins\Modules\ImageLyre.Module.Broken\**"`，再在 `Condition="'$(Configuration)'=='Debug'"` 的内容项里单独复制它。这样 Release 输出不含 Broken，验收 D 只在 Debug 树上成立，判据写成“Debug 输出的候选清单含 Broken，Release 输出不含”。
 
-三个首批平台能力插件的生命周期同一条：`ImageLyre.Module.Platform`、`ImageLyre.Module.Performance` 与 `ImageLyre.Feature.Diagnostics` 作为官方平台能力插件保留，不再按“验收后移除”处理，理由是它们实现的是抄录进 `ImageLyre.Contracts` 的长期契约，且验收 G 的菜单、页签与状态栏读数证据依赖 `Feature.Diagnostics` 的界面，删掉之后 G 无法复跑；G2 落地正式诊断面板时由正式界面替换 `Feature.Diagnostics`，两个 Module 继续保留。契约归本仓所有（ADR-0002），因此插件与契约都不随 M1 结束而删除。
+两个平台能力 Module 的生命周期长期保留：`ImageLyre.Module.Platform` 与 `ImageLyre.Module.Performance` 实现的是抄录进 `ImageLyre.Contracts` 的长期契约，契约归本仓所有（ADR-0002），因此插件与契约都不随 M1 结束而删除。G2 落地治理面板后，五项运行读数由 `ImageLyre.Feature.Plugins` 的「运行」页签承载，M1 的 `ImageLyre.Feature.Diagnostics` 随之移除，G 的证据改由治理面板与 `LYRE_SMOKE_GOVERNANCE` 复跑。
 
 ### 3.8 失败与降级
 
@@ -614,7 +620,6 @@ M1 需要两个长期能力契约：`IPlatformCapabilities` 与 `IPerformanceMon
 | `ImageLyre.Module.Shell` | `lyre.shell.workbench` | `IWorkbenchShell` |
 | `ImageLyre.Module.Platform` | `lyre.capability.platform` | `IPlatformCapabilities` |
 | `ImageLyre.Module.Performance` | `lyre.capability.performance` | `IPerformanceMonitor` |
-| `ImageLyre.Feature.Diagnostics` | `lyre.feature.diagnostics` | 无（Feature 不提供契约） |
 | `ImageLyre.Feature.About` | `lyre.feature.about` | 无（Feature 不提供契约） |
 | `ImageLyre.Feature.Plugins` | `lyre.feature.plugins` | 无（Feature 不提供契约，消费 `IPluginGovernance`） |
 | `ImageLyre.Module.Broken` | `lyre.test.broken` | 无 |
@@ -757,7 +762,9 @@ public sealed record RestrictedModeStatus(
 
 ### 5.11 治理面板与冒烟入口
 
-`ImageLyre.Feature.Plugins` 向辅助面板附一页（`DockPaneAttachment`，`Order` 显式），向工具条附一个刷新按钮，并向 `IMenuRegistry` 登记「插件」菜单与一个打开面板的菜单项；面板分「插件」「依赖」「运行」三页签，运行页承载原 `Feature.Diagnostics` 的五项读数，因此 G2 删除该 Feature 后证据仍可复跑。面板标题、表头与状态列全部走 `lyre.feature.plugins.*` 资源键，语言切换时只改已有控件的文本。
+`ImageLyre.Feature.Plugins` 向辅助面板附一页（`DockPaneAttachment`，`Order` 显式），向工具条附一个刷新按钮，并向 `IMenuRegistry` 登记「插件」菜单与一个刷新治理面板的菜单项；面板分「插件」「依赖」「运行」三页签，运行页承载原 `Feature.Diagnostics` 的五项读数，因此 G2 删除该 Feature 后证据仍可复跑。面板标题、表头与状态列全部走 `lyre.feature.plugins.*` 资源键，语言切换时只改已有控件的文本。
+
+面板对 `IPlatformCapabilities` 与 `IPerformanceMonitor` 只声明可选依赖（`Optional` 加 `After`），不声明 `Require`：治理面必须在能力缺失时仍能启动并显示受限状态，若把面板硬绑到它要报告的能力上，移出 Platform 后 Feature 会被机制层隔离，受限提示就再也无处呈现——治理自身的可用性优先于它的数据完整。缺提供方时运行页显示「不可用」而不是抛异常。
 
 M1 没有 UI 自动化，治理面板的可判定证据由两条通道提供：`LYRE_SMOKE_GOVERNANCE=1` 在主窗体显示后打印面板条目数、受限状态与诊断数；`lyre plugins` 与 `lyre platform` 输出同源快照的 JSON。两条通道读的是同一个 `IPluginGovernance` 实例，面板若与 JSON 不一致，说明面板自己缓存了一份数据，这是要修的错误而不是可接受的差异。
 

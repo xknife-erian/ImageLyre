@@ -27,7 +27,7 @@
     <Project Path="Plugins/Modules/ImageLyre.Module.Broken/ImageLyre.Module.Broken.csproj" />
   </Folder>
   <Folder Name="/Plugins/Features/">
-    <Project Path="Plugins/Features/ImageLyre.Feature.Diagnostics/ImageLyre.Feature.Diagnostics.csproj" />
+    <Project Path="Plugins/Features/ImageLyre.Feature.Plugins/ImageLyre.Feature.Plugins.csproj" />
     <Project Path="Plugins/Features/ImageLyre.Feature.About/ImageLyre.Feature.About.csproj" />
   </Folder>
   <Folder Name="/Tests/">

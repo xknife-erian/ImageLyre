@@ -158,6 +158,7 @@ public sealed partial class App : Application
             window.Show();
             HookSmokeMenuOpen(window);
             HookSmokeLanguage(window);
+            HookSmokeGovernance();
             welcome.Close();
         }
         catch (Exception ex)
@@ -286,6 +287,37 @@ public sealed partial class App : Application
                 catch (Exception ex)
                 {
                     Console.Error.WriteLine($"冒烟：语言切换失败：{ex.GetType().Name}：{ex.Message}");
+                    Environment.ExitCode = 1;
+                }
+            },
+            DispatcherPriority.Background);
+    }
+
+    /// <summary>按 <c>LYRE_SMOKE_GOVERNANCE=1</c> 约定打印治理快照条目数、受限状态与诊断数。</summary>
+    /// <remarks>
+    /// 治理实例由 App 在 Bootstrap 容器中注册，窗口显示后已经完成一次 Refresh；这里只读取同一实例的快照，
+    /// 不重新构建治理，也不写界面。异常写 stderr 并把进程退出码置 1，供 smoke-g2 脚本断言。
+    /// </remarks>
+    private void HookSmokeGovernance()
+    {
+        if (!string.Equals(Environment.GetEnvironmentVariable("LYRE_SMOKE_GOVERNANCE"), "1", StringComparison.Ordinal))
+            return;
+
+        // ponytail: 与另外几个冒烟钩子一样，属 M1/G2 冒烟脚手架，接入真实 UI 测试后一起删除。
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                try
+                {
+                    IPluginGovernance governance = _bootstrap?.Services.GetRequiredService<IPluginGovernance>()
+                        ?? throw new InvalidOperationException("Bootstrap 尚未就绪，无法读取治理快照。");
+                    PluginSnapshot snapshot = governance.Snapshot;
+                    Console.Error.WriteLine(
+                        $"冒烟：治理条目={snapshot.Plugins.Count}，受限={snapshot.Restricted.IsRestricted}，诊断={snapshot.Diagnostics.Count}");
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"冒烟：治理快照读取失败：{ex.GetType().Name}：{ex.Message}");
                     Environment.ExitCode = 1;
                 }
             },

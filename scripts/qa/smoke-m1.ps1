@@ -94,6 +94,8 @@ if ($english.ExitCode -ne 0) {
 Assert-Contains -Name '桌面菜单展开' -Text $english.StdErr -Expected '冒烟：菜单子项已展开。'
 Assert-Contains -Name '桌面英文切换' -Text $english.StdErr -Expected '冒烟：语言已切换为 en-US'
 Assert-Contains -Name '关于功能注册' -Text $english.StdErr -Expected '关于 Feature 已启动，帮助菜单已注册。'
+Assert-Contains -Name '插件面板注册' -Text $english.StdErr -Expected '插件面板 Feature 已启动，插件菜单已注册。'
+Assert-Contains -Name '桌面 Feature 数量' -Text $english.StdErr -Expected 'Feature 附着注册完毕，共 2 个已启动 Feature'
 
 # 3. 桌面中文：再切回 zh-CN，证明切换可逆且不需要重启。
 $chinese = Invoke-App -Arguments @() -Environment @{

@@ -2,7 +2,7 @@
 
 ## 意义
 
-G2 的只读治理实现：把 cangming 插件的运行状态、声明依赖、启动顺序与 Bootstrap 采集到的失败原因整理成一份不可变 `PluginSnapshot`，供桌面壳、Feature 与无界面 CLI 共用。它判断「装了什么、谁提供哪个契约、依赖有多深、哪里与发行清单不一致」，但不启用、不禁用、不安装、不卸载任何插件。
+G2 的只读治理实现：把 cangming 插件的运行状态、声明依赖、启动顺序与 Bootstrap 采集到的失败原因整理成一份不可变 `PluginSnapshot`，供桌面壳、Feature 与无界面 CLI 共用。它判断「装了什么、谁提供哪个契约、依赖有多深、哪里与发行清单不一致」，但不启用、不禁用、不安装、不卸载任何插件。`GovernancePanelModelBuilder` 再把快照与运行读数投影成插件行、依赖树行与五项运行读数，让面板只渲染模型、逻辑留在可测试的治理层。
 
 ## 边界（不放什么）
 
@@ -17,4 +17,4 @@ G2 的只读治理实现：把 cangming 插件的运行状态、声明依赖、�
 
 ## 边界变化时改哪份文档
 
-先改 `docs/design/lukan/DESIGN-0001-M1-插件骨架.md` §5.8–§5.10 与 `docs/plans/lukan/PLAN-0002-G2-只读治理.md` 的 T01–T04，再改本文件、`ImageLyre.Contracts/Governance` 与本工程的测试；清单路径或 schema 变化同步改 T04 的实现与 App 的 Content 条目。
+先改 `docs/design/lukan/DESIGN-0001-M1-插件骨架.md` §5.8–§5.11 与 `docs/plans/lukan/PLAN-0002-G2-只读治理.md` 的 T01–T11，再改本文件、`ImageLyre.Contracts/Governance` 与本工程的测试；清单路径或 schema 变化同步改 T04 的实现与 App 的 Content 条目。
