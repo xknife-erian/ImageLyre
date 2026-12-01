@@ -1,0 +1,18 @@
+{
+  "schema": "lyre.release-manifest/v1",
+  "requiredContracts": [
+    {
+      "contract": "ImageLyre.Contracts.Platform.IPlatformCapabilities",
+      "reason": "平台能力是 Performance 与 Diagnostics 的前置，缺失时其他能力无法可靠启动。"
+    },
+    {
+      "contract": "ImageLyre.Contracts.Diagnostics.IPerformanceMonitor",
+      "reason": "诊断面板的运行读数依赖性能监控快照。"
+    }
+  ],
+  "officialPlugins": [
+    "lyre.shell.workbench",
+    "lyre.capability.platform",
+    "lyre.capability.performance"
+  ]
+}

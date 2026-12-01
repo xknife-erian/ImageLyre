@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- 治理 builder 与内部描述类型由测试直接构造，验证纯快照算法。 -->
+    <InternalsVisibleTo Include="UnitTest.ImageLyre.Governance" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Cangming.PicoPlugins" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Contracts\ImageLyre.Contracts\ImageLyre.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

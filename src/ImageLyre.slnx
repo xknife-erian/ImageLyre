@@ -18,6 +18,7 @@
     <Project Path="Infrastructure/ImageLyre.Shell.Attachments/ImageLyre.Shell.Attachments.csproj" />
     <Project Path="Infrastructure/ImageLyre.Localization/ImageLyre.Localization.csproj" />
     <Project Path="Infrastructure/ImageLyre.Shell.Menus/ImageLyre.Shell.Menus.csproj" />
+    <Project Path="Infrastructure/ImageLyre.Governance/ImageLyre.Governance.csproj" />
   </Folder>
   <Folder Name="/Plugins/Modules/">
     <Project Path="Plugins/Modules/ImageLyre.Module.Shell/ImageLyre.Module.Shell.csproj" />
@@ -37,5 +38,6 @@
     <Project Path="../tests/UnitTest.ImageLyre.Capabilities/UnitTest.ImageLyre.Capabilities.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.Shell.Menus/UnitTest.ImageLyre.Shell.Menus.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.Feature.About/UnitTest.ImageLyre.Feature.About.csproj" />
+    <Project Path="../tests/UnitTest.ImageLyre.Governance/UnitTest.ImageLyre.Governance.csproj" />
   </Folder>
 </Solution>
