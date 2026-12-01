@@ -35,6 +35,7 @@
 | 0.31 | 2026-11-23 | 草稿 | lukan | M1 收口后的口径订正：cangming 明确为“子模块作源码锚点、编译只吃同名 NuGet 包”；三个平台能力插件改为长期保留，G2 用正式诊断面板替换 `Feature.Diagnostics`，因此 G 证据可复跑；CLI 无界面分支固定 UTF-8 输出；G 的冒烟证据收进 `scripts/qa/smoke-m1.ps1`，不再依赖仓外探针 |
 | 0.32 | 2026-11-23 | 草稿 | lukan | 新增宿主级菜单注册表 `ImageLyre.Shell.Menus`（契约在 `ImageLyre.Shell.Contracts/Menus`）与首个消费者 `ImageLyre.Feature.About`（帮助 → 关于）；菜单贡献从 G2 前移为最小实现（只有菜单、标题键与动作，命令 Id 与快捷键留 G2）；§3.1、§3.2、§4.1、§4.4、§5.7 同步 |
 | 1.0 | 2026-11-23 | 现行 | lukan | M1 完成确认：14 个工程、7 套测试 61 项全绿，A–G 与双宿主/多语言/三端约束验收通过；本文作为现行设计，后续按 G2–G5 演进 |
+| 1.1 | 2026-12-01 | 现行 | lukan | G2 治理设计：新增 §5.8 治理契约与数据形状、§5.9 依赖树与分级、§5.10 发行清单与受限模式、§5.11 治理面板与冒烟入口；§3.1 补 `ImageLyre.Governance` 与 `ImageLyre.Feature.Plugins` 两行，§5.5 补两个 Feature Id，§3.9 补治理钩子 |
 
 ## 1 目标与范围
 
@@ -83,6 +84,8 @@ M1 的目标是让插件机制在真实宿主上跑通，并证明 ADR-0001 §2.
 | `ImageLyre.Shell.Attachments` | `src/Infrastructure/ImageLyre.Shell.Attachments` | 附着物词汇（非插件，非契约） | `DockPaneAttachment`：实现机制包的 `IFeatureAttachment` 与 `Cangming.Toolkit` 的 `IOrderable`，承载 Avalonia `Control`；引用 `Cangming.PicoPlugins`、`Cangming.Toolkit`、Avalonia、`ImageLyre.Contracts`。它放的是“壳怎样接住一个界面项”的应用词汇，与 cangming 路线包把 `ToolbarButtonAttachment`、`ContentAttachment` 放在 `Cangming.PicoPlugins.Avalonias` 同一位置；因此它不占契约工程的名分，单独落在 `src/Infrastructure/` 下，`ImageLyre.Shell.Contracts` 的纯度也不因它受损 |
 | `ImageLyre.Localization` | `src/Infrastructure/ImageLyre.Localization` | 基础设施库（非插件） | `LocalizationService`：聚合资源源、维护当前语言、缺键回退 zh-CN 并记诊断、广播切换；引用 `ImageLyre.Contracts`，不引用 UI、不引用插件；由 App 创建、Bootstrap 注册同一实例 |
 | `ImageLyre.Shell.Menus` | `src/Infrastructure/ImageLyre.Shell.Menus` | 基础设施库（非插件） | `MenuRegistry`：菜单与菜单项的内存登记、按 `Order` 与注册先后排序、句柄撤销与变更通知；引用 `ImageLyre.Shell.Contracts`，不引用 UI、机制包或插件；由 App 创建、Bootstrap 注册同一实例，壳与 Feature 经 IoC 解析 |
+| `ImageLyre.Governance` | `src/Infrastructure/ImageLyre.Governance` | 基础设施库（非插件） | `PluginGovernance`：读 `IPluginManager` 的插件快照、依赖声明与启动顺序，产出治理快照、依赖树、分级、诊断与受限状态；接收 Bootstrap 采集的失败原因；引用 `ImageLyre.Contracts` 与机制包，不引用 UI、不引用槽位；由 App 创建并注册，壳、Feature 与 CLI 共用同一实例 |
+| `ImageLyre.Feature.Plugins` | `src/Plugins/Features/ImageLyre.Feature.Plugins` | Feature 插件 | 治理面板：插件清单、依赖树、运行读数与受限提示，另提供工具条按钮与「插件」菜单入口；只消费 `ImageLyre.Contracts` 的治理与本地化契约，不引用任何 Module |
 | `ImageLyre.Module.Shell` | `src/Plugins/Modules/ImageLyre.Module.Shell` | Module 插件（容器类 Module） | 实现 `ISupportSlotManager` 接收槽位管理器注入，在 `Build()` 里构造 `ShellWindow` 并通过 `IAttachmentRegistry` 贡献四个一级槽位；`IWorkbenchShell` 由 `ShellWindow` 实现；按 `IMenuRegistry` 渲染插件贡献的菜单；实现 `ILocalizationSource` 提供壳文案；持有 `ShellModuleContext`；引用 `ImageLyre.Shell.Contracts`、`ImageLyre.Shell.Attachments`、`ImageLyre.Contracts`、机制包、Avalonia 路线包、AtomUI |
 | `ImageLyre.Module.Platform` | `src/Plugins/Modules/ImageLyre.Module.Platform` | Module 插件 | 提供 `IPlatformCapabilities`：读 `RuntimeInformation` 组装能力矩阵，M1 只声明 Windows 的实测结果，其余平台按未知处理；持有 `PlatformModuleContext` |
 | `ImageLyre.Module.Performance` | `src/Plugins/Modules/ImageLyre.Module.Performance` | Module 插件 | 提供 `IPerformanceMonitor`：按需采样内存、线程与运行时长，`SnapshotUpdated` 返回永不触发的流；声明 `Require<IPlatformCapabilities>` 与 `After<IPlatformCapabilities>`，因为可采指标以平台能力为准；持有 `PerformanceModuleContext` |
@@ -467,6 +470,7 @@ M1 没有 UI 自动化测试，桌面分支因此保留三个只由环境变量�
 | `LYRE_SMOKE_CLOSE_MS` | 窗口打开后按毫秒自关，让命令行冒烟能结束 | 无失败路径；取值非法时忽略 |
 | `LYRE_SMOKE_OPEN_MENU=1` | 主窗体显示后展开第一个带子项的菜单，覆盖 Popup 链路 | 展开异常写 stderr 并把进程退出码置 1 |
 | `LYRE_SMOKE_LANGUAGE` | 主窗体显示后切换到指定语言并打印切换后的标题 | 切换异常写 stderr 并把进程退出码置 1 |
+| `LYRE_SMOKE_GOVERNANCE=1` | 主窗体显示后打印治理面板的条目数、受限状态与诊断数，供脚本断言 | 打印异常写 stderr 并把进程退出码置 1 |
 
 三条都是 M1 的脚手架：接入真实 UI 测试后一并删除；新增钩子必须同时写进本表，否则下一次验收会拿不到证据却不知道为什么。三条钩子由 `scripts/qa/smoke-m1.ps1` 串起来：脚本先跑 `--plugins` 断言 Feature 为 0，再各跑一次 en-US 与 zh-CN 桌面冒烟并断言切换行，同时断言「帮助 → 关于」的注册日志，因此验收 G 的菜单与语言证据可以在仓库内复跑，不再依赖仓外探针。
 
@@ -611,6 +615,8 @@ M1 需要两个长期能力契约：`IPlatformCapabilities` 与 `IPerformanceMon
 | `ImageLyre.Module.Platform` | `lyre.capability.platform` | `IPlatformCapabilities` |
 | `ImageLyre.Module.Performance` | `lyre.capability.performance` | `IPerformanceMonitor` |
 | `ImageLyre.Feature.Diagnostics` | `lyre.feature.diagnostics` | 无（Feature 不提供契约） |
+| `ImageLyre.Feature.About` | `lyre.feature.about` | 无（Feature 不提供契约） |
+| `ImageLyre.Feature.Plugins` | `lyre.feature.plugins` | 无（Feature 不提供契约，消费 `IPluginGovernance`） |
 | `ImageLyre.Module.Broken` | `lyre.test.broken` | 无 |
 
 故障样本刻意用 `lyre.test.` 而不是 `lyre.capability.`：它必然构造失败、不提供任何契约，若算进能力插件计数，验收 A 的“能力插件 0 个”就永远达不到，日志也会把一次失败说成一份能力。
@@ -694,6 +700,66 @@ public sealed record MenuItemDefinition(
 四条语义：注册与读取都允许任意线程，实现内部加锁并返回快照；排序按 `(Order, 注册序号)` 升序，壳不二次排序；重复菜单 Id、向不存在的菜单挂项、同菜单重复项 Id 一律抛 `InvalidOperationException` 并指出冲突的 Id；句柄释放幂等，撤销菜单会连带撤销其菜单项，并触发一次 `Changed`。标题只存资源键，语言切换时壳重建菜单重新解析；动作由 Feature 提供并在壳里异常隔离，单次点击失败只记日志，不断开事件链。
 
 本契约只覆盖“菜单结构与动作”。命令 Id、快捷键、`when` 可用条件、分组与命令面板属于 G2 的命令注册表，届时在本契约上只增不改地扩展，不另起第二套菜单机制。
+
+### 5.8 治理契约
+
+治理是宿主能力而不是插件能力：装了什么、谁提供哪个契约、依赖有多深、哪里与期望不一致，这些判断必须与具体界面解耦，否则 CLI 与桌面会各算一套。契约放在 `ImageLyre.Contracts/Governance` 而不是 `ImageLyre.Shell.Contracts`，因为消费方包括无界面 CLI；实现 `PluginGovernance` 落在 `ImageLyre.Governance`，由 App 创建并在 Bootstrap 容器里注册，壳、Feature 与 CLI 经 `IIoCManager` 解析同一实例。
+
+```csharp
+public interface IPluginGovernance
+{
+    PluginSnapshot Snapshot { get; }
+    void Refresh();
+    event EventHandler? Changed;
+}
+
+public sealed record PluginSnapshot(
+    DateTimeOffset CapturedAt,
+    IReadOnlyList<PluginRecord> Plugins,
+    IReadOnlyList<PluginDependencyNode> Roots,
+    IReadOnlyList<GovernanceDiagnostic> Diagnostics,
+    RestrictedModeStatus Restricted);
+
+public sealed record PluginRecord(
+    string Id, string Name, string Version, string State,
+    bool IsModule, string Origin, string Assembly,
+    IReadOnlyList<string> ProvidedContracts,
+    int DependencyCount, string Grade,
+    string? FailureReason);
+
+public sealed record PluginDependencyNode(
+    string Contract, string? ProviderPluginId, string EdgeKind,
+    bool MissingProvider, bool DuplicateProvider,
+    IReadOnlyList<PluginDependencyNode> Children);
+
+public sealed record GovernanceDiagnostic(
+    string Code, string Message, string? PluginId, string? Contract);
+
+public sealed record RestrictedModeStatus(
+    bool IsRestricted, IReadOnlyList<string> MissingContracts, string? Reason);
+```
+
+四条语义：快照是不可变值，读取允许任意线程，`Refresh` 产生新快照并触发一次 `Changed`，UI 只在 UI 线程重读快照、不做增量补丁；诊断码是封闭集合（`plugin.construction_failed`、`plugin.startup_failed`、`contract.missing`、`contract.multiple_providers`、`dependency.cycle`、`attachment.failed`、`manifest.invalid`、`manifest.mismatch`），新增码必须先进本节；失败原因来自 Bootstrap 的采集，治理层不自行解析日志文本；`BrokenPlugin` 的真实 Id 与名称优先从它公开的 `Info` 取，取不到再退回管理器查询，反射兜底处标 ponytail。
+
+### 5.9 依赖树与分级
+
+依赖树的三类边各有唯一来源：`Requires` 与 `Optional` 来自 `IPluginDependencyProvider.GetDeclaredDependencies()`，`After` 来自 `IPluginStartupOrderProvider.GetDeclaredStartupOrder()`，不把顺序声明混进依赖计数。契约到提供方的映射由治理层对每个插件类型反射 `IModuleBuilder<>` 的泛型参数得到，这一处实现集中在 `PluginGovernance`，取不到时产生 `contract.missing` 诊断而不是抛异常。
+
+同一契约命中多个提供方时，运行时仍按「第一个胜出」继续工作，但治理层必须产生 `contract.multiple_providers` 并在这条边上标 `DuplicateProvider`，因为静默胜出正是「偏差必须可见」要消除的情形。依赖图出现环时产生 `dependency.cycle` 并在环处截断展开，不允许递归到栈溢出。
+
+分级只看直接依赖数量，口径固定为 `Requires` 与 `Optional` 之和，`After` 不计入：0 个为 `None`，1 至 3 个为 `Low`，4 至 10 个为 `Medium`，超过 10 个为 `High`。这条口径写死在治理层并有边界单测（0、3、4、10、11 各一例），面板只显示结果，不在界面里重算。
+
+### 5.10 发行清单与受限模式
+
+最小发行清单落在 `src/App/ImageLyre.App/release.manifest.json`，由 csproj 以 `Content` 加 `CopyToOutputDirectory=PreserveNewest` 复制到输出目录，字段为 `schema`（`lyre.release-manifest/v1`）、`requiredContracts`（每项含契约全名与原因）、`officialPlugins`（官方插件 Id 数组）；schema 落在 `docs/spec/cli/schemas/lyre.release-manifest.v1.schema.json`。清单只登记「必须存在的能力」与「官方插件身份」，不复制插件元数据，避免第二份真源。
+
+清单缺失或格式非法时产生 `manifest.invalid` 诊断，应用照常启动并进入受限模式而不是崩溃；受限判定只看 `requiredContracts` 中是否有契约在快照里找不到提供方，命中即 `Restricted` 并列出缺失契约名。受限的呈现是两处：壳的状态栏右侧临时消息区改为受限提示，治理面板顶部列出缺失能力与建议动作；应用仍可用，降低的是能力而不是可用性。
+
+### 5.11 治理面板与冒烟入口
+
+`ImageLyre.Feature.Plugins` 向辅助面板附一页（`DockPaneAttachment`，`Order` 显式），向工具条附一个刷新按钮，并向 `IMenuRegistry` 登记「插件」菜单与一个打开面板的菜单项；面板分「插件」「依赖」「运行」三页签，运行页承载原 `Feature.Diagnostics` 的五项读数，因此 G2 删除该 Feature 后证据仍可复跑。面板标题、表头与状态列全部走 `lyre.feature.plugins.*` 资源键，语言切换时只改已有控件的文本。
+
+M1 没有 UI 自动化，治理面板的可判定证据由两条通道提供：`LYRE_SMOKE_GOVERNANCE=1` 在主窗体显示后打印面板条目数、受限状态与诊断数；`lyre plugins` 与 `lyre platform` 输出同源快照的 JSON。两条通道读的是同一个 `IPluginGovernance` 实例，面板若与 JSON 不一致，说明面板自己缓存了一份数据，这是要修的错误而不是可接受的差异。
 
 ## 6 边界情况
 
