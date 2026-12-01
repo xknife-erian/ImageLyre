@@ -18,6 +18,7 @@ ImageLyre 是新一代跨平台显微图像分析系统仓库，目标是全面�
 | 技能 | 何时加载 | 路径 |
 | :--- | :--- | :--- |
 | `agent-project-rollout` | 新建项目接入 agent，或体检、同步技能副本时 | `.agents/skills/agent-project-rollout/SKILL.md` |
+| `architect-agent-team` | 架构师带多个子 Agent 改代码：拆任务书、判定续用还是新开上下文、Review 与门禁时 | `.agents/skills/architect-agent-team/SKILL.md` |
 | `csharp-doc-style` | 写或评审 C# 注释、ADR、Plan、Design、spec 等技术文档时 | `.agents/skills/csharp-doc-style/SKILL.md` |
 | `docs-scaffold` | 初始化或体检补全 `docs/` 目录与规则时 | `.agents/skills/docs-scaffold/SKILL.md` |
 | `eod-wrapup` | 收工：写当日小结、提交本地备份、更新计划与决策状态时 | `.agents/skills/eod-wrapup/SKILL.md` |
@@ -41,7 +42,7 @@ ImageLyre 是新一代跨平台显微图像分析系统仓库，目标是全面�
 
 2022 年版基于 WPF 与 .NET 6 的实现、以及 2026-11 的两轮重建尝试整体弃用：2026-11-22 起工作区已清空，`src/`、`tests/`、`tools/` 下的代码与全部过程文档（ADR、design、analyses、daily、plans、guide、reference）的内容一并删除，`docs/` 的类型目录与各目录说明保留，清除前的完整状态保存在标签 `archive/pre-reset-2026-11-22`，需要取证时从该标签读取而不是凭记忆补写。
 
-M1（2026-11-23）与 G2 只读治理（2026-12-01）已完成：唯一构建入口 `dotnet build src/ImageLyre.slnx`，不得另起第二套；目标框架、可空与警告即错误集中在根 `Directory.Build.props`，包版本集中在根 `Directory.Packages.props`，SDK 与 `dotnet test` 的 runner 由根 `global.json` 钉住（.NET 10 上 `dotnet test` 走 Microsoft.Testing.Platform；本机沙箱里 MTP 命名管道会被拒，跑测试请直接执行 `tests/<工程>/bin/Debug/net10.0/<工程>.dll`）。目录按职责分：`src/App/` 放进程入口与启动链，`src/Infrastructure/` 放共享库（其中 `Contracts/` 专放契约与领域），`src/Plugins/Modules/` 与 `src/Plugins/Features/` 放插件。插件机制的架构基线与 M1 骨架分别由 `docs/adr/lukan/ADR-0001-插件机制架构基线.md` 与 `docs/design/lukan/DESIGN-0001-M1-插件骨架.md` 规定，工程目录、插件工程命名与扫描前缀以该 design 为准。下一阶段 G3 运行期收敛依赖 cangming 的槽位撤销（v2，见 `ADR-0012` §2.7），在 v2 落地前只做前置侦察，不在当前机制上假装可禁用。
+M1（2026-11-23）与 G2 只读治理（2026-12-01）已完成，启动宿主已按 `ADR-0003` 迁移（2026-11-25）：唯一构建入口 `dotnet build src/ImageLyre.slnx`，不得另起第二套；目标框架、可空与警告即错误集中在根 `Directory.Build.props`，包版本集中在根 `Directory.Packages.props`，SDK 与 `dotnet test` 的 runner 由根 `global.json` 钉住（.NET 10 上 `dotnet test` 走 Microsoft.Testing.Platform；本机沙箱里 MTP 命名管道会被拒，跑测试请直接执行 `tests/<工程>/bin/Debug/net10.0/<工程>.dll`）。目录按职责分：`src/App/` 放进程入口、启动链与桌面 Presentation，`src/Infrastructure/` 放共享库（其中 `Contracts/` 专放契约与领域），`src/Plugins/Modules/` 与 `src/Plugins/Features/` 放插件。App 只做入口与生命周期转交，Bootstrap 持 Generic Host 与 HostPlan，桌面编排在 `ImageLyre.Presentation.Desktop`，治理快照与面板在 `ImageLyre.Governance` 与 `ImageLyre.Feature.Plugins`；当前十六个 src 工程（含一个只随 Debug 输出的故障样本）、九套测试。插件机制基线、M1 骨架、启动宿主与主题体系分别由 `ADR-0001`、`DESIGN-0001`、`ADR-0003`/`DESIGN-0002` 与 `DESIGN-0003` 规定，工程目录、插件命名与扫描前缀以 `DESIGN-0001` 为准。下一阶段 G3 运行期收敛依赖 cangming 的槽位撤销（v2，见 `ADR-0012` §2.7），在 v2 落地前只做前置侦察，不在当前机制上假装可禁用。
 
 少而硬的共同约定：每个工程（csproj）必须带 README.md，写明该工程的意义、边界（不放什么）、依赖方向与边界变化时该改哪份文档，空工程同样如此，新建工程先写 README 再写代码；目录与文件搬家一律 `git mv`，删除用 `git rm`，禁止复制后把原目录留在原处；行尾与编码以 `.gitattributes`、`.editorconfig` 为准，新增文件交给 git 自动归一化；提交信息用中文并带 scoped 前缀，一次提交只做一件事。
 
@@ -51,8 +52,8 @@ M1（2026-11-23）与 G2 只读治理（2026-12-01）已完成：唯一构建入
 | :--- | :--- |
 | `docs/spec/` | 需求、架构基线、M1 验收规范与 CLI 契约 |
 | `docs/` | 文档体系，规则入口 `docs/README.md`；`adr/`、`design/` 与 `plans/` 已有首批内容，其余类型目录与说明在位、内容待写入 |
-| `src/`、`tests/` | 源码与测试落点；目录结构与插件命名按 `DESIGN-0001`，M1 与 G2 的十四个常驻工程、一个只随 Debug 输出的故障样本与八套测试工程已在其位 |
-| `scripts/qa/` | 检查与冒烟脚本落点，四份分工见该目录 README：`verify-m1.ps1`、`smoke-m1.ps1`、`verify-g2.ps1`、`smoke-g2.ps1` |
+| `src/`、`tests/` | 源码与测试落点；目录结构与插件命名按 `DESIGN-0001`，当前为十五个常驻工程、一个只随 Debug 输出的故障样本与九套测试工程 |
+| `scripts/qa/` | 检查与冒烟脚本落点，四份分工见该目录 README：`verify-m1.ps1`（七类静态检查，含 Bootstrap 无 UI 引用）、`smoke-m1.ps1`（无界面清单与桌面菜单/语言）、`verify-g2.ps1`（治理契约、schema、清单与命令 Id）、`smoke-g2.ps1`（治理 CLI 与受限模式） |
 | `.agents/skills/` | 游刃技能的下游副本，只读 |
 | `.agents/user-profile/<用户名>/` | 各人的 AI 配置档案，`.agents/` 下唯一的个人落点 |
 | `README.md` | 项目背景与历史缘由 |

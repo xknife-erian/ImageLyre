@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <PackageReference Include="Cangming.PicoPlugins" />
+    <!-- 记录型日志工厂直接实现 ILoggerFactory/ILogger，显式声明日志抽象而不是吃传递引用。 -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
   <ItemGroup>

@@ -129,8 +129,12 @@ function Test-GovernanceDependencies {
         $details.Add("ProjectReference 预期恰为 Contracts：$($references -join '; ')")
     }
 
-    if ($packages.Count -ne 1 -or $packages[0] -ne 'Cangming.PicoPlugins') {
-        $details.Add("PackageReference 预期恰为 Cangming.PicoPlugins：$($packages -join '; ')")
+    # 日志抽象只服务记录型工厂（ILoggerFactory/ILogger），不引 UI 也不引机制实现；除此之外的包一律报错。
+    $allowedPackages = @('Cangming.PicoPlugins', 'Microsoft.Extensions.Logging.Abstractions')
+    $unexpectedPackages = @($packages | Where-Object { $allowedPackages -notcontains $_ })
+
+    if ($unexpectedPackages.Count -gt 0 -or $packages -notcontains 'Cangming.PicoPlugins') {
+        $details.Add("PackageReference 只允许 Cangming.PicoPlugins 与 Microsoft.Extensions.Logging.Abstractions：$($packages -join '; ')")
     }
 
     foreach ($reference in $references) {
@@ -141,18 +145,18 @@ function Test-GovernanceDependencies {
 
     foreach ($package in $packages) {
         if ($package -match '(?i)Avalonia|AtomUI|Shell\.Attachments|ImageLyre\.(Module|Feature)\.' -or
-            $package -ne 'Cangming.PicoPlugins') {
+            $allowedPackages -notcontains $package) {
             $details.Add("禁止或额外的 PackageReference：$package")
         }
     }
 
     if ($details.Count -gt 0) {
         return New-CheckResult -Name '2. 治理工程依赖' -Pass $false `
-            -Reason '治理工程不是只依赖 Contracts 与 Cangming.PicoPlugins。' -Details @($details)
+            -Reason '治理工程不是只依赖 Contracts、机制包与日志抽象。' -Details @($details)
     }
 
     return New-CheckResult -Name '2. 治理工程依赖' -Pass $true `
-        -Reason '治理工程只引用 Contracts 与 Cangming.PicoPlugins，未引 UI、Shell.Attachments 或任何插件。'
+        -Reason '治理工程只引用 Contracts、机制包与日志抽象，未引 UI、Shell.Attachments 或任何插件。'
 }
 
 function Test-Schemas {

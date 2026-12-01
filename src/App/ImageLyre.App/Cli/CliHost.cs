@@ -1,20 +1,21 @@
 using System.Collections.Immutable;
-using System.Reflection;
 using System.Text.Json;
+using System.Reflection;
 using Cangming.PicoPlugins;
 using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
-using ImageLyre.App.Localization;
 using ImageLyre.App.Startup;
 using ImageLyre.Bootstrap;
 using ImageLyre.Contracts;
 using ImageLyre.Contracts.Governance;
 using ImageLyre.Contracts.Platform;
 using ImageLyre.Governance;
-using ImageLyre.Localization;
 using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Menus;
+using ImageLyre.Localization;
+using ImageLyre.Presentation.Desktop.Localization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace ImageLyre.App.Cli;
 
@@ -76,8 +77,8 @@ public static class CliHost
     /// <remarks>
     /// <para>
     /// 分派只按 <see cref="StartupOptions.Command"/> 走四条分支：<c>--version</c> 与 <c>--help</c> 只写文本，
-    /// <c>--plugins</c> 先以 <see cref="HostMode.Headless"/> 启动 <see cref="BootstrapHost"/> 再遍历插件，
-    /// <c>Invalid</c> 只回显原始参数；四条分支都不创建窗口、不初始化 Avalonia。
+    /// <c>--plugins</c> 先以 <see cref="HostMode.Headless"/> 用 <see cref="BootstrapHostBuilder"/> 构建并启动
+    /// <see cref="IHost"/> 再遍历插件，<c>Invalid</c> 只回显原始参数；四条分支都不创建窗口、不初始化 Avalonia。
     /// </para>
     /// <para>
     /// 任何运行期异常（包括 Bootstrap 启动失败与取消）都在本方法内捕获，向 <paramref name="error"/> 写一行原因并返回
@@ -128,10 +129,10 @@ public static class CliHost
         return ExitSuccess;
     }
 
-    /// <summary>启动无界面 Bootstrap，列出插件并输出汇总行。</summary>
+    /// <summary>启动无界面 Host，列出插件并输出汇总行。</summary>
     /// <param name="output">命令输出流，只接收插件清单。</param>
-    /// <param name="error">诊断流，传给 <see cref="StderrLoggerFactory"/> 接收 Bootstrap 日志。</param>
-    /// <param name="cancellationToken">取消令牌，只取消插件启动的等待。</param>
+    /// <param name="error">诊断流，传给 <see cref="StderrLoggerFactory"/> 接收 Host 日志。</param>
+    /// <param name="cancellationToken">取消令牌，只取消宿主启动的等待。</param>
     /// <returns>插件清单写完后恒为 <see cref="ExitSuccess"/>；启动失败由调用方统一捕获。</returns>
     /// <remarks>
     /// 每个插件占一个四行区块，字段依次为 Id、名称、状态与是否 Feature；状态取插件实例的 <c>State</c>，
@@ -141,42 +142,66 @@ public static class CliHost
     /// </remarks>
     private static async Task<int> WritePluginsAsync(TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
-        await using BootstrapHost host = await StartCliBootstrapAsync(error, HostMode.Headless, cancellationToken);
+        using var loggerFactory = new StderrLoggerFactory(error);
+        var localization = new LocalizationService();
+        localization.AddSource(new AppStringSource());
 
-        IImmutableList<IPicoPlugin> plugins = host.PluginManager.Plugins;
-        int featureCount = 0;
-
-        await output.WriteLineAsync("插件清单（无界面宿主）：");
-        foreach (IPicoPlugin plugin in plugins)
+        IHost host = BootstrapHostBuilder.Build(
+            loggerFactory,
+            HostMode.Headless,
+            services => services.AddSingleton<ILocalizationService>(localization),
+            args: []);
+        try
         {
-            PluginInfo info = TryReadPluginInfo(plugin) ?? host.PluginManager.GetPluginInfo(plugin.GetType());
-            bool isFeature = plugin is IPicoFeatures;
-            if (isFeature)
-                featureCount++;
+            await host.StartAsync(cancellationToken);
+            IPluginManager manager = host.Services.GetRequiredService<IPluginManager>();
+            IImmutableList<IPicoPlugin> plugins = manager.Plugins;
+            int featureCount = 0;
+
+            await output.WriteLineAsync("插件清单（无界面宿主）：");
+            foreach (IPicoPlugin plugin in plugins)
+            {
+                PluginInfo info = TryReadPluginInfo(plugin) ?? manager.GetPluginInfo(plugin.GetType());
+                bool isFeature = plugin is IPicoFeatures;
+                if (isFeature)
+                    featureCount++;
+
+                await output.WriteLineAsync();
+                await output.WriteLineAsync($"Id: {info.Id}");
+                await output.WriteLineAsync($"名称: {info.Name}");
+                await output.WriteLineAsync($"状态: {plugin.State}");
+                await output.WriteLineAsync($"Feature: {(isFeature ? "是" : "否")}");
+            }
 
             await output.WriteLineAsync();
-            await output.WriteLineAsync($"Id: {info.Id}");
-            await output.WriteLineAsync($"名称: {info.Name}");
-            await output.WriteLineAsync($"状态: {plugin.State}");
-            await output.WriteLineAsync($"Feature: {(isFeature ? "是" : "否")}");
+            await output.WriteLineAsync($"共 {plugins.Count} 个插件，其中 Feature {featureCount} 个");
+
+            // ponytail: 插件清单是纯文本，G2 的插件面板会替换这里的呈现方式；替换时保留 Id、名称、状态与 Feature 四个字段。
+            return ExitSuccess;
         }
-
-        await output.WriteLineAsync();
-        await output.WriteLineAsync($"共 {plugins.Count} 个插件，其中 Feature {featureCount} 个");
-
-        // ponytail: 插件清单是纯文本，G2 的插件面板会替换这里的呈现方式；替换时保留 Id、名称、状态与 Feature 四个字段。
-        return ExitSuccess;
+        finally
+        {
+            try
+            {
+                await host.StopAsync(CancellationToken.None);
+            }
+            finally
+            {
+                host.Dispose();
+            }
+        }
     }
 
-    /// <summary>启动 CLI 宿主的 Bootstrap，并注册治理、清单与失败采集。</summary>
+    /// <summary>启动 CLI 宿主的 Generic Host，并注册治理、清单与失败采集。</summary>
     /// <param name="error">诊断流，日志工厂把 Error 复制进治理 sink。</param>
-    /// <param name="mode">插件扫描模式；新命令用 Desktop 保持与桌面同一插件集，但不初始化 UI。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>已启动且治理快照已刷新的宿主。</returns>
-    private static async Task<BootstrapHost> StartCliBootstrapAsync(
-        TextWriter error,
-        HostMode mode,
-        CancellationToken cancellationToken)
+    /// <remarks>
+    /// 与桌面共用同一插件集，因此扫描模式取 <see cref="HostMode.Desktop"/>；但不初始化 Avalonia、不创建窗口。
+    /// 两处宿主服务必须显式注册：<see cref="ILocalizationService"/> 供壳插件在启动动作里注册文案源，
+    /// <see cref="ImageLyre.Shell.Contracts.Menus.IMenuRegistry"/> 供壳与 Feature 登记菜单。
+    /// </remarks>
+    private static async Task<IHost> StartCliBootstrapAsync(TextWriter error, CancellationToken cancellationToken)
     {
         var sink = new GovernanceDiagnosticSink();
         var loggerFactory = new GovernanceLoggerFactory(new StderrLoggerFactory(error), sink);
@@ -186,9 +211,9 @@ public static class CliHost
         ReleaseManifestReadResult manifest = ReleaseManifestReader.Read(
             Path.Combine(AppContext.BaseDirectory, "release.manifest.json"));
 
-        BootstrapHost host = await BootstrapHost.StartAsync(
+        IHost host = BootstrapHostBuilder.Build(
             loggerFactory,
-            mode,
+            HostMode.Desktop,
             services =>
             {
                 services.AddSingleton<ILocalizationService>(localization);
@@ -201,77 +226,121 @@ public static class CliHost
                     manifest.Manifest,
                     manifest.Diagnostic));
             },
-            cancellationToken);
+            args: []);
 
+        await host.StartAsync(cancellationToken);
         host.Services.GetRequiredService<IPluginGovernance>().Refresh();
         return host;
     }
 
+    /// <summary>停止并释放 CLI 宿主。</summary>
+    /// <param name="host">本次命令启动的宿主。</param>
+    /// <returns>关停完成的任务。</returns>
+    private static async Task StopHostAsync(IHost host)
+    {
+        try
+        {
+            await host.StopAsync(CancellationToken.None);
+        }
+        finally
+        {
+            host.Dispose();
+        }
+    }
+
     /// <summary>输出治理快照：默认 JSON 信封，<c>--text</c> 输出人读文本。</summary>
+    /// <param name="output">命令输出流。</param>
+    /// <param name="error">诊断流。</param>
+    /// <param name="text">是否输出人读文本。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>成功时为 <see cref="ExitSuccess"/>。</returns>
     private static async Task<int> WritePluginsCommandAsync(
         TextWriter output,
         TextWriter error,
         bool text,
         CancellationToken cancellationToken)
     {
-        await using BootstrapHost host = await StartCliBootstrapAsync(error, HostMode.Desktop, cancellationToken);
-        IPluginGovernance governance = host.Services.GetRequiredService<IPluginGovernance>();
-        PluginSnapshot snapshot = governance.Snapshot;
-
-        if (text)
+        IHost host = await StartCliBootstrapAsync(error, cancellationToken);
+        try
         {
-            await WritePluginsTextAsync(output, snapshot);
-        }
-        else
-        {
-            var data = new PluginsData(
-                new RestrictedData(
-                    snapshot.Restricted.IsRestricted,
-                    snapshot.Restricted.MissingContracts,
-                    snapshot.Restricted.Reason),
-                snapshot.Plugins,
-                snapshot.Diagnostics,
-                snapshot.CapturedAt);
-            await WriteEnvelopeAsync(output, "plugins", data);
-        }
+            PluginSnapshot snapshot = host.Services.GetRequiredService<IPluginGovernance>().Snapshot;
 
-        return ExitSuccess;
+            if (text)
+            {
+                await WritePluginsTextAsync(output, snapshot);
+            }
+            else
+            {
+                var data = new PluginsData(
+                    new RestrictedData(
+                        snapshot.Restricted.IsRestricted,
+                        snapshot.Restricted.MissingContracts,
+                        snapshot.Restricted.Reason),
+                    snapshot.Plugins,
+                    snapshot.Diagnostics,
+                    snapshot.CapturedAt);
+                await WriteEnvelopeAsync(output, "plugins", data);
+            }
+
+            return ExitSuccess;
+        }
+        finally
+        {
+            await StopHostAsync(host);
+        }
     }
 
     /// <summary>输出平台能力矩阵：默认 JSON 信封，<c>--text</c> 输出人读文本。</summary>
+    /// <param name="output">命令输出流。</param>
+    /// <param name="error">诊断流。</param>
+    /// <param name="text">是否输出人读文本。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>成功时为 <see cref="ExitSuccess"/>。</returns>
     private static async Task<int> WritePlatformCommandAsync(
         TextWriter output,
         TextWriter error,
         bool text,
         CancellationToken cancellationToken)
     {
-        await using BootstrapHost host = await StartCliBootstrapAsync(error, HostMode.Desktop, cancellationToken);
-        IPlatformCapabilities platform = host.Services.GetService<IPlatformCapabilities>()
-            ?? host.PluginManager.FindModuleBuilder<IPlatformCapabilities>()?.Build().Value
-            ?? throw new InvalidOperationException("平台能力未注册：无界面宿主找不到 IPlatformCapabilities。");
-
-        PlatformCapability[] capabilities = Enum.GetValues<PlatformCapability>();
-        var data = new PlatformData(
-            platform.CurrentOS.ToString(),
-            [.. capabilities.Select(capability => new CapabilityData(capability.ToString(), platform.Supports(capability)))],
-            DateTimeOffset.UtcNow);
-
-        if (text)
+        IHost host = await StartCliBootstrapAsync(error, cancellationToken);
+        try
         {
-            await output.WriteAsync("平台能力（无界面宿主）：\n");
-            await output.WriteAsync($"OS: {data.Os}\n");
-            foreach (CapabilityData capability in data.Capabilities)
-                await output.WriteAsync($"{capability.Capability}: {capability.Supported}\n");
-            await output.WriteAsync($"捕获时间: {data.CapturedAt:O}\n");
-        }
-        else
-        {
-            await WriteEnvelopeAsync(output, "platform", data);
-        }
+            IPluginManager manager = host.Services.GetRequiredService<IPluginManager>();
+            IPlatformCapabilities platform = host.Services.GetService<IPlatformCapabilities>()
+                ?? manager.FindModuleBuilder<IPlatformCapabilities>()?.Build().Value
+                ?? throw new InvalidOperationException("平台能力未注册：无界面宿主找不到 IPlatformCapabilities。");
 
-        return ExitSuccess;
+            PlatformCapability[] capabilities = Enum.GetValues<PlatformCapability>();
+            var data = new PlatformData(
+                platform.CurrentOS.ToString(),
+                [.. capabilities.Select(capability => new CapabilityData(capability.ToString(), platform.Supports(capability)))],
+                DateTimeOffset.UtcNow);
+
+            if (text)
+            {
+                await output.WriteAsync("平台能力（无界面宿主）：\n");
+                await output.WriteAsync($"OS: {data.Os}\n");
+                foreach (CapabilityData capability in data.Capabilities)
+                    await output.WriteAsync($"{capability.Capability}: {capability.Supported}\n");
+                await output.WriteAsync($"捕获时间: {data.CapturedAt:O}\n");
+            }
+            else
+            {
+                await WriteEnvelopeAsync(output, "platform", data);
+            }
+
+            return ExitSuccess;
+        }
+        finally
+        {
+            await StopHostAsync(host);
+        }
     }
 
+    /// <summary>以人读文本输出治理快照。</summary>
+    /// <param name="output">命令输出流。</param>
+    /// <param name="snapshot">治理快照。</param>
+    /// <returns>写完成的任务。</returns>
     private static async Task WritePluginsTextAsync(TextWriter output, PluginSnapshot snapshot)
     {
         await output.WriteAsync("插件治理（无界面宿主）：\n");
@@ -300,9 +369,15 @@ public static class CliHost
             await output.WriteAsync(
                 $"诊断 {diagnostic.Code}: {diagnostic.Message}（pluginId={diagnostic.PluginId ?? "<null>"}, contract={diagnostic.Contract ?? "<null>"}）\n");
         }
+
         await output.WriteAsync($"捕获时间: {snapshot.CapturedAt:O}\n");
     }
 
+    /// <summary>把 <c>data</c> 包进 <c>lyre.cli/v1</c> 信封写到 stdout。</summary>
+    /// <param name="output">命令输出流。</param>
+    /// <param name="command">命令名，例如 <c>plugins</c>。</param>
+    /// <param name="data">按命令 schema 的负载。</param>
+    /// <returns>写完成的任务。</returns>
     private static async Task WriteEnvelopeAsync(TextWriter output, string command, object data)
     {
         var envelope = new CliEnvelope(
