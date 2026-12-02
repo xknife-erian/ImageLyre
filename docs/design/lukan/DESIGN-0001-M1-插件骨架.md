@@ -180,7 +180,7 @@ flowchart LR
 ### 3.3 启动与编排时序
 
 #### 3.3.1 现行启动链（2026-12-02 起）
-`ImageLyre.Welcome` 是桌面正常入口：它先显示画面，再拉起 App 并握手；App 只在 `--session` 下连接管道上报进度，`--dev` 作为调试直连显示进程内轻量画面，无参数以退出码 2 拒绝。发布由 `scripts/release/publish-win-x64.ps1` 把两个独立产物同层组装。
+`ImageLyre.Welcome` 是桌面正常入口：它先显示画面，再拉起 App 并握手；App 只在 `--session` 下连接管道上报进度，`--dev` 作为调试直连显示进程内轻量画面，无参数以退出码 2 拒绝。发布由 `scripts/publish/publish-win-x64.ps1` 把两个独立产物同层组装。
 
 ```mermaid
 sequenceDiagram
