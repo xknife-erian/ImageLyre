@@ -9,15 +9,16 @@ public sealed class StartupOptionsTests
 {
     #region 桌面与三条命令
 
-    [Fact(DisplayName = "1.空参数解析为桌面命令且不进入无界面分支")]
+    [Fact(DisplayName = "1.空参数判为无效，必须由 Welcome session 或 --dev 显式进入桌面")]
     public void Test001()
     {
         // Act
         var options = StartupOptions.Parse([]);
 
         // Assert
-        options.Command.Should().Be(StartupCommand.Desktop);
-        options.Headless.Should().BeFalse();
+        options.Command.Should().Be(StartupCommand.Invalid);
+        options.Headless.Should().BeTrue();
+        options.IsDirect.Should().BeFalse();
         options.RawArguments.Should().BeEmpty();
     }
 
@@ -142,6 +143,44 @@ public sealed class StartupOptionsTests
         version.Text.Should().BeFalse();
         plugins.Command.Should().Be(StartupCommand.Plugins);
         plugins.Text.Should().BeFalse();
+    }
+
+    [Fact(DisplayName = "11.--dev 是唯一进程内直连入口，session 模式只接受空参数")]
+    public void Test011()
+    {
+        StartupOptions direct = StartupOptions.Parse(["--dev"]);
+        StartupOptions session = StartupOptions.Parse([], sessionMode: true);
+
+        direct.Command.Should().Be(StartupCommand.Desktop);
+        direct.IsDirect.Should().BeTrue();
+        direct.Headless.Should().BeFalse();
+        direct.RawArguments.Should().ContainSingle().Which.Should().Be("--dev");
+
+        session.Command.Should().Be(StartupCommand.Desktop);
+        session.IsDirect.Should().BeFalse();
+        session.RawArguments.Should().BeEmpty();
+    }
+
+    [Theory(DisplayName = "12.--dev 与命令或 session 额外参数互斥")]
+    [InlineData("--dev", "--version")]
+    [InlineData("--dev", "plugins")]
+    [InlineData("plugins", "--dev")]
+    [InlineData("--dev", "--text")]
+    public void Test012(params string[] arguments)
+    {
+        StartupOptions options = StartupOptions.Parse(arguments);
+
+        options.Command.Should().Be(StartupCommand.Invalid);
+        options.IsDirect.Should().BeFalse();
+    }
+
+    [Fact(DisplayName = "13.session 模式不允许多余参数")]
+    public void Test013()
+    {
+        StartupOptions options = StartupOptions.Parse(["--session"], sessionMode: true);
+
+        options.Command.Should().Be(StartupCommand.Invalid);
+        options.RawArguments.Should().ContainSingle().Which.Should().Be("--session");
     }
 
     #endregion

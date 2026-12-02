@@ -2,7 +2,7 @@
 
 ## 意义
 
-本工程承载“插件就绪之前”的启动链：初始化日志门面、按宿主模式决定扫描期是否保留 Feature、登记两条插件程序集前缀、构建服务容器并把同一个日志工厂注册进去、调用 cangming 的 `PicoPluginSystem.Launch` 完成扫描与注册、解析 `IPluginManager`、通知容器已构建、启动全部插件并输出能力插件计数。这条链由 `HostPlan` 的 `plugins` 复合步骤执行，`BootstrapPlanRunner` 负责按扁平顺序执行、逐步骤写 `StartupReport` 并在硬失败时逆序回滚已完成的可回滚步骤；`ExitArbiter` 裁决进程关停的“开始一次、关停一次、可等待与超时”。它把这条链固定在一处，使桌面与无界面两种宿主共享同一份启动语义，而 `ImageLyre.App` 只处理入口分派、`ImageLyre.Presentation.Desktop` 处理欢迎界面、主窗体挂载与桌面的关闭动作；若没有这一层，两种宿主就会各自复制一遍扫描、启动与关停顺序，任何一侧先改一步都会让插件清单在两边分叉。
+本工程承载“插件就绪之前”的启动链：初始化日志门面、按宿主模式决定扫描期是否保留 Feature、登记两条插件程序集前缀、构建服务容器并把同一个日志工厂注册进去、调用 cangming 的 `PicoPluginSystem.Launch` 完成扫描与注册、解析 `IPluginManager`、通知容器已构建、启动全部插件并输出能力插件计数。这条链由 `HostPlan` 的 `plugins` 复合步骤执行，`BootstrapPlanRunner` 负责按扁平顺序执行、逐步骤写 `StartupReport` 并在硬失败时逆序回滚已完成的可回滚步骤；`ExitArbiter` 裁决进程关停的“开始一次、关停一次、可等待与超时”。它把这条链固定在一处，使桌面与无界面两种宿主共享同一份启动语义，而 `ImageLyre.App` 只处理入口分派、`ImageLyre.Presentation.Desktop` 处理轻量启动画面、主窗体挂载与桌面的关闭动作；若没有这一层，两种宿主就会各自复制一遍扫描、启动与关停顺序，任何一侧先改一步都会让插件清单在两边分叉。
 
 ## 边界（不放什么）
 

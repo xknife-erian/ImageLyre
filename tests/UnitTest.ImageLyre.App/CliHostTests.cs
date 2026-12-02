@@ -258,7 +258,7 @@ public sealed class CliHostTests
     {
         // Act
         var act = async () => await CliHost.RunAsync(
-            StartupOptions.Parse([]),
+            StartupOptions.Parse([], sessionMode: true),
             new StringWriter(),
             new StringWriter(),
             CancellationToken.None);

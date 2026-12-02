@@ -49,7 +49,7 @@ internal abstract class PresentationStep : IBootstrapStep<DesktopBootstrapContex
         ValueTask.CompletedTask;
 
     /// <summary>执行本步骤的界面动作；抛出异常即表示启动失败，由基类收敛为失败结果。</summary>
-    /// <param name="context">Presentation 阶段上下文，提供桌面生命周期、欢迎窗与已装配对象。</param>
+    /// <param name="context">Presentation 阶段上下文，提供桌面生命周期、插件管理器与已装配对象。</param>
     protected abstract void Execute(DesktopBootstrapContext context);
 }
 
@@ -145,15 +145,15 @@ internal sealed class ShowMainWindowStep : PresentationStep
     }
 }
 
-/// <summary>显示组第二步：主窗体显示后关闭欢迎窗口。</summary>
-internal sealed class CloseWelcomeStep : PresentationStep
+/// <summary>显示组第二步：主窗体显示后关闭轻量启动画面。</summary>
+internal sealed class CloseSplashStep : PresentationStep
 {
     /// <inheritdoc />
-    public override string Id => "presentation.show.close-welcome";
+    public override string Id => "presentation.show.close-splash";
 
     /// <inheritdoc />
     public override string Group => "show";
 
     /// <inheritdoc />
-    protected override void Execute(DesktopBootstrapContext context) => context.Welcome.Close();
+    protected override void Execute(DesktopBootstrapContext context) => context.Splash?.Close();
 }

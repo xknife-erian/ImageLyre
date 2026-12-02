@@ -184,7 +184,7 @@ Add-Result -Name '3. plugins --text' -Pass ($details.Count -eq 0) `
     -Reason '文本模式输出插件治理与插件面板 Id 检查。' -Details @($details)
 
 # 4. governance hook
-$hook = Invoke-App -Environment @{
+$hook = Invoke-App -Arguments @('--dev') -Environment @{
     LYRE_SMOKE_GOVERNANCE = '1'
     LYRE_SMOKE_CLOSE_MS = '1800'
 }
@@ -227,7 +227,7 @@ else {
 
 if ($restrictedMoved) {
     try {
-        $restricted = Invoke-App -Environment @{
+        $restricted = Invoke-App -Arguments @('--dev') -Environment @{
             LYRE_SMOKE_GOVERNANCE = '1'
             LYRE_SMOKE_CLOSE_MS = '1800'
         }

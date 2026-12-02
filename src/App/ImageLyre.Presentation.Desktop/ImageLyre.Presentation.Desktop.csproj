@@ -2,8 +2,8 @@
 
   <ItemGroup>
     <!--
-      桌面 Presentation 的控件与主题：Avalonia 承载桌面生命周期与基础控件，AtomUI 提供欢迎窗、
-      主窗体与设计语言；三者成对锁定在 Directory.Packages.props 的 UI 路线里。
+      桌面 Presentation 的控件与主题：Avalonia 承载桌面生命周期、原生启动画面与基础控件，AtomUI 提供主窗体与设计语言；
+      三者成对锁定在 Directory.Packages.props 的 UI 路线里。
     -->
     <PackageReference Include="Avalonia" />
     <PackageReference Include="AtomUI.Desktop.Controls" />
@@ -34,7 +34,7 @@
   </ItemGroup>
 
   <!--
-    本工程是 L5 桌面 Presentation，不是 IHost：只承载欢迎窗、主题注册、槽位、取壳、主窗体与桌面 Plan。
+    本工程是 L5 桌面 Presentation，不是 IHost：只承载轻量启动画面、主题注册、槽位、取壳、主窗体与桌面 Plan。
     不引用 ImageLyre.App（App 反向引用本工程），不引用任何 ImageLyre.Module.* / ImageLyre.Feature.* 插件工程；
     Bootstrap 不反向引用本工程。边界变化先改 DESIGN-0001 §3.1/§3.2 与 ADR-0003，再动本文件。
   -->

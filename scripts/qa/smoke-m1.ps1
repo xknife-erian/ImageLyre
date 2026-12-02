@@ -83,7 +83,7 @@ Assert-Contains -Name '无界面 Feature 过滤' -Text $headless.StdOut -Expecte
 Assert-Contains -Name '无界面扫描路线' -Text $headless.StdErr -Expected 'HasUiRoute=False'
 
 # 2. 桌面英文：窗口打开后展开菜单并切到 en-US。
-$english = Invoke-App -Arguments @() -Environment @{
+$english = Invoke-App -Arguments @('--dev') -Environment @{
     LYRE_SMOKE_CLOSE_MS = '2500'
     LYRE_SMOKE_OPEN_MENU = '1'
     LYRE_SMOKE_LANGUAGE = 'en-US'
@@ -98,7 +98,7 @@ Assert-Contains -Name '插件面板注册' -Text $english.StdErr -Expected '插�
 Assert-Contains -Name '桌面 Feature 数量' -Text $english.StdErr -Expected 'Feature 附着注册完毕，共 2 个已启动 Feature'
 
 # 3. 桌面中文：再切回 zh-CN，证明切换可逆且不需要重启。
-$chinese = Invoke-App -Arguments @() -Environment @{
+$chinese = Invoke-App -Arguments @('--dev') -Environment @{
     LYRE_SMOKE_CLOSE_MS = '2500'
     LYRE_SMOKE_LANGUAGE = 'zh-CN'
 }

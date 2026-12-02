@@ -2,6 +2,14 @@
   "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
     "ImageLyre（桌面）": {
+      "commandName": "Project",
+      "commandLineArgs": "--dev"
+    },
+    "ImageLyre 调试直连（无启动画面）": {
+      "commandName": "Project",
+      "commandLineArgs": "--dev"
+    },
+    "ImageLyre 无参数（退出码 2）": {
       "commandName": "Project"
     },
     "ImageLyre --version": {
@@ -22,12 +30,14 @@
     },
     "ImageLyre 桌面冒烟（自动关闭）": {
       "commandName": "Project",
+      "commandLineArgs": "--dev",
       "environmentVariables": {
         "LYRE_SMOKE_CLOSE_MS": "1500"
       }
     },
     "ImageLyre 菜单冒烟（展开子菜单后关闭）": {
       "commandName": "Project",
+      "commandLineArgs": "--dev",
       "environmentVariables": {
         "LYRE_SMOKE_OPEN_MENU": "1",
         "LYRE_SMOKE_CLOSE_MS": "1500"

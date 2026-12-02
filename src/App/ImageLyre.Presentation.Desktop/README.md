@@ -2,7 +2,7 @@
 
 ## 意义
 
-本工程是 L5 桌面 Presentation，承载桌面宿主的 Presentation 阶段：AtomUI 主题与设计语言注册（`DesktopEntry`）、欢迎窗与文案源、桌面启动入口（`DesktopStartup`）、槽位管理器、取壳与 Feature 附着（`Startup/MainWindowFactory`）、`PresentationPlan`、主窗体显示与欢迎窗关闭、冒烟回调与桌面关停收口。它把“插件就绪之后用户看得见的那段启动”从 `ImageLyre.App` 的方法体移出来，使 Host 阶段的机制启动与 Presentation 阶段的界面构造各自有明确归属，也让 `ImageLyre.App` 退回到只解析参数、固定 UTF-8、分派桌面或 CLI 并转交 Avalonia 生命周期的入口。
+本工程是 L5 桌面 Presentation，承载桌面宿主的 Presentation 阶段：AtomUI 主题与设计语言注册（`DesktopEntry`）、原生轻量启动画面与文案源、桌面启动入口（`DesktopStartup`）、槽位管理器、取壳与 Feature 附着（`Startup/MainWindowFactory`）、`PresentationPlan`、主窗体显示、冒烟回调与桌面关停收口。它把“插件就绪之后用户看得见的那段启动”从 `ImageLyre.App` 的方法体移出来，使 Host 阶段的机制启动与 Presentation 阶段的界面构造各自有明确归属，也让 `ImageLyre.App` 退回到只解析参数、固定 UTF-8、分派桌面或 CLI 并转交 Avalonia 生命周期的入口。
 
 本工程不是 `IHost` 的持有者：Generic Host 的构建、插件启动、`HostPlan`、`StartupReport` 与 `ExitArbiter` 都在 `ImageLyre.Bootstrap`，本工程只通过 `BootstrapHostBuilder.Build` 构建并启动宿主、按 `PresentationPlan` 在 UI 线程执行界面步骤，并把宿主生命周期接到 Avalonia 的桌面生命周期上。
 

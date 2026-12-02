@@ -12,6 +12,6 @@ public enum StepPhase
     /// <summary>宿主阶段：日志、DI、插件与宿主服务，可在任意线程执行，不创建依赖插件产物的界面控件。</summary>
     Host,
 
-    /// <summary>表示阶段：欢迎窗关闭、槽位、取壳、附着与显示，必须在 Avalonia UI 线程执行。</summary>
+    /// <summary>表示阶段：槽位、取壳、附着与显示，必须在 Avalonia UI 线程执行。</summary>
     Presentation,
 }

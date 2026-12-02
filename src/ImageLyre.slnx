@@ -9,6 +9,7 @@
     <Project Path="App/ImageLyre.App/ImageLyre.App.csproj" />
     <Project Path="App/ImageLyre.Bootstrap/ImageLyre.Bootstrap.csproj" />
     <Project Path="App/ImageLyre.Presentation.Desktop/ImageLyre.Presentation.Desktop.csproj" />
+    <Project Path="App/ImageLyre.Welcome/ImageLyre.Welcome.csproj" />
   </Folder>
   <Folder Name="/Infrastructure/Contracts/">
     <Project Path="Infrastructure/Contracts/ImageLyre.Domains/ImageLyre.Domains.csproj" />

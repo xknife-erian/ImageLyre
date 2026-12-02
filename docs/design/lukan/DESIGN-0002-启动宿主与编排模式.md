@@ -5,6 +5,7 @@
 | 0.1 | 2026-11-24 | 草稿（待专家辩论） | lukan | 记录 App、Bootstrap 与启动编排的现状、问题、约束、候选模式与评估维度；本文不替代 `DESIGN-0001`，只讨论启动与宿主编排，定稿后由 `DESIGN-0001` 引用或吸收 |
 | 0.2 | 2026-11-24 | 草稿（增长前提专项复核中） | lukan | 作者补充增长前提：启动项当前不多但会随研发深入持续增加，不能以“现在只有十个”为过程式编排辩护；新增 C10、D9、H6 与 Plan 分组要求，待五席专家专项复核后定稿 |
 | 1.0 | 2026-11-24 | 已拍板（D） | lukan | 完成五席专家三轮辩论与增长前提专项复核；作者拍板采用 D（Generic Host + Host/Presentation 两阶段泛型 Step Pipeline + 嵌套 Plan + `ImageLyre.Presentation.Desktop`），保留 C 作退路，B 仅用于机制服务；实施见 `PLAN-0002` |
+| 1.1 | 2026-12-02 | 现行 | lukan | 桌面入口改为独立 Avalonia 启动器（`ADR-0004`）：Welcome 负责首帧与握手，App 只接受 `--session` 或 `--dev`；PresentationPlan 的 `splash` 组只在 `--dev` 生效，失败由启动器显示 |
 
 ## 1 结论与目标
 

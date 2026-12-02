@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json.schemastore.org/launchsettings.json",
+  "profiles": {
+    "ImageLyre 启动画面（调试）": {
+      "commandName": "Project",
+      "workingDirectory": "..\\ImageLyre.App\\bin\\Debug\\net10.0"
+    }
+  }
+}

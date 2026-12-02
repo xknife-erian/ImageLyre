@@ -129,7 +129,7 @@ internal static class DesktopSmokeHooks
     }
 
     /// <summary>按 <c>LYRE_SMOKE_CLOSE_MS</c> 约定在窗口打开后定时关闭它。</summary>
-    /// <param name="window">要监听的窗口；主窗体与失败时的欢迎窗口共用这一方法。</param>
+    /// <param name="window">要监听的窗口；主窗体与失败时的启动画面共用这一方法。</param>
     /// <remarks>
     /// 环境变量缺失、不是整数或不为正数时什么都不做；窗口已经可见时立即启动定时器，否则等 <c>Opened</c>。
     /// 定时器只在 UI 线程上创建与启动，同一窗口只启动一次。

@@ -22,7 +22,7 @@ internal static class DesktopStopPlan
     /// <remarks>
     /// Avalonia 的 <see cref="Window"/> 不实现 <see cref="IDisposable"/>，释放窗体只有关闭一条路；已关闭窗口的
     /// <see cref="Window.PlatformImpl"/> 已被置空，据此跳过重复关闭，避免再次触发 <c>Closed</c> 与平台窗口回收。
-    /// 调用方保证此时欢迎窗已经显示并进入主循环，因此关闭壳窗体不会被经典桌面生命周期误判为“最后一个窗口关闭”。
+    /// 调用方保证此时主窗体或启动画面已经显示并进入主循环，因此关闭壳窗体不会被经典桌面生命周期误判为“最后一个窗口关闭”。
     /// </remarks>
     internal static void CloseShell(Window? shell)
     {

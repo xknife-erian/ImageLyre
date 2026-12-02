@@ -9,7 +9,7 @@ namespace ImageLyre.Bootstrap.Tests.Startup;
 public sealed class BootstrapPlanRunnerTests
 {
     private static readonly string[] s_groupNames =
-        ["infrastructure", "plugins", "host-services", "welcome", "composition", "show", "stop"];
+        ["infrastructure", "plugins", "host-services", "splash", "composition", "show", "stop"];
 
     private static readonly int[] s_growthSizes = [7, 7, 7, 7, 7, 7, 8];
 

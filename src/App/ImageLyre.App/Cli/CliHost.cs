@@ -464,9 +464,16 @@ public static class CliHost
     /// <returns>恒为 <see cref="ExitUsageError"/>。</returns>
     private static async Task<int> WriteInvalidAsync(StartupOptions options, TextWriter error)
     {
+        if (options.RawArguments.Count == 0)
+        {
+            await error.WriteLineAsync("桌面模式必须由启动器带 --session 启动；调试请使用 --dev。");
+            await error.WriteLineAsync("用法：ImageLyre --dev | ImageLyre [--version | --plugins | --help]。");
+            return ExitUsageError;
+        }
+
         string rawArguments = string.Join(' ', options.RawArguments);
         await error.WriteLineAsync($"未知或冲突的参数：{rawArguments}");
-        await error.WriteLineAsync("用法：ImageLyre [--version | --plugins | --help]。");
+        await error.WriteLineAsync("用法：ImageLyre --dev | ImageLyre [--version | --plugins | --help]。");
         return ExitUsageError;
     }
 }

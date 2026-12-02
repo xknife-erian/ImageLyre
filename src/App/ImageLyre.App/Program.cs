@@ -4,6 +4,8 @@ using AtomUI.Desktop.Controls;
 using Avalonia;
 using ImageLyre.App.Cli;
 using ImageLyre.App.Startup;
+using ImageLyre.Bootstrap.Startup;
+using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Localization;
 using ImageLyre.Presentation.Desktop;
 using ImageLyre.Presentation.Desktop.Localization;
@@ -32,12 +34,23 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        StartupTiming.MarkProcessEntry();
+
+        // Welcome 只附加自己的两个参数；先剥离，后续严格白名单才不会把它们当成未知命令。
+        WelcomeLaunchArguments launch = WelcomeLaunchArguments.Parse(args);
+        WelcomeSession? welcome = null;
+        if (launch.Session is { } session)
+        {
+            WelcomeClient? client = WelcomeClient.TryConnect(session, launch.SplashPid);
+            welcome = new WelcomeSession(session.ToString("N"), client);
+        }
+
         TryConfigureUtf8Console();
 
-        StartupOptions options = StartupOptions.Parse(args);
+        StartupOptions options = StartupOptions.Parse(launch.Remaining, sessionMode: welcome is not null);
 
         if (options.Command == StartupCommand.Desktop)
-            return RunDesktop(args);
+            return RunDesktop(launch.Remaining, welcome);
 
         return CliHost.RunAsync(options, Console.Out, Console.Error, CancellationToken.None).GetAwaiter().GetResult();
     }
@@ -82,15 +95,18 @@ public static class Program
     /// 便于测试与替换；日志工厂交给 Presentation 建立 Host 之用，本身不持有可释放资源。
     /// </remarks>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static int RunDesktop(string[] args)
+    private static int RunDesktop(string[] args, WelcomeSession? welcome)
     {
         var localization = new LocalizationService();
         localization.AddSource(new AppStringSource());
         var loggerFactory = new StderrLoggerFactory(Console.Error);
+        StartupTiming.Mark("本地化与日志工厂已就绪");
 
-        return AppBuilder.Configure<App>(() => new App(localization, loggerFactory))
+        AppBuilder builder = AppBuilder.Configure<App>(() => new App(localization, loggerFactory, welcome))
             .UseAtomUIPlatformDetect(AtomUIWindowingPlatform.Auto)
-            .UseAtomUI(DesktopEntry.ConfigureAtomUI)
-            .StartWithClassicDesktopLifetime(args);
+            .UseAtomUI(DesktopEntry.ConfigureAtomUI);
+        StartupTiming.Mark("AppBuilder 已配置");
+
+        return builder.StartWithClassicDesktopLifetime(args);
     }
 }

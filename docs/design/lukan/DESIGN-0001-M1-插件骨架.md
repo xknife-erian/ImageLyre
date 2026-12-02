@@ -38,7 +38,8 @@
 | 1.1 | 2026-11-24 | 历史 | lukan | UI 路线升级到 AtomUI 6.3.0 与 Avalonia 12.2.0；补 §3.4 第二条实现级硬约束：设计语言必须显式启用，App 引语言包与桌面取值包并调用 `UseAntDesign(...)`，否则启动抛 `ThemeLoadException` |
 | 1.2 | 2026-11-25 | 历史 | lukan | 按 ADR-0003 与 DESIGN-0002 迁移启动宿主：App 只做入口、Bootstrap 持 Generic Host/Step/Plan、新增 Presentation.Desktop；§3.3 增加现行启动链，旧 M1 时序标为历史 |
 | 1.3 | 2026-12-01 | 历史 | lukan | G2 治理设计：新增 §5.8 治理契约与数据形状、§5.9 依赖树与分级、§5.10 发行清单与受限模式、§5.11 治理面板与冒烟入口；§3.1 补 `ImageLyre.Governance` 与 `ImageLyre.Feature.Plugins`，§5.5 补两个 Feature Id，§3.9 补治理钩子 |
-| 1.4 | 2026-12-01 | 现行 | lukan | 治理面板落地与启动宿主合并：`Feature.Plugins` 以可选依赖承载面板与五项运行读数，`Feature.Diagnostics` 移除；治理注册与冒烟钩子进 Presentation；§5.10 订正 `officialPlugins` 与「清单非法不据此受限」，§5.11 补治理自身的可用性判据 |
+| 1.4 | 2026-12-01 | 历史 | lukan | 治理面板落地与启动宿主合并：`Feature.Plugins` 以可选依赖承载面板与五项运行读数，`Feature.Diagnostics` 移除；治理注册与冒烟钩子进 Presentation；§5.10 订正 `officialPlugins` 与「清单非法不据此受限」，§5.11 补治理自身的可用性判据 |
+| 1.5 | 2026-12-02 | 现行 | lukan | 桌面正常入口改为独立 Avalonia 启动器 `ImageLyre.Welcome`（`ADR-0004`）：App 只接受 `--session` 或 `--dev`，无参数退出码 2；Welcome 与 App 独立编译、发布时同层组装；§3.1 补 Welcome，§3.3.1 补启动器路径，发布采用框架依赖 + R2R |
 
 ## 1 目标与范围
 
@@ -81,6 +82,7 @@ M1 的目标是让插件机制在真实宿主上跑通，并证明 ADR-0001 §2.
 | :--- | :--- | :--- | :--- |
 | `ImageLyre.App` | `src/App/ImageLyre.App` | 进程入口与宿主分派（L5） | 解析启动参数、固定 UTF-8、选择桌面或 CLI，并把桌面生命周期转交 `ImageLyre.Presentation.Desktop`；CLI 分支使用 `ImageLyre.Bootstrap` 的 HostPlan 执行命令后退出；不显示窗口、不创建槽位、不取壳、不写启动项顺序；引用 Presentation、Bootstrap、`ImageLyre.Contracts`、Avalonia、AtomUI |
 | `ImageLyre.Presentation.Desktop` | `src/App/ImageLyre.Presentation.Desktop` | 桌面 Presentation（L5） | 承载桌面 `PresentationPlan`、欢迎窗、AtomUI 主题注册、槽位管理器、取壳、Feature 附着、主窗体显示、冒烟回调与桌面 StopPlan；引用 Bootstrap、`ImageLyre.Contracts`、`ImageLyre.Shell.Contracts`、Avalonia、AtomUI；不引用 App，也不被 Bootstrap 引用 |
+| `ImageLyre.Welcome` | `src/App/ImageLyre.Welcome` | 独立启动器（L5 启动画面） | 原生 Avalonia 窗口，显示产品名与一行状态；拉起 `ImageLyre.App.exe --session …` 并经命名管道接收进度与结果；不引用 App、Bootstrap、Presentation 或任何插件 |
 | `ImageLyre.Bootstrap` | `src/App/ImageLyre.Bootstrap` | 启动链与宿主（L1，无 UI） | Generic Host 构建、日志初始化、扫描前缀、`PicoPluginSystem.Launch`、插件复合 Step、HostPlan、`StartupReport`、`ExitArbiter`、能力插件计数与关停；引用 cangming 机制包与契约，不引用 Avalonia、AtomUI、任何插件或 Presentation 工程 |
 | `ImageLyre.Domains` | `src/Infrastructure/Contracts/ImageLyre.Domains` | 领域对象与纯算法（M1 为空工程） | 只放跨插件共享且带不变量的数据与纯函数；不引用 `ImageLyre.Contracts`、不引用 UI、不引 DI 与日志；M1 只有 README 与空 csproj |
 | `ImageLyre.Contracts` | `src/Infrastructure/Contracts/ImageLyre.Contracts` | 产品契约（无 UI） | `ILocalizationService`、`ILocalizationSource`；另抄录 `IPlatformCapabilities` 与 `IPerformanceMonitor` 两个架构级契约（`Platform/` 与 `Diagnostics/` 目录），抄录而非包引用，本仓可独立演进；不引用 Avalonia、AtomUI、SkiaSharp，也不引用任何 cangming 包 |
@@ -177,7 +179,8 @@ flowchart LR
 
 ### 3.3 启动与编排时序
 
-#### 3.3.1 现行启动链（2026-11-25 起）
+#### 3.3.1 现行启动链（2026-12-02 起）
+`ImageLyre.Welcome` 是桌面正常入口：它先显示画面，再拉起 App 并握手；App 只在 `--session` 下连接管道上报进度，`--dev` 作为调试直连显示进程内轻量画面，无参数以退出码 2 拒绝。发布由 `scripts/release/publish-win-x64.ps1` 把两个独立产物同层组装。
 
 ```mermaid
 sequenceDiagram

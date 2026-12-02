@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using ImageLyre.Bootstrap.Startup;
+using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Contracts;
 using ImageLyre.Presentation.Desktop.Startup;
 using Microsoft.Extensions.Logging;
@@ -13,26 +15,33 @@ namespace ImageLyre.App;
 /// <see cref="DesktopStartup.RunAsync"/> 承担，本类不持有编排状态，也不引用 Bootstrap 或任何插件类型。
 /// </para>
 /// <para>
-/// 转交是 fire-and-forget：<see cref="DesktopStartup.RunAsync"/> 在第一个 <c>await</c> 之前同步挂上启动界面，
-/// 因此经典桌面生命周期仍能显示它；其内部捕获全部启动期异常，不会把未观察的任务异常留给进程。
+/// 转交是 fire-and-forget：<see cref="DesktopStartup.RunAsync"/> 在内部捕获全部启动期异常，
+/// 正常路径等壳窗口就绪后再挂主窗体，失败路径把启动画面转为失败提示；不会把未观察的任务异常留给进程。
 /// </para>
 /// </remarks>
 public sealed partial class App : Application
 {
     private readonly ILocalizationService _localization;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly WelcomeSession? _welcome;
 
     /// <summary>创建应用实例。</summary>
-    /// <param name="localization">本地化服务，欢迎窗口与主界面共用同一实例。</param>
+    /// <param name="localization">本地化服务，主界面与启动画面共用同一实例。</param>
     /// <param name="loggerFactory">宿主日志工厂，转交给 Presentation 用于构建 Generic Host。</param>
+    /// <param name="welcome">Welcome 拉起的会话；调试直连为 <see langword="null"/>。</param>
     /// <exception cref="ArgumentNullException"><paramref name="localization"/> 或 <paramref name="loggerFactory"/> 为 <see langword="null"/>。</exception>
-    public App(ILocalizationService localization, ILoggerFactory loggerFactory)
+    public App(
+        ILocalizationService localization,
+        ILoggerFactory loggerFactory,
+        WelcomeSession? welcome = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
         _localization = localization;
         _loggerFactory = loggerFactory;
+        _welcome = welcome;
+        StartupTiming.Mark("App 已构造");
     }
 
     /// <inheritdoc />
@@ -42,8 +51,9 @@ public sealed partial class App : Application
     /// </remarks>
     public override void OnFrameworkInitializationCompleted()
     {
+        StartupTiming.Mark("生命周期回调开始");
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            _ = DesktopStartup.RunAsync(desktop, _localization, _loggerFactory);
+            _ = DesktopStartup.RunAsync(desktop, _localization, _loggerFactory, _welcome);
 
         base.OnFrameworkInitializationCompleted();
     }

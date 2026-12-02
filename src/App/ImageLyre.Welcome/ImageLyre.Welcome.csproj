@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 独立启动画面进程；三端统一 Avalonia，不使用 WinForms 或 AtomUI。 -->
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 协议只做源码链接，避免 Welcome 反向依赖 Bootstrap 工程。 -->
+    <Compile Include="..\ImageLyre.Bootstrap\Welcome\WelcomeProtocol.cs" Link="WelcomeProtocol.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+  </ItemGroup>
+
+</Project>

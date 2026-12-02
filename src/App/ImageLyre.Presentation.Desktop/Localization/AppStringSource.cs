@@ -3,23 +3,23 @@ using ImageLyre.Contracts;
 
 namespace ImageLyre.Presentation.Desktop.Localization;
 
-/// <summary>欢迎窗口使用的桌面入口自有资源键，集中定义以免写入方与资源源各写一份字面量。</summary>
+/// <summary>启动画面使用的四类文案键，集中定义以免写入方与资源源各写一份字面量。</summary>
 internal static class AppStringKeys
 {
-    /// <summary>产品名，窗口标题与主标题共用。</summary>
+    /// <summary>产品名，启动画面标题与正文共用。</summary>
     internal static string Product => "lyre.app.product";
 
-    /// <summary>版本号前缀，后面接程序集版本。</summary>
-    internal static string Version => "lyre.app.version";
-
-    /// <summary>欢迎窗口的状态文本。</summary>
-    internal static string Status => "lyre.app.status";
+    /// <summary>启动中的一行状态。</summary>
+    internal static string Starting => "lyre.app.starting";
 
     /// <summary>启动失败时的前缀，后面接异常消息。</summary>
     internal static string Failed => "lyre.app.failed";
+
+    /// <summary>失败时退出按钮的文字。</summary>
+    internal static string Exit => "lyre.app.exit";
 }
 
-/// <summary>桌面入口自有界面文案源，M1 只提供欢迎窗口用到的四枚资源键。</summary>
+/// <summary>桌面入口自有界面文案源，只提供启动画面使用的产品名、启动中、失败与退出。</summary>
 /// <remarks>
 /// <para>
 /// 资源键以 <c>lyre.app.</c> 开头，与壳的 <c>lyre.shell.*</c> 和插件的 Id 前缀分开，因此壳或插件后注册同名键也不会覆盖这里的文案；
@@ -37,16 +37,16 @@ public sealed class AppStringSource : ILocalizationSource
             ["zh-CN"] = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [AppStringKeys.Product] = "ImageLyre",
-                [AppStringKeys.Version] = "版本",
-                [AppStringKeys.Status] = "正在装载插件与主窗体……",
+                [AppStringKeys.Starting] = "正在启动…",
                 [AppStringKeys.Failed] = "启动失败：",
+                [AppStringKeys.Exit] = "退出",
             },
             ["en-US"] = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [AppStringKeys.Product] = "ImageLyre",
-                [AppStringKeys.Version] = "Version",
-                [AppStringKeys.Status] = "Loading plugins and the main window...",
+                [AppStringKeys.Starting] = "Starting...",
                 [AppStringKeys.Failed] = "Startup failed:",
+                [AppStringKeys.Exit] = "Exit",
             },
         };
 
