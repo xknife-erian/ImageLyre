@@ -7,7 +7,11 @@ using Cangming.Logs;
 using Cangming.PicoPlugins;
 using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
+using Cangming.PicoPlugins.Avalonias.Core;
 using Cangming.PicoPlugins.Core.Support;
+using Cangming.Toolkit.Ordering;
+using ImageLyre.Feature.About.Internal;
+using ImageLyre.Shell.Contracts;
 using ImageLyre.Contracts;
 using ImageLyre.Shell.Contracts.Menus;
 using Microsoft.Extensions.Logging;
@@ -36,6 +40,7 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
             {
                 [AboutStringKeys.MenuHelp] = "帮助",
                 [AboutStringKeys.MenuAbout] = "关于",
+                [AboutStringKeys.ToolbarTitle] = "关于",
                 [AboutStringKeys.WindowTitle] = "关于 ImageLyre",
                 [AboutStringKeys.LabelProduct] = "产品",
                 [AboutStringKeys.LabelVersion] = "版本",
@@ -50,6 +55,7 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
             {
                 [AboutStringKeys.MenuHelp] = "Help",
                 [AboutStringKeys.MenuAbout] = "About",
+                [AboutStringKeys.ToolbarTitle] = "About",
                 [AboutStringKeys.WindowTitle] = "About ImageLyre",
                 [AboutStringKeys.LabelProduct] = "Product",
                 [AboutStringKeys.LabelVersion] = "Version",
@@ -112,6 +118,20 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
 
         s_logger.LogInformation("关于 Feature 已启动，帮助菜单已注册。");
         return Task.FromResult(true);
+    }
+
+    /// <summary>向工具条附一个「关于」按钮，与插件面板共用工具条槽位，演示多个 Feature 分别贡献。</summary>
+    /// <param name="registry">本次启动的附着注册表。</param>
+    public override void RegisterAttachments(IAttachmentRegistry registry)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        var button = new ToolbarButtonAttachment(
+            _localization?.Get(AboutStringKeys.ToolbarTitle) ?? "About",
+            new ShowAboutCommand(() => _ = ShowAboutAsync()))
+        {
+            Order = new NumberOrderRule(OrderType.AscendingByNumber, 200),
+        };
+        registry.AttachToSlot(ShellSlots.Toolbar, button);
     }
 
     /// <summary>停止时撤销菜单与菜单项注册。</summary>

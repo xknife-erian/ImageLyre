@@ -9,6 +9,9 @@ internal static class AboutStringKeys
     /// <summary>菜单项「关于」的标题键。</summary>
     public const string MenuAbout = "lyre.feature.about.menu.about";
 
+    /// <summary>工具条按钮「关于」的标题键；工具条演示槽位能力，与菜单共用同一动作。</summary>
+    public const string ToolbarTitle = "lyre.feature.about.toolbar.title";
+
     /// <summary>关于窗口标题。</summary>
     public const string WindowTitle = "lyre.feature.about.window.title";
 

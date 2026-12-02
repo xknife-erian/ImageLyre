@@ -11,6 +11,7 @@
     <PackageReference Include="AtomUI.Desktop.Controls" />
     <PackageReference Include="Cangming.Logs" />
     <PackageReference Include="Cangming.PicoPlugins" />
+    <PackageReference Include="Cangming.PicoPlugins.Avalonias" />
   </ItemGroup>
 
   <ItemGroup>
