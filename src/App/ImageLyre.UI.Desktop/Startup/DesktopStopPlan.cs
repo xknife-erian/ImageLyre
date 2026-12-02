@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Microsoft.Extensions.Hosting;
 
-namespace ImageLyre.Presentation.Desktop.Startup;
+namespace ImageLyre.UI.Desktop.Startup;
 
 /// <summary>桌面关停的显式命名序列：关闭壳窗体、停止宿主、释放宿主三个动作，按固定顺序只执行一次。</summary>
 /// <remarks>

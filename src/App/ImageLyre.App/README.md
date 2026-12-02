@@ -2,14 +2,14 @@
 
 ## 意义
 
-本工程是进程入口与分派点：解析启动参数、把控制台固定为 UTF-8，然后按命令分派。正常桌面入口是独立的 `ImageLyre.Welcome.exe`，它以 `--session` 拉起本工程；直接启动 App 必须显式 `--dev`，无参数会以退出码 2 拒绝。桌面分支创建 `LocalizationService`、注册 `AppStringSource`、创建 `StderrLoggerFactory`，再启动 AtomUI 桌面生命周期，把 `IClassicDesktopStyleApplicationLifetime`、本地化服务与日志工厂一并交给 `ImageLyre.Presentation.Desktop` 的 `DesktopStartup`；CLI 分支把参数交给 `Cli/CliHost.cs` 执行 `--version`、`--plugins`、`--help` 或拒绝无效参数，期间不构造 `AppBuilder`、不触碰任何 Avalonia 类型。把两条分支的判定收在入口一处，是为了让同一份产物既能带界面启动，也能在没有桌面环境时被 CLI 调用，而不出现“先初始化 UI 再想办法把它关掉”的半桌面状态。
+本工程是进程入口与分派点：解析启动参数、把控制台固定为 UTF-8，然后按命令分派。正常桌面入口是独立的 `ImageLyre.Welcome.exe`，它以 `--session` 拉起本工程；直接启动 App 必须显式 `--dev`，无参数会以退出码 2 拒绝。桌面分支创建 `LocalizationService`、注册 `AppStringSource`、创建 `StderrLoggerFactory`，再启动 AtomUI 桌面生命周期，把 `IClassicDesktopStyleApplicationLifetime`、本地化服务与日志工厂一并交给 `ImageLyre.UI.Desktop` 的 `DesktopStartup`；CLI 分支把参数交给 `Cli/CliHost.cs` 执行 `--version`、`--plugins`、`--help` 或拒绝无效参数，期间不构造 `AppBuilder`、不触碰任何 Avalonia 类型。把两条分支的判定收在入口一处，是为了让同一份产物既能带界面启动，也能在没有桌面环境时被 CLI 调用，而不出现“先初始化 UI 再想办法把它关掉”的半桌面状态。
 
 ## 边界（不放什么）
 
-- 不放桌面编排：轻量启动画面、Generic Host 启动、槽位管理器、取壳、Feature 附着、主窗体显示、关停收口与冒烟回调都在 `ImageLyre.Presentation.Desktop`；本工程的 `App` 只判断生命周期类型并转交 `DesktopStartup.RunAsync`，`OnFrameworkInitializationCompleted` 内不出现任何启动项或顺序。
+- 不放桌面编排：轻量启动画面、Generic Host 启动、槽位管理器、取壳、Feature 附着、主窗体显示、关停收口与冒烟回调都在 `ImageLyre.UI.Desktop`；本工程的 `App` 只判断生命周期类型并转交 `DesktopStartup.RunAsync`，`OnFrameworkInitializationCompleted` 内不出现任何启动项或顺序。
 - 不放插件扫描与启动：扫描前缀、容器构建、`PicoPluginSystem.Launch`、插件启动与关停都在 `ImageLyre.Bootstrap`；`CliHost` 通过 `BootstrapHostBuilder.Build` 构建 `IHost` 并在 `--plugins` 结束后停止、释放宿主，不复制 Bootstrap 的顺序。桌面分支不直接调用 Bootstrap。
 - 不按名字登记插件：插件只经 `ImageLyre.App.csproj` 的通配 `ProjectReference` 被发现，新增插件不改本工程文件；按名字的插件引用一律禁止，验收 E 检查按名引用数为 0。
-- 不放本地化实现与资源聚合：`LocalizationService` 在 `ImageLyre.Localization`，启动画面文案源与资源键在 `ImageLyre.Presentation.Desktop.Localization`；本工程只创建服务实例并把它交给 Presentation。
+- 不放本地化实现与资源聚合：`LocalizationService` 在 `ImageLyre.Localization`，启动画面文案源与资源键在 `ImageLyre.UI.Desktop.Localization`；本工程只创建服务实例并把它交给 Presentation。
 - 不放第四条命令与业务命令：`Cli/CliHost.cs` 只有 `--version`、`--plugins`、`--help` 三条命令，业务命令按 `ADR-0001` §2.5 归 G2；CLI 文本是机器可读接口，不经过 `ILocalizationService`，也不做本地化。
 - 不放产品能力与主界面布局：没有图像、ROI、测量、文档、设置代码，也没有菜单、状态栏、面板容器或主题配置。
 - 不保留旧的编排门闩：`CompositionGate` 与 `BootstrapHost` 已随 T08/T09 删除，关停语义由 Bootstrap 的 `ExitArbiter` 与 Presentation 的 `DesktopStopPlan` 承接；App 内不再有生产死代码。
@@ -30,11 +30,11 @@
 | `ImageLyre 桌面冒烟（自动关闭）` | `--dev` 与环境变量 `LYRE_SMOKE_CLOSE_MS=1500` | 窗口 1.5 秒后自关，退出码 0 |
 | `ImageLyre 菜单冒烟（展开子菜单后关闭）` | `--dev` 与环境变量 `LYRE_SMOKE_OPEN_MENU=1`、`LYRE_SMOKE_CLOSE_MS=1500` | 主窗体出现后展开「文件」子菜单，日志出现「冒烟：菜单子项已展开」，失败时退出码 1 |
 
-`LYRE_SMOKE_CLOSE_MS`、`LYRE_SMOKE_OPEN_MENU` 与 `LYRE_SMOKE_LANGUAGE` 由 `ImageLyre.Presentation.Desktop` 的 `DesktopSmokeHooks` 读取，挂在 `PresentationPlan` 之外，只在取值为约定值时生效；接入真实 UI 测试后连同这组回调一起删除。
+`LYRE_SMOKE_CLOSE_MS`、`LYRE_SMOKE_OPEN_MENU` 与 `LYRE_SMOKE_LANGUAGE` 由 `ImageLyre.UI.Desktop` 的 `DesktopSmokeHooks` 读取，挂在 `PresentationPlan` 之外，只在取值为约定值时生效；接入真实 UI 测试后连同这组回调一起删除。
 
 ## 依赖方向
 
-引用 `Avalonia`、`Avalonia.Desktop` 与 `AtomUI.Desktop.Controls` 承载桌面生命周期、`UseAtomUI` 与平台探测；引用 `ImageLyre.Presentation.Desktop` 取得 `DesktopEntry`、`DesktopStartup` 与启动画面文案源；引用 `ImageLyre.Bootstrap` 供 CLI 兼容入口使用；引用 `ImageLyre.Localization` 取得 `LocalizationService`；引用 `ImageLyre.Contracts` 取得 `ILocalizationService`。CLI 清单读取直接使用 `Cangming.PicoPlugins` 的 `IPluginManager`、`PluginInfo` 与 `IPicoFeatures`，stderr 日志工厂直接使用 `Microsoft.Extensions.Logging.Abstractions`，这两个包因此显式声明而不依赖传递引用。本工程不再引用 `ImageLyre.Shell.Contracts` 与 `ImageLyre.Shell.Menus`：取壳与菜单注册表都随桌面编排移入 Presentation。不按名字引用任何插件工程，也不为 `ImageLyre.Shell.Attachments`、路线包等插件依赖做编译引用：插件主程序集经 `ImageLyre.App.csproj` 里唯一一条指向 `src/Plugins/**/*.csproj` 的通配 `ProjectReference` 进入构建顺序与输出目录，插件自己的依赖由 `src/Plugins/Directory.Build.props` 的 `CopyLocalLockFileAssemblies` 与仓库根 `PluginOutputMerge.targets` 归并进来（测试工程导入同一份目标）。按名字的 `ImageLyre.Module.*`、`ImageLyre.Feature.*` 插件引用一律禁止。本工程是进程入口，不被其他工程引用。
+引用 `Avalonia`、`Avalonia.Desktop` 与 `AtomUI.Desktop.Controls` 承载桌面生命周期、`UseAtomUI` 与平台探测；引用 `ImageLyre.UI.Desktop` 取得 `DesktopEntry`、`DesktopStartup` 与启动画面文案源；引用 `ImageLyre.Bootstrap` 供 CLI 兼容入口使用；引用 `ImageLyre.Localization` 取得 `LocalizationService`；引用 `ImageLyre.Contracts` 取得 `ILocalizationService`。CLI 清单读取直接使用 `Cangming.PicoPlugins` 的 `IPluginManager`、`PluginInfo` 与 `IPicoFeatures`，stderr 日志工厂直接使用 `Microsoft.Extensions.Logging.Abstractions`，这两个包因此显式声明而不依赖传递引用。本工程不再引用 `ImageLyre.Shell.Contracts` 与 `ImageLyre.Shell.Menus`：取壳与菜单注册表都随桌面编排移入 Presentation。不按名字引用任何插件工程，也不为 `ImageLyre.Shell.Attachments`、路线包等插件依赖做编译引用：插件主程序集经 `ImageLyre.App.csproj` 里唯一一条指向 `src/Plugins/**/*.csproj` 的通配 `ProjectReference` 进入构建顺序与输出目录，插件自己的依赖由 `src/Plugins/Directory.Build.props` 的 `CopyLocalLockFileAssemblies` 与仓库根 `PluginOutputMerge.targets` 归并进来（测试工程导入同一份目标）。按名字的 `ImageLyre.Module.*`、`ImageLyre.Feature.*` 插件引用一律禁止。本工程是进程入口，不被其他工程引用。
 
 ## 边界变化时改哪份文档
 

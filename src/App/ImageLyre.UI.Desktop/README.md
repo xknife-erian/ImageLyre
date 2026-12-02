@@ -1,4 +1,4 @@
-# ImageLyre.Presentation.Desktop
+# ImageLyre.UI.Desktop
 
 ## 意义
 

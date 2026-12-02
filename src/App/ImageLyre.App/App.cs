@@ -3,7 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using ImageLyre.Bootstrap.Startup;
 using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Contracts;
-using ImageLyre.Presentation.Desktop.Startup;
+using ImageLyre.UI.Desktop.Startup;
 using Microsoft.Extensions.Logging;
 
 namespace ImageLyre.App;

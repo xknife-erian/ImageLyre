@@ -7,8 +7,8 @@ using ImageLyre.App.Startup;
 using ImageLyre.Bootstrap.Startup;
 using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Localization;
-using ImageLyre.Presentation.Desktop;
-using ImageLyre.Presentation.Desktop.Localization;
+using ImageLyre.UI.Desktop;
+using ImageLyre.UI.Desktop.Localization;
 
 namespace ImageLyre.App;
 

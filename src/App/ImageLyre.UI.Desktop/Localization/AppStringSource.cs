@@ -1,7 +1,7 @@
 using System.Globalization;
 using ImageLyre.Contracts;
 
-namespace ImageLyre.Presentation.Desktop.Localization;
+namespace ImageLyre.UI.Desktop.Localization;
 
 /// <summary>启动画面使用的四类文案键，集中定义以免写入方与资源源各写一份字面量。</summary>
 internal static class AppStringKeys

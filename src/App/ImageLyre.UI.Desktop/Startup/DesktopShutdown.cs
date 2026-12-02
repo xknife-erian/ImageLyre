@@ -3,7 +3,7 @@ using ImageLyre.Bootstrap.Startup;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace ImageLyre.Presentation.Desktop.Startup;
+namespace ImageLyre.UI.Desktop.Startup;
 
 /// <summary>桌面关停的收口：用 <see cref="ExitArbiter"/> 保证开始与关停各一次，关停先关闭壳窗体、再停止宿主并可等待。</summary>
 /// <remarks>

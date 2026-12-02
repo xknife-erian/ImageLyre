@@ -30,7 +30,7 @@
 
   <ItemGroup>
     <!-- PresentationPlan 与槽位步骤是内部类型，第 8 套测试直接断言它们的组序与步骤顺序。 -->
-    <InternalsVisibleTo Include="UnitTest.ImageLyre.Presentation.Desktop" />
+    <InternalsVisibleTo Include="UnitTest.ImageLyre.UI.Desktop" />
   </ItemGroup>
 
   <!--

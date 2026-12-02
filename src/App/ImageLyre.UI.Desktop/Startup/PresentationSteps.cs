@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Cangming.PicoPlugins.Core.Features;
 using ImageLyre.Bootstrap.Startup;
 
-namespace ImageLyre.Presentation.Desktop.Startup;
+namespace ImageLyre.UI.Desktop.Startup;
 
 /// <summary>Presentation 步骤的共同骨架：声明显示阶段与不可回滚，并把同步步骤的异常收敛成 <see cref="StepOutcome.Failed"/>。</summary>
 /// <remarks>

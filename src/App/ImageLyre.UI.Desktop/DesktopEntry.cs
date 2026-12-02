@@ -3,7 +3,7 @@ using AtomUI.DesignLanguages.AntDesign;
 using AtomUI.Desktop.Controls;
 using AtomUI.Desktop.Controls.Themes.AntDesign;
 
-namespace ImageLyre.Presentation.Desktop;
+namespace ImageLyre.UI.Desktop;
 
 /// <summary>桌面 Presentation 对 App 暴露的入口：只负责 AtomUI 主题与设计语言的装配。</summary>
 /// <remarks>

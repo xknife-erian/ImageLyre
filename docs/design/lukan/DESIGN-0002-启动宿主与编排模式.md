@@ -4,8 +4,9 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 0.1 | 2026-11-24 | 草稿（待专家辩论） | lukan | 记录 App、Bootstrap 与启动编排的现状、问题、约束、候选模式与评估维度；本文不替代 `DESIGN-0001`，只讨论启动与宿主编排，定稿后由 `DESIGN-0001` 引用或吸收 |
 | 0.2 | 2026-11-24 | 草稿（增长前提专项复核中） | lukan | 作者补充增长前提：启动项当前不多但会随研发深入持续增加，不能以“现在只有十个”为过程式编排辩护；新增 C10、D9、H6 与 Plan 分组要求，待五席专家专项复核后定稿 |
-| 1.0 | 2026-11-24 | 已拍板（D） | lukan | 完成五席专家三轮辩论与增长前提专项复核；作者拍板采用 D（Generic Host + Host/Presentation 两阶段泛型 Step Pipeline + 嵌套 Plan + `ImageLyre.Presentation.Desktop`），保留 C 作退路，B 仅用于机制服务；实施见 `PLAN-0002` |
+| 1.0 | 2026-11-24 | 已拍板（D） | lukan | 完成五席专家三轮辩论与增长前提专项复核；作者拍板采用 D（Generic Host + Host/Presentation 两阶段泛型 Step Pipeline + 嵌套 Plan + `ImageLyre.UI.Desktop`），保留 C 作退路，B 仅用于机制服务；实施见 `PLAN-0002` |
 | 1.1 | 2026-12-02 | 现行 | lukan | 桌面入口改为独立 Avalonia 启动器（`ADR-0004`）：Welcome 负责首帧与握手，App 只接受 `--session` 或 `--dev`；PresentationPlan 的 `splash` 组只在 `--dev` 生效，失败由启动器显示 |
+| 1.2 | 2026-12-02 | 现行 | lukan | 工程更名：`ImageLyre.Presentation.Desktop` → `ImageLyre.UI.Desktop`（测试工程同步），职责与两阶段编排不变；`ADR-0003` §6 记录更名，正文保留决策当时的名字 |
 
 ## 1 结论与目标
 
@@ -244,7 +245,7 @@ CLI 分支则是另一条手动链：`Program.Main` 把 `StartupOptions` 交给 
 ### 7.4 方案 D：Generic Host + 两阶段 Step Pipeline + 桌面 Presentation 工程（M10）
 
 - `ImageLyre.Bootstrap`：Generic Host 构建器、插件复合 Step、`IBootstrapStep<TContext>`/`BootstrapPipeline<TContext>`/`StepResult`/`StartupReport`、Host 阶段 Plan；
-- `ImageLyre.Presentation.Desktop`：L5 桌面 Presentation 工程，拥有 Presentation 阶段 Plan、欢迎窗、主题/本地化/菜单装配、槽位、取壳、显示主窗体、冒烟钩子；
+- `ImageLyre.UI.Desktop`：L5 桌面 Presentation 工程，拥有 Presentation 阶段 Plan、欢迎窗、主题/本地化/菜单装配、槽位、取壳、显示主窗体、冒烟钩子；
 - `ImageLyre.App`：只保留 `Program` 与 Avalonia `Application`，构造宿主并转交，不写步骤；
 - CLI 保留在 App 内（单入口），使用 Host 阶段 Plan + 命令步骤，不引用 Presentation.Desktop 工程。
 
@@ -360,7 +361,7 @@ flowchart LR
 | H1 Generic Host 应成为宿主骨架 | 接受 | 一个 `IHost`；Host 阶段不构造依赖插件产物的控件；App/宿主工程不得在 UI 线程同步等待 Host |
 | H2 启动项应是类型化 Step | 接受 | `IBootstrapStep<TContext>` 与 `StepResult`；`StepOutcome` 至少含 `Completed`、`Aborted`、`Failed`、`Degraded` |
 | H3 启动应分 Host 与 Presentation 两个阶段 | 接受 | 欢迎窗是 Host 阶段前的宿主入口例外；Presentation 阶段必须在 Avalonia 消息循环启动后执行 |
-| H4 Bootstrap UI-free，桌面步骤放 L5 | 接受 | 新建 `ImageLyre.Presentation.Desktop` 并完成 ADR、DESIGN、slnx、README、verify 脚本五处登记；未登记不得合并 |
+| H4 Bootstrap UI-free，桌面步骤放 L5 | 接受 | 新建 `ImageLyre.UI.Desktop` 并完成 ADR、DESIGN、slnx、README、verify 脚本五处登记；未登记不得合并 |
 | H5 App 只保留入口与 Avalonia Application | 接受 | App 只转交宿主；关停等待由 `ExitArbiter` 承担，不由 App 的方法体承担 |
 | H6 需要分组或组合 Plan | 接受 | 采用固定两层的嵌套 Plan，组内 5–9 项，组是回滚与报告单位；禁止递归、运行期注册和全局 `Order` |
 
@@ -386,12 +387,12 @@ flowchart LR
 6. 嵌套 Plan 固定两层：Plan → 组 → Step；叶组 5–9 项，组间顺序由组合根显式列出，执行前扁平化为唯一序列。
 7. 插件启动是一个复合 Step，内部保留 `LogHub.Initialize` → `HasUiRoute`/前缀 → `Launch` → `BuildServiceProvider` → `NotifyServiceProviderBuilt` → `StartAsync` 的固定顺序，不拆成可重排步骤。
 8. `ExitArbiter` 保留 `TryStop` 先于 `TryBegin` 与 64 并发测试，提供唯一的 `TryStopAsync`、完整 await 与超时；`CompositionGate` 的语义不因引入 Pipeline 而删除。
-9. Bootstrap 保持 UI-free：引用闭包不含 Avalonia/AtomUI，公开签名无 Avalonia 类型；桌面步骤只在 `ImageLyre.Presentation.Desktop`。
+9. Bootstrap 保持 UI-free：引用闭包不含 Avalonia/AtomUI，公开签名无 Avalonia 类型；桌面步骤只在 `ImageLyre.UI.Desktop`。
 10. App 只剩入口：参数解析、UTF-8、桌面/CLI 分派、把宿主与 Avalonia 生命周期交给 Presentation 宿主；App 内不出现启动项名称或顺序。
 
 ### 10.3 分歧与保留意见
 
-- **E1（M4）**：若没有第二个真实 Presentation 宿主，M4 加单工程即可满足需求；架构师接受其成本判断，但为满足 H4 的 UI-free，仍采用独立 L5 工程，名称用 `ImageLyre.Presentation.Desktop`，不用 `Host.Desktop`，避免与 `IHost` 混淆。
+- **E1（M4）**：若没有第二个真实 Presentation 宿主，M4 加单工程即可满足需求；架构师接受其成本判断，但为满足 H4 的 UI-free，仍采用独立 L5 工程，名称用 `ImageLyre.UI.Desktop`，不用 `Host.Desktop`，避免与 `IHost` 混淆。
 - **E2/E4（Gate）**：反对用 Pipeline 状态替代 `CompositionGate`；本方案保留 `ExitArbiter`，`CompositionGate` 的并发测试与“停止先于开始”语义原样保留，P3 只删除重复的状态读取。
 - **E3（插件失败与固定序）**：插件失败是 `Degraded`，不进入异常回滚；七个机制动作必须整体封存为一个插件 Step，不拆成可重排步骤。这两条写入主方案第 4、7 项，作为不采纳 E3 否决的条件。
 - **E5（报告与登记）**：`StartupReport` 必须是契约而不是调试输出；新工程必须改 `verify-m1.ps1` 的 roots 并新增第 8 套测试工程，文档表格不算登记。这两条写入第 5 项与 P0 退出条件。
@@ -414,9 +415,9 @@ flowchart LR
 
 | 阶段 | 内容 | 退出条件 |
 | :--- | :--- | :--- |
-| P0 | 决策与登记先行：ADR 记录 Generic Host、L5 `ImageLyre.Presentation.Desktop` 与 App 入口边界；更新 `DESIGN-0001` 工程表与依赖图；slnx、README、`verify-m1.ps1` roots 与第 8 套测试工程一并登记 | 五处登记完成，未写业务代码；`dotnet build src/ImageLyre.slnx` 与 `verify-m1.ps1` 全绿 |
+| P0 | 决策与登记先行：ADR 记录 Generic Host、L5 `ImageLyre.UI.Desktop` 与 App 入口边界；更新 `DESIGN-0001` 工程表与依赖图；slnx、README、`verify-m1.ps1` roots 与第 8 套测试工程一并登记 | 五处登记完成，未写业务代码；`dotnet build src/ImageLyre.slnx` 与 `verify-m1.ps1` 全绿 |
 | P1 | `Bootstrap` 改为 Generic Host 构建器与 `HostPlan`；落 `IBootstrapStep<TContext>`、`StepResult`、`StepOutcome`、`StartupReport`；插件启动封成一个复合 Step；**不**采用“每步一个 HostedService”的过渡实现 | HostPlan 顺序快照、插件失败 `Degraded`、单次 `IHost` 启停；桌面与 CLI 行为不变 |
-| P2 | 新建 `ImageLyre.Presentation.Desktop`，迁移 `WelcomeWindow`、`App`、`MainWindowFactory`、PresentationPlan 与冒烟钩子；App 只保留 `Program` 与 CLI 分派 | App 内不再出现启动项顺序；桌面冒烟六项通过；`App.cs` 体量降到入口级 |
+| P2 | 新建 `ImageLyre.UI.Desktop`，迁移 `WelcomeWindow`、`App`、`MainWindowFactory`、PresentationPlan 与冒烟钩子；App 只保留 `Program` 与 CLI 分派 | App 内不再出现启动项顺序；桌面冒烟六项通过；`App.cs` 体量降到入口级 |
 | P3 | 补失败回滚、`ExitArbiter` 的完整 await 与超时、取消传播；删除 `CompositionGate` 的重复状态读取但保留其幂等语义与并发测试；加入 50 个假启动项的嵌套 Plan 压测 | 顺序、回滚、并发关停、50 项增长测试通过；失败报告含 StepId |
 | P4 | 清理旧 `BootstrapHost` 名称与死代码，更新设计、README 与验收脚本 | `verify-m1.ps1` 六项、`smoke-m1.ps1` 六项、61 项既有测试全绿 |
 

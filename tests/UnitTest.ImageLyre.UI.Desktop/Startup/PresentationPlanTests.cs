@@ -1,9 +1,9 @@
 using FluentAssertions;
 using ImageLyre.Bootstrap.Startup;
-using ImageLyre.Presentation.Desktop.Startup;
+using ImageLyre.UI.Desktop.Startup;
 using Xunit;
 
-namespace ImageLyre.Presentation.Desktop.Tests.Startup;
+namespace ImageLyre.UI.Desktop.Tests.Startup;
 
 /// <summary>守住 PresentationPlan 的固定组结构与组序：splash 组留空，扁平序列保持装配先于显示。</summary>
 public sealed class PresentationPlanTests

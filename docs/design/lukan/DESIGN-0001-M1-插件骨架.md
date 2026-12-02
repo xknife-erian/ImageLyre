@@ -40,6 +40,7 @@
 | 1.3 | 2026-12-01 | 历史 | lukan | G2 治理设计：新增 §5.8 治理契约与数据形状、§5.9 依赖树与分级、§5.10 发行清单与受限模式、§5.11 治理面板与冒烟入口；§3.1 补 `ImageLyre.Governance` 与 `ImageLyre.Feature.Plugins`，§5.5 补两个 Feature Id，§3.9 补治理钩子 |
 | 1.4 | 2026-12-01 | 历史 | lukan | 治理面板落地与启动宿主合并：`Feature.Plugins` 以可选依赖承载面板与五项运行读数，`Feature.Diagnostics` 移除；治理注册与冒烟钩子进 Presentation；§5.10 订正 `officialPlugins` 与「清单非法不据此受限」，§5.11 补治理自身的可用性判据 |
 | 1.5 | 2026-12-02 | 现行 | lukan | 桌面正常入口改为独立 Avalonia 启动器 `ImageLyre.Welcome`（`ADR-0004`）：App 只接受 `--session` 或 `--dev`，无参数退出码 2；Welcome 与 App 独立编译、发布时同层组装；§3.1 补 Welcome，§3.3.1 补启动器路径，发布采用框架依赖 + R2R |
+| 1.6 | 2026-12-02 | 现行 | lukan | 工程与测试更名：`ImageLyre.Presentation.Desktop` → `ImageLyre.UI.Desktop`、`UnitTest.ImageLyre.Presentation.Desktop` → `UnitTest.ImageLyre.UI.Desktop`；职责、分层与依赖方向不变，`ADR-0003` 以 §6 更名记录承接，正文保留原名 |
 
 ## 1 目标与范围
 
@@ -80,8 +81,8 @@ M1 的目标是让插件机制在真实宿主上跑通，并证明 ADR-0001 §2.
 
 | 工程 | 目录 | 类型 | 职责与依赖 |
 | :--- | :--- | :--- | :--- |
-| `ImageLyre.App` | `src/App/ImageLyre.App` | 进程入口与宿主分派（L5） | 解析启动参数、固定 UTF-8、选择桌面或 CLI，并把桌面生命周期转交 `ImageLyre.Presentation.Desktop`；CLI 分支使用 `ImageLyre.Bootstrap` 的 HostPlan 执行命令后退出；不显示窗口、不创建槽位、不取壳、不写启动项顺序；引用 Presentation、Bootstrap、`ImageLyre.Contracts`、Avalonia、AtomUI |
-| `ImageLyre.Presentation.Desktop` | `src/App/ImageLyre.Presentation.Desktop` | 桌面 Presentation（L5） | 承载桌面 `PresentationPlan`、欢迎窗、AtomUI 主题注册、槽位管理器、取壳、Feature 附着、主窗体显示、冒烟回调与桌面 StopPlan；引用 Bootstrap、`ImageLyre.Contracts`、`ImageLyre.Shell.Contracts`、Avalonia、AtomUI；不引用 App，也不被 Bootstrap 引用 |
+| `ImageLyre.App` | `src/App/ImageLyre.App` | 进程入口与宿主分派（L5） | 解析启动参数、固定 UTF-8、选择桌面或 CLI，并把桌面生命周期转交 `ImageLyre.UI.Desktop`；CLI 分支使用 `ImageLyre.Bootstrap` 的 HostPlan 执行命令后退出；不显示窗口、不创建槽位、不取壳、不写启动项顺序；引用 Presentation、Bootstrap、`ImageLyre.Contracts`、Avalonia、AtomUI |
+| `ImageLyre.UI.Desktop` | `src/App/ImageLyre.UI.Desktop` | 桌面 Presentation（L5） | 承载桌面 `PresentationPlan`、欢迎窗、AtomUI 主题注册、槽位管理器、取壳、Feature 附着、主窗体显示、冒烟回调与桌面 StopPlan；引用 Bootstrap、`ImageLyre.Contracts`、`ImageLyre.Shell.Contracts`、Avalonia、AtomUI；不引用 App，也不被 Bootstrap 引用 |
 | `ImageLyre.Welcome` | `src/App/ImageLyre.Welcome` | 独立启动器（L5 启动画面） | 原生 Avalonia 窗口，显示产品名与一行状态；拉起 `ImageLyre.App.exe --session …` 并经命名管道接收进度与结果；不引用 App、Bootstrap、Presentation 或任何插件 |
 | `ImageLyre.Bootstrap` | `src/App/ImageLyre.Bootstrap` | 启动链与宿主（L1，无 UI） | Generic Host 构建、日志初始化、扫描前缀、`PicoPluginSystem.Launch`、插件复合 Step、HostPlan、`StartupReport`、`ExitArbiter`、能力插件计数与关停；引用 cangming 机制包与契约，不引用 Avalonia、AtomUI、任何插件或 Presentation 工程 |
 | `ImageLyre.Domains` | `src/Infrastructure/Contracts/ImageLyre.Domains` | 领域对象与纯算法（M1 为空工程） | 只放跨插件共享且带不变量的数据与纯函数；不引用 `ImageLyre.Contracts`、不引用 UI、不引 DI 与日志；M1 只有 README 与空 csproj |
@@ -89,7 +90,7 @@ M1 的目标是让插件机制在真实宿主上跑通，并证明 ADR-0001 §2.
 | `ImageLyre.Shell.Contracts` | `src/Infrastructure/Contracts/ImageLyre.Shell.Contracts` | 壳契约 | `ShellSlots`、`IWorkbenchShell` 两个类型；只引用 `ImageLyre.Contracts`，不引用 Avalonia、不引用机制包、不引用任何插件工程——槽位名与窗口标记都是纯标识，没有理由把 UI 与机制拖进契约 |
 | `ImageLyre.Shell.Attachments` | `src/Infrastructure/ImageLyre.Shell.Attachments` | 附着物词汇（非插件，非契约） | `DockPaneAttachment`：实现机制包的 `IFeatureAttachment` 与 `Cangming.Toolkit` 的 `IOrderable`，承载 Avalonia `Control`；引用 `Cangming.PicoPlugins`、`Cangming.Toolkit`、Avalonia、`ImageLyre.Contracts`。它放的是“壳怎样接住一个界面项”的应用词汇，与 cangming 路线包把 `ToolbarButtonAttachment`、`ContentAttachment` 放在 `Cangming.PicoPlugins.Avalonias` 同一位置；因此它不占契约工程的名分，单独落在 `src/Infrastructure/` 下，`ImageLyre.Shell.Contracts` 的纯度也不因它受损 |
 | `ImageLyre.Localization` | `src/Infrastructure/ImageLyre.Localization` | 基础设施库（非插件） | `LocalizationService`：聚合资源源、维护当前语言、缺键回退 zh-CN 并记诊断、广播切换；引用 `ImageLyre.Contracts`，不引用 UI、不引用插件；由 App 创建、Bootstrap 注册同一实例 |
-| `ImageLyre.Shell.Menus` | `src/Infrastructure/ImageLyre.Shell.Menus` | 基础设施库（非插件） | `MenuRegistry`：菜单与菜单项的内存登记、按 `Order` 与注册先后排序、句柄撤销与变更通知；引用 `ImageLyre.Shell.Contracts`，不引用 UI、机制包或插件；由 `ImageLyre.Presentation.Desktop` 或 CLI 创建、Bootstrap 容器注册同一实例，壳与 Feature 经 IoC 解析 |
+| `ImageLyre.Shell.Menus` | `src/Infrastructure/ImageLyre.Shell.Menus` | 基础设施库（非插件） | `MenuRegistry`：菜单与菜单项的内存登记、按 `Order` 与注册先后排序、句柄撤销与变更通知；引用 `ImageLyre.Shell.Contracts`，不引用 UI、机制包或插件；由 `ImageLyre.UI.Desktop` 或 CLI 创建、Bootstrap 容器注册同一实例，壳与 Feature 经 IoC 解析 |
 | `ImageLyre.Governance` | `src/Infrastructure/ImageLyre.Governance` | 基础设施库（非插件） | `PluginGovernance`：读 `IPluginManager` 的插件快照、依赖声明与启动顺序，产出治理快照、依赖树、分级、诊断与受限状态；接收记录型日志工厂采集的失败原因；引用 `ImageLyre.Contracts`、机制包与日志抽象，不引用 UI、不引用槽位；由 Presentation 或 CLI 创建并注册，壳、Feature 与 CLI 共用同一实例 |
 | `ImageLyre.Feature.Plugins` | `src/Plugins/Features/ImageLyre.Feature.Plugins` | Feature 插件 | 治理面板：插件清单、依赖树、运行读数与受限提示，另提供工具条按钮与「插件」菜单入口；只消费 `ImageLyre.Contracts` 的治理与本地化契约，不引用任何 Module |
 | `ImageLyre.Module.Shell` | `src/Plugins/Modules/ImageLyre.Module.Shell` | Module 插件（容器类 Module） | 实现 `ISupportSlotManager` 接收槽位管理器注入，在 `Build()` 里构造 `ShellWindow` 并通过 `IAttachmentRegistry` 贡献四个一级槽位；`IWorkbenchShell` 由 `ShellWindow` 实现；按 `IMenuRegistry` 渲染插件贡献的菜单；实现 `ILocalizationSource` 提供壳文案；持有 `ShellModuleContext`；引用 `ImageLyre.Shell.Contracts`、`ImageLyre.Shell.Attachments`、`ImageLyre.Contracts`、机制包、Avalonia 路线包、AtomUI |
@@ -98,7 +99,7 @@ M1 的目标是让插件机制在真实宿主上跑通，并证明 ADR-0001 §2.
 | `ImageLyre.Feature.About` | `src/Plugins/Features/ImageLyre.Feature.About` | Feature 插件 | 向 `IMenuRegistry` 注册「帮助 → 关于」，点击时打开只读的关于窗口（产品、版本、运行时、操作系统、许可证、版权）；实现 `ILocalizationSource` 提供中英文案；持有 `AboutFeatureContext`；引用 `ImageLyre.Shell.Contracts`、`ImageLyre.Contracts`、路线包与 AtomUI，不引用任何 Module 工程 |
 | `ImageLyre.Module.Broken` | `src/Plugins/Modules/ImageLyre.Module.Broken` | Module 插件（测试） | 构造函数抛异常，验证构造失败隔离；不随产品发布 |
 
-`ImageLyre.App` 与 `ImageLyre.Bootstrap` 的分界只有一条：Bootstrap 处理“插件就绪之前”的机制启动，App 处理进程入口与生命周期转交；2026-11-25 起欢迎界面、主窗体挂载与桌面关停已由 `ImageLyre.Presentation.Desktop` 承载，App 不再编排这些步骤。App 是入口，不是界面宿主：主窗体由壳插件产出，Presentation 把它挂到桌面。
+`ImageLyre.App` 与 `ImageLyre.Bootstrap` 的分界只有一条：Bootstrap 处理“插件就绪之前”的机制启动，App 处理进程入口与生命周期转交；2026-11-25 起欢迎界面、主窗体挂载与桌面关停已由 `ImageLyre.UI.Desktop` 承载，App 不再编排这些步骤。App 是入口，不是界面宿主：主窗体由壳插件产出，Presentation 把它挂到桌面。
 
 目录按职责分三处，物理归置不改变层归属：`src/App/` 放进程入口与启动链（`ImageLyre.App`、`ImageLyre.Bootstrap`），`src/Infrastructure/` 放共享库，其中 `Contracts/` 子目录专放契约与领域（`ImageLyre.Domains`、`ImageLyre.Contracts`、`ImageLyre.Shell.Contracts`），其余共享实现留在 `Infrastructure/` 根下（`ImageLyre.Shell.Attachments`、`ImageLyre.Shell.Menus`、`ImageLyre.Localization`），`src/Plugins/Modules/` 与 `src/Plugins/Features/` 分别放 Module 与 Feature 插件。判据以本表“类型”列为准：Bootstrap 放在 App 目录下仍是 L1 的启动链而不是 L5；契约单独成子目录只是让“契约层不得引用 UI”在路径上可读，不改变依赖方向。
 
@@ -110,7 +111,7 @@ M1 的目标是让插件机制在真实宿主上跑通，并证明 ADR-0001 §2.
 flowchart LR
     BOOT["ImageLyre.Bootstrap"]
     APP["ImageLyre.App"]
-    PD["ImageLyre.Presentation.Desktop"]
+    PD["ImageLyre.UI.Desktop"]
     SC["ImageLyre.Shell.Contracts"]
     SA["ImageLyre.Shell.Attachments"]
     DC["ImageLyre.Contracts"]
@@ -169,7 +170,7 @@ flowchart LR
     APP --> GOV
 ```
 
-`ImageLyre.Bootstrap` 与 `ImageLyre.App` 都不按名字引用插件工程；`ImageLyre.App` 引用 `ImageLyre.Contracts` 是为了本地化契约（`ILocalizationService`、`ILocalizationSource`），欢迎界面直接经它取文案，诊断相关契约也随本工程一起可见；M1 不再自造 `IClock` 一类一次性示范契约；发行用的通配引用在 §3.7 单列。2026-11-25 起 App 只保留入口与 CLI 分派，桌面取壳与附着已迁入 `ImageLyre.Presentation.Desktop`，Bootstrap 不再被 App 直接用来取壳。
+`ImageLyre.Bootstrap` 与 `ImageLyre.App` 都不按名字引用插件工程；`ImageLyre.App` 引用 `ImageLyre.Contracts` 是为了本地化契约（`ILocalizationService`、`ILocalizationSource`），欢迎界面直接经它取文案，诊断相关契约也随本工程一起可见；M1 不再自造 `IClock` 一类一次性示范契约；发行用的通配引用在 §3.7 单列。2026-11-25 起 App 只保留入口与 CLI 分派，桌面取壳与附着已迁入 `ImageLyre.UI.Desktop`，Bootstrap 不再被 App 直接用来取壳。
 
 `ImageLyre.App` 另外直接引用机制包，这是 L5 的正当依赖而不是越界：CLI 的 `--plugins` 要类型化读取 `IPluginManager.Plugins`、`PluginInfo` 与 `IPicoFeatures`，而这件事发生在 Bootstrap 交出 `IPluginManager` 之后，宿主不可能不看见该类型。ADR-0001 §2.4 的 L5 行本就写明 App 编译期依赖 L0 与 L1；真正被禁止的是引用插件工程与机制实现包（`Cangming.Shell`、`Cangming.Platform`），这两条边界不变。桌面取壳的 `FindModuleBuilder` 依赖已随 §3.3 的迁移移入 Presentation，不再属于 App。
 
@@ -205,7 +206,7 @@ sequenceDiagram
     E->>D: DesktopStopPlan：关壳 → 停宿主 → 释放宿主
 ```
 
-现行实现以 [App.cs](../../../src/App/ImageLyre.App/App.cs)、[DesktopStartup.cs](../../../src/App/ImageLyre.Presentation.Desktop/Startup/DesktopStartup.cs)、[BootstrapHostBuilder.cs](../../../src/App/ImageLyre.Bootstrap/BootstrapHostBuilder.cs) 与 [PresentationPlan.cs](../../../src/App/ImageLyre.Presentation.Desktop/Startup/PresentationPlan.cs) 为准；`App` 只转交生命周期，启动项顺序由 Bootstrap 与 Presentation 的 Plan 持有。
+现行实现以 [App.cs](../../../src/App/ImageLyre.App/App.cs)、[DesktopStartup.cs](../../../src/App/ImageLyre.UI.Desktop/Startup/DesktopStartup.cs)、[BootstrapHostBuilder.cs](../../../src/App/ImageLyre.Bootstrap/BootstrapHostBuilder.cs) 与 [PresentationPlan.cs](../../../src/App/ImageLyre.UI.Desktop/Startup/PresentationPlan.cs) 为准；`App` 只转交生命周期，启动项顺序由 Bootstrap 与 Presentation 的 Plan 持有。
 
 #### 3.3.2 M1 迁移前时序（历史）
 
@@ -410,7 +411,7 @@ CLI 骨架在 M1 只支持三条命令：`--version` 输出版本，`--plugins` 
 
 ### 3.4 主窗体由壳插件承载
 
-主窗体是壳插件在 `Build()` 里构造的产物：`ImageLyre.Module.Shell` 实现 `BasePicoModule<IWorkbenchShell>`，`Build()` 返回 `Lazy<IWorkbenchShell>`，其值是 `ShellWindow : Window, IWorkbenchShell`；槽位贡献发生在 `ShellWindow` 的构造过程中，因此“取到壳体”就等于“槽位已贡献”。`IWorkbenchShell` 是标记接口，这与 Mercury 的 `IWorkbench` 同构：`ImageLyre.Presentation.Desktop` 取到产物后断言它是 `Window`，不做任何界面构造。
+主窗体是壳插件在 `Build()` 里构造的产物：`ImageLyre.Module.Shell` 实现 `BasePicoModule<IWorkbenchShell>`，`Build()` 返回 `Lazy<IWorkbenchShell>`，其值是 `ShellWindow : Window, IWorkbenchShell`；槽位贡献发生在 `ShellWindow` 的构造过程中，因此“取到壳体”就等于“槽位已贡献”。`IWorkbenchShell` 是标记接口，这与 Mercury 的 `IWorkbench` 同构：`ImageLyre.UI.Desktop` 取到产物后断言它是 `Window`，不做任何界面构造。
 
 这条设计的判据是替换性：换掉壳插件（换布局、换 UI 路线）时，Presentation 只改取窗处的断言，不改启动链、不改 Bootstrap、不改任何 Feature。若某天 Presentation 里出现“设置窗口尺寸、拼装面板、注册菜单”一类代码，说明壳的边界被破坏了。
 
@@ -528,7 +529,7 @@ M1 没有 UI 自动化测试，桌面分支因此保留三个只由环境变量�
 
 ### 4.1 判据
 
-固定语义的界面位做成“具名状态位 + 契约”，自由装配的区域才做成槽位。菜单条（容器与外观）、标题栏、通知中心、导出抽屉都属于固定语义：状态栏段的含义由产品定义，标题栏是壳的 chrome，瞬时表面按事件弹出；**菜单项不是固定语义**，它由 Feature 经宿主级 `IMenuRegistry` 登记（M1 后先落最小注册表：只有菜单、标题键与动作；命令 Id、快捷键与可用条件留 G2），壳只提供菜单条容器并按 `Order` 渲染；**状态栏段位也不是固定语义**，每一段读数都可以由一个独立插件贡献到 `lyre.shell.statusbar` 槽位，M1 由壳占位以满足交互规格的五段要求，G2 起交给插件。启动画面与欢迎界面同样属于固定语义，而且早于插件系统就绪，因此由 `ImageLyre.Presentation.Desktop` 直接构造，不进槽位。
+固定语义的界面位做成“具名状态位 + 契约”，自由装配的区域才做成槽位。菜单条（容器与外观）、标题栏、通知中心、导出抽屉都属于固定语义：状态栏段的含义由产品定义，标题栏是壳的 chrome，瞬时表面按事件弹出；**菜单项不是固定语义**，它由 Feature 经宿主级 `IMenuRegistry` 登记（M1 后先落最小注册表：只有菜单、标题键与动作；命令 Id、快捷键与可用条件留 G2），壳只提供菜单条容器并按 `Order` 渲染；**状态栏段位也不是固定语义**，每一段读数都可以由一个独立插件贡献到 `lyre.shell.statusbar` 槽位，M1 由壳占位以满足交互规格的五段要求，G2 起交给插件。启动画面与欢迎界面同样属于固定语义，而且早于插件系统就绪，因此由 `ImageLyre.UI.Desktop` 直接构造，不进槽位。
 
 ### 4.2 一级槽位
 
@@ -728,7 +729,7 @@ M1 的附着物不可变，这条要提前说清：`ToolbarButtonAttachment` 的
 
 ### 5.7 菜单注册表契约
 
-菜单不是槽位，也不由壳硬编码：它由宿主级 `IMenuRegistry` 登记，壳按注册表渲染。契约在 `ImageLyre.Shell.Contracts/Menus`，实现 `MenuRegistry` 在 `ImageLyre.Shell.Menus`，由 `ImageLyre.Presentation.Desktop` 或 CLI 创建实例并在 Bootstrap 容器里注册，壳与 Feature 经 `IIoCManager` 解析同一实例。
+菜单不是槽位，也不由壳硬编码：它由宿主级 `IMenuRegistry` 登记，壳按注册表渲染。契约在 `ImageLyre.Shell.Contracts/Menus`，实现 `MenuRegistry` 在 `ImageLyre.Shell.Menus`，由 `ImageLyre.UI.Desktop` 或 CLI 创建实例并在 Bootstrap 容器里注册，壳与 Feature 经 `IIoCManager` 解析同一实例。
 
 ```csharp
 public interface IMenuRegistry
@@ -752,7 +753,7 @@ public sealed record MenuItemDefinition(
 
 ### 5.8 治理契约
 
-治理是宿主能力而不是插件能力：装了什么、谁提供哪个契约、依赖有多深、哪里与期望不一致，这些判断必须与具体界面解耦，否则 CLI 与桌面会各算一套。契约放在 `ImageLyre.Contracts/Governance` 而不是 `ImageLyre.Shell.Contracts`，因为消费方包括无界面 CLI；实现 `PluginGovernance` 落在 `ImageLyre.Governance`，由 `ImageLyre.Presentation.Desktop` 或 CLI 创建并在 Bootstrap 容器里注册，壳、Feature 与 CLI 经 `IIoCManager` 解析同一实例。
+治理是宿主能力而不是插件能力：装了什么、谁提供哪个契约、依赖有多深、哪里与期望不一致，这些判断必须与具体界面解耦，否则 CLI 与桌面会各算一套。契约放在 `ImageLyre.Contracts/Governance` 而不是 `ImageLyre.Shell.Contracts`，因为消费方包括无界面 CLI；实现 `PluginGovernance` 落在 `ImageLyre.Governance`，由 `ImageLyre.UI.Desktop` 或 CLI 创建并在 Bootstrap 容器里注册，壳、Feature 与 CLI 经 `IIoCManager` 解析同一实例。
 
 ```csharp
 public interface IPluginGovernance

@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-namespace ImageLyre.Presentation.Desktop.Startup;
+namespace ImageLyre.UI.Desktop.Startup;
 
 /// <summary>桌面启动的宿主入口：构建并启动 Generic Host，再在 UI 线程执行 PresentationPlan。</summary>
 /// <remarks>
@@ -80,7 +80,7 @@ public static class DesktopStartup
             StartupTiming.Dump("启动分段");
         }
 
-        ILogger logger = loggerFactory.CreateLogger("ImageLyre.Presentation.Desktop.DesktopStartup");
+        ILogger logger = loggerFactory.CreateLogger("ImageLyre.UI.Desktop.DesktopStartup");
         var shutdown = new DesktopShutdown(loggerFactory);
 
         // ShutdownRequested 先取消退出再等待关停；exitAllowed 只由“关停完成后的再次 Shutdown”使用，避免递归取消。

@@ -31,7 +31,7 @@
       启动画面、槽位、取壳与 PresentationPlan 都在 L5 工程里。CLI 需要的这三项引用不构成桌面编排回流。
     -->
     <ProjectReference Include="..\ImageLyre.Bootstrap\ImageLyre.Bootstrap.csproj" />
-    <ProjectReference Include="..\ImageLyre.Presentation.Desktop\ImageLyre.Presentation.Desktop.csproj" />
+    <ProjectReference Include="..\ImageLyre.UI.Desktop\ImageLyre.UI.Desktop.csproj" />
     <ProjectReference Include="..\..\Infrastructure\ImageLyre.Localization\ImageLyre.Localization.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Contracts\ImageLyre.Contracts\ImageLyre.Contracts.csproj" />
     <ProjectReference Include="..\..\Infrastructure\Contracts\ImageLyre.Shell.Contracts\ImageLyre.Shell.Contracts.csproj" />

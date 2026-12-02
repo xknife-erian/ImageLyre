@@ -15,7 +15,7 @@
 
   <ItemGroup>
     <!-- 第 8 套测试：只验证桌面 Presentation 的计划与入口契约，不启动真实窗口。 -->
-    <ProjectReference Include="..\..\src\App\ImageLyre.Presentation.Desktop\ImageLyre.Presentation.Desktop.csproj" />
+    <ProjectReference Include="..\..\src\App\ImageLyre.UI.Desktop\ImageLyre.UI.Desktop.csproj" />
   </ItemGroup>
 
 </Project>

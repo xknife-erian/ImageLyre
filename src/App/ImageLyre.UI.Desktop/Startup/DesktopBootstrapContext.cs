@@ -3,7 +3,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
 
-namespace ImageLyre.Presentation.Desktop.Startup;
+namespace ImageLyre.UI.Desktop.Startup;
 
 /// <summary>Presentation 阶段共享的上下文：桌面生命周期、启动画面、插件管理器，以及步骤依次填入的槽位管理器与壳窗体。</summary>
 /// <remarks>

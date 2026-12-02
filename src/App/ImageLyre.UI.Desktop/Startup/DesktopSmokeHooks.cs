@@ -6,7 +6,7 @@ using ImageLyre.Contracts;
 using ImageLyre.Contracts.Governance;
 using AtomMenuItem = AtomUI.Desktop.Controls.MenuItem;
 
-namespace ImageLyre.Presentation.Desktop.Startup;
+namespace ImageLyre.UI.Desktop.Startup;
 
 /// <summary>桌面宿主级冒烟回调：靠环境变量驱动窗口自关、菜单展开与语言切换，挂在 PresentationPlan 之外。</summary>
 /// <remarks>

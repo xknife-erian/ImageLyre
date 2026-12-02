@@ -1,6 +1,6 @@
 using ImageLyre.Bootstrap.Startup;
 
-namespace ImageLyre.Presentation.Desktop.Startup;
+namespace ImageLyre.UI.Desktop.Startup;
 
 /// <summary>Presentation 阶段的固定 Plan：按 splash、composition、show 三组组织桌面界面步骤。</summary>
 /// <remarks>

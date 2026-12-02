@@ -3,9 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using ImageLyre.Contracts;
-using ImageLyre.Presentation.Desktop.Localization;
+using ImageLyre.UI.Desktop.Localization;
 
-namespace ImageLyre.Presentation.Desktop;
+namespace ImageLyre.UI.Desktop;
 
 /// <summary>极轻量的启动画面：原生 Avalonia 窗口，只显示产品名与一行状态；失败时同一窗口显示原因与退出。</summary>
 /// <remarks>

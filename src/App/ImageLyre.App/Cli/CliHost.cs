@@ -13,7 +13,7 @@ using ImageLyre.Governance;
 using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Menus;
 using ImageLyre.Localization;
-using ImageLyre.Presentation.Desktop.Localization;
+using ImageLyre.UI.Desktop.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 

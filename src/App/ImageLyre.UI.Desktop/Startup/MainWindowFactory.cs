@@ -3,7 +3,7 @@ using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
 using ImageLyre.Shell.Contracts;
 
-namespace ImageLyre.Presentation.Desktop.Startup;
+namespace ImageLyre.UI.Desktop.Startup;
 
 /// <summary>把插件管理器交出的壳产物挂成 Avalonia 主窗体：槽位注入、取壳断言与 Feature 附着各为一段，由 Plan 保证先后。</summary>
 /// <remarks>

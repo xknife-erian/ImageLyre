@@ -47,3 +47,7 @@ M1 完成后，`ImageLyre.App` 的 `App.cs` 同时承担欢迎窗、Bootstrap �
 ## 5 实施与验证
 
 实施按 `PLAN-0002` 的 T01–T12 执行；验收以 `PLAN-0002` §5 的 A–H 为准，其中 App 入口纯度、Bootstrap 引用闭包、Step 顺序快照、失败注入、64 并发关停与 50 步增长压测为硬门槛。任何与本文冲突的实现先改本文或 `DESIGN-0002`，不在代码里另造第二套启动语义。
+
+## 6 更名记录
+
+2026-12-02：工程 `ImageLyre.Presentation.Desktop` 更名为 `ImageLyre.UI.Desktop`，测试工程同步更名为 `UnitTest.ImageLyre.UI.Desktop`，职责、分层与依赖方向不变（仍为 L5 桌面 Presentation）。本文正文保留决策当时的名字，不再改写；现行名称以本记录与 `DESIGN-0001` 1.6 为准。
