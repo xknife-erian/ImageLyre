@@ -52,7 +52,7 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     private readonly ILocalizationService _localization;
     private readonly ISlotManager _slotManager;
     private readonly IMenuRegistry _menuRegistry;
-    private readonly SlotPanel _toolbarPanel;
+    private readonly ToolbarSlotPanel _toolbarPanel;
     private readonly ViewportSlotPanel _viewportPanel;
     private readonly DockPaneSlotPanel _panel;
     private AtomMenu _menu = null!;
@@ -181,16 +181,11 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         registry.ContributeSlot(ShellSlots.StatusBar, "状态栏");
     }
 
-    /// <summary>创建绑定工具栏槽位的面板。</summary>
+    /// <summary>创建绑定工具栏槽位的图标按钮面板。</summary>
     /// <param name="slotManager">与另外三个面板共享的槽位管理器。</param>
-    /// <returns>横向排列的工具栏槽位面板。</returns>
-    private static SlotPanel CreateToolbarPanel(ISlotManager slotManager) => new()
-    {
-        SlotName = ShellSlots.Toolbar,
-        SlotManager = slotManager,
-        Orientation = Orientation.Horizontal,
-        MinHeight = 36,
-    };
+    /// <returns>只显示图标、标题进 ToolTip 的工具栏面板。</returns>
+    private static ToolbarSlotPanel CreateToolbarPanel(ISlotManager slotManager) =>
+        new(slotManager);
 
     /// <summary>创建状态栏中段的插件读数槽位。</summary>
     /// <param name="slotManager">与另外三个面板共享的槽位管理器。</param>
