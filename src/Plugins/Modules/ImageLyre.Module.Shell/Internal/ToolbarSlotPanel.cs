@@ -86,7 +86,7 @@ internal sealed class ToolbarSlotPanel : SlotPanel
 
     private static Control CreateButton(ToolbarButtonAttachment attachment)
     {
-        Control content = CreateIcon(attachment);
+        (Control content, Color accent) = CreateIcon(attachment);
 
         if (attachment.IsChecked is { } checkedState)
         {
@@ -100,9 +100,11 @@ internal sealed class ToolbarSlotPanel : SlotPanel
                 MinHeight = 28,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(4),
             };
             ToolTip.SetTip(toggle, attachment.Title);
             toggle.IsCheckedChanged += (_, _) => attachment.IsChecked = toggle.IsChecked;
+            AttachPointerStates(toggle, accent);
 
             return toggle;
         }
@@ -116,41 +118,71 @@ internal sealed class ToolbarSlotPanel : SlotPanel
             MinHeight = 28,
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(4),
         };
         ToolTip.SetTip(button, attachment.Title);
+        AttachPointerStates(button, accent);
 
         return button;
     }
 
-    private static Control CreateIcon(ToolbarButtonAttachment attachment)
+    /// <summary>给按钮挂悬停与按下态：以图标主色的低透明度底色表达，不改变图标颜色本身。</summary>
+    /// <param name="button">工具条按钮或切换按钮。</param>
+    /// <param name="accent">该按钮的主色。</param>
+    private static void AttachPointerStates(Button button, Color accent)
     {
+        button.PointerEntered += (_, _) => SetTint(button, accent, 0x18);
+        button.PointerExited += (_, _) => SetTint(button, accent, 0x00);
+        button.PointerPressed += (_, _) => SetTint(button, accent, 0x30);
+        button.PointerReleased += (_, _) => SetTint(button, accent, 0x18);
+    }
+
+    private static void SetTint(Button button, Color accent, byte alpha) =>
+        button.Background = new SolidColorBrush(Color.FromArgb(alpha, accent.R, accent.G, accent.B));
+
+    private static (Control Content, Color Accent) CreateIcon(ToolbarButtonAttachment attachment)
+    {
+        Color accent = ResolveAccent(attachment);
         var label = new TextBlock
         {
             Text = attachment.Title,
+            Foreground = new SolidColorBrush(accent),
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
 
         if (string.IsNullOrWhiteSpace(attachment.Icon))
-            return label;
+            return (label, accent);
 
         try
         {
-            return new Avalonia.Controls.Shapes.Path
+            var icon = new Avalonia.Controls.Shapes.Path
             {
                 Data = Geometry.Parse(attachment.Icon),
-                Fill = Brushes.Black,
+                Fill = new SolidColorBrush(accent),
                 Stretch = Stretch.Uniform,
                 Width = 16,
                 Height = 16,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
+
+            return (icon, accent);
         }
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "工具栏图标解析失败，降级为文字按钮：{Title}。", attachment.Title);
-            return label;
+            return (label, accent);
         }
     }
+
+    /// <summary>按附着物声明的分组取主色；未声明时用主题蓝，避免所有图标同色。</summary>
+    /// <param name="attachment">工具条附着物。</param>
+    /// <returns>图标与悬停底色使用的主色。</returns>
+    private static Color ResolveAccent(ToolbarButtonAttachment attachment) => attachment.GroupId switch
+    {
+        "governance" => Color.FromRgb(0x16, 0x77, 0xFF),
+        "help" => Color.FromRgb(0xFA, 0x8C, 0x16),
+        _ => Color.FromRgb(0x16, 0x77, 0xFF),
+    };
 }
