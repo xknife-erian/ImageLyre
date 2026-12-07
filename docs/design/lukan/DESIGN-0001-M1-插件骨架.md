@@ -41,7 +41,8 @@
 | 1.4 | 2026-12-01 | 历史 | lukan | 治理面板落地与启动宿主合并：`Feature.Plugins` 以可选依赖承载面板与五项运行读数，`Feature.Diagnostics` 移除；治理注册与冒烟钩子进 Presentation；§5.10 订正 `officialPlugins` 与「清单非法不据此受限」，§5.11 补治理自身的可用性判据 |
 | 1.5 | 2026-12-02 | 现行 | lukan | 桌面正常入口改为独立 Avalonia 启动器 `ImageLyre.Welcome`（`ADR-0004`）：App 只接受 `--session` 或 `--dev`，无参数退出码 2；Welcome 与 App 独立编译、发布时同层组装；§3.1 补 Welcome，§3.3.1 补启动器路径，发布采用框架依赖 + R2R |
 | 1.6 | 2026-12-02 | 历史 | lukan | 工程与测试更名：`ImageLyre.Presentation.Desktop` → `ImageLyre.UI.Desktop`、`UnitTest.ImageLyre.Presentation.Desktop` → `UnitTest.ImageLyre.UI.Desktop`；职责、分层与依赖方向不变，`ADR-0003` 以 §6 更名记录承接，正文保留原名 |
-| 1.7 | 2026-12-07 | 现行 | lukan | cangming 基座升级到 `0.1.12.1204` 并与子模块 tag 对齐；追认 `ADR-0023` 的 D3–D7 部署与准入约定（G4 前置解除），G3 的槽位撤销仍未落地；见 `ADR-0005` |
+| 1.7 | 2026-12-07 | 历史 | lukan | cangming 基座升级到 `0.1.12.1204` 并与子模块 tag 对齐；追认 `ADR-0023` 的 D3–D7 部署与准入约定（G4 前置解除），G3 的槽位撤销仍未落地；见 `ADR-0005` |
+| 1.8 | 2026-12-07 | 现行 | lukan | 接入 `ADR-0023` 的插件数据作用域：Bootstrap 在 `Launch` 前设置 `PicoPluginsOptions`（app=imagelyre、profile、hostBuild），扫描缓存与多实例隔离生效；文件准入与安装器留到 G3/G4，见 `ADR-0006` |
 
 ## 1 目标与范围
 

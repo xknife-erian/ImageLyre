@@ -45,6 +45,18 @@ public static class BootstrapHostBuilder
             LogHub.Initialize(loggerFactory);
         }
 
+        // ADR-0023 的数据作用域必须在 Launch 之前设置：app/profile/hostBuild 决定扫描缓存、状态与安装根，
+        // 缺任一项时 cangming 会退回无持久化运行，Debug/Release 与多个工作树会落到同一目录。
+        PicoPluginSettings.Options = new PicoPluginsOptions
+        {
+            StableAppId = "imagelyre",
+            Profile = Environment.GetEnvironmentVariable("LYRE_PLUGIN_PROFILE") ?? "prod",
+            HostBuildId = Environment.GetEnvironmentVariable("LYRE_PLUGIN_HOST_BUILD") ?? "stable",
+            UserDataRoot = string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("LYRE_PLUGIN_USER_DATA"))
+                ? null
+                : Environment.GetEnvironmentVariable("LYRE_PLUGIN_USER_DATA"),
+        };
+
         // HasUiRoute 是进程级静态开关，每次构建按传入模式重设；扫描前缀只补缺失项，避免重复构建让列表膨胀。
         PicoPluginSettings.HasUiRoute = mode == HostMode.Desktop;
         string[] missingPrefixes = s_pluginAssemblyPrefixes
@@ -56,9 +68,13 @@ public static class BootstrapHostBuilder
         }
 
         // 与迁移前保持同一日志分类，CLI 冒烟按文本匹配 HasUiRoute；这里直接用传入工厂，避免 LogHub 首次绑定与测试顺序耦合。
-        loggerFactory
-            .CreateLogger("ImageLyre.Bootstrap.BootstrapHostBuilder")
-            .LogInformation("HasUiRoute={HasUiRoute}", PicoPluginSettings.HasUiRoute);
+        ILogger scopeLogger = loggerFactory.CreateLogger("ImageLyre.Bootstrap.BootstrapHostBuilder");
+        scopeLogger.LogInformation("HasUiRoute={HasUiRoute}", PicoPluginSettings.HasUiRoute);
+        scopeLogger.LogInformation(
+            "插件作用域 app={App} profile={Profile} hostBuild={HostBuild}",
+            PicoPluginSettings.Options.StableAppId,
+            PicoPluginSettings.Options.Profile,
+            PicoPluginSettings.Options.HostBuildId);
 
         HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 

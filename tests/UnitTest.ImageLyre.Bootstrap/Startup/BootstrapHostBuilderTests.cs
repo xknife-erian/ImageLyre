@@ -82,6 +82,22 @@ public sealed class BootstrapHostBuilderTests
         loggerFactory.Messages.Should().Contain("HasUiRoute=True");
     }
 
+    [Fact(DisplayName = "5.构建时设置插件数据作用域：app=imagelyre、默认 profile=prod、hostBuild=stable")]
+    public void Test005()
+    {
+        // Arrange
+        var loggerFactory = new RecordingLoggerFactory();
+
+        // Act
+        using IHost host = BootstrapHostBuilder.Build(loggerFactory, HostMode.Headless, configure: null, args: []);
+
+        // Assert
+        PicoPluginSettings.Options.StableAppId.Should().Be("imagelyre");
+        PicoPluginSettings.Options.Profile.Should().Be("prod");
+        PicoPluginSettings.Options.HostBuildId.Should().Be("stable");
+        loggerFactory.Messages.Should().Contain("插件作用域 app=imagelyre profile=prod hostBuild=stable");
+    }
+
     private static async Task<IPluginManager> RunHostAsync(RecordingLoggerFactory loggerFactory)
     {
         IHost host = BootstrapHostBuilder.Build(loggerFactory, HostMode.Headless, configure: null, args: []);
