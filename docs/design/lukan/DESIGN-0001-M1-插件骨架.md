@@ -40,7 +40,8 @@
 | 1.3 | 2026-12-01 | 历史 | lukan | G2 治理设计：新增 §5.8 治理契约与数据形状、§5.9 依赖树与分级、§5.10 发行清单与受限模式、§5.11 治理面板与冒烟入口；§3.1 补 `ImageLyre.Governance` 与 `ImageLyre.Feature.Plugins`，§5.5 补两个 Feature Id，§3.9 补治理钩子 |
 | 1.4 | 2026-12-01 | 历史 | lukan | 治理面板落地与启动宿主合并：`Feature.Plugins` 以可选依赖承载面板与五项运行读数，`Feature.Diagnostics` 移除；治理注册与冒烟钩子进 Presentation；§5.10 订正 `officialPlugins` 与「清单非法不据此受限」，§5.11 补治理自身的可用性判据 |
 | 1.5 | 2026-12-02 | 现行 | lukan | 桌面正常入口改为独立 Avalonia 启动器 `ImageLyre.Welcome`（`ADR-0004`）：App 只接受 `--session` 或 `--dev`，无参数退出码 2；Welcome 与 App 独立编译、发布时同层组装；§3.1 补 Welcome，§3.3.1 补启动器路径，发布采用框架依赖 + R2R |
-| 1.6 | 2026-12-02 | 现行 | lukan | 工程与测试更名：`ImageLyre.Presentation.Desktop` → `ImageLyre.UI.Desktop`、`UnitTest.ImageLyre.Presentation.Desktop` → `UnitTest.ImageLyre.UI.Desktop`；职责、分层与依赖方向不变，`ADR-0003` 以 §6 更名记录承接，正文保留原名 |
+| 1.6 | 2026-12-02 | 历史 | lukan | 工程与测试更名：`ImageLyre.Presentation.Desktop` → `ImageLyre.UI.Desktop`、`UnitTest.ImageLyre.Presentation.Desktop` → `UnitTest.ImageLyre.UI.Desktop`；职责、分层与依赖方向不变，`ADR-0003` 以 §6 更名记录承接，正文保留原名 |
+| 1.7 | 2026-12-07 | 现行 | lukan | cangming 基座升级到 `0.1.12.1204` 并与子模块 tag 对齐；追认 `ADR-0023` 的 D3–D7 部署与准入约定（G4 前置解除），G3 的槽位撤销仍未落地；见 `ADR-0005` |
 
 ## 1 目标与范围
 
@@ -53,7 +54,7 @@ M1 的目标是让插件机制在真实宿主上跑通，并证明 ADR-0001 §2.
 ### 2.1 长期约定
 
 1. 命名空间与工程名一律以 `ImageLyre` 为前缀（`ImageLyre.App`、`ImageLyre.Bootstrap`、`ImageLyre.Domains`、`ImageLyre.Contracts`、`ImageLyre.Shell.Contracts`、`ImageLyre.Module.*`、`ImageLyre.Feature.*`）；类型名可以用 `Lyre` 短名。插件 Id 与槽位名保留小写 `lyre.` 短名，因为它们是持久身份与字符串契约，改名会让禁用名单、审计键与已附着配置漂移。
-2. 只使用 cangming 已发布能力，不修改 cangming 源码；cangming 以只读子模块锁定 tag `v0.1.9.1122`，作为源码对照与版本锚点，编译只引用同名 NuGet 包，不把子模块工程引进解决方案。`Cangming.Shell` 与 `Cangming.Platform` 的实现包不接入。
+2. 只使用 cangming 已发布能力，不修改 cangming 源码；cangming 以只读子模块锁定 tag `v0.1.12.1204`（2026-12-07 由 `v0.1.9.1122` 升级，见 `ADR-0005`），作为源码对照与版本锚点，编译只引用同名 NuGet 包，不把子模块工程引进解决方案。`Cangming.Shell` 与 `Cangming.Platform` 的实现包不接入。
 3. 插件在 `[Plugin]` 上写死显式 Id，不使用派生值；cangming 的载入器在扫描末尾执行 Id 唯一性策略，同 Id 按创建时间升序、再按类型全名保留一个，其余置未准入并记错误日志。
 4. `ImageLyre.Contracts` 与 `ImageLyre.Domains` 不得引用 Avalonia、AtomUI 或 SkiaSharp；`ImageLyre.Shell.Contracts` 允许引用 Avalonia；三者方向固定为 `ImageLyre.Shell.Contracts` → `ImageLyre.Contracts` → `ImageLyre.Domains`，反向引用一律禁止。
 5. 插件之间零 `ProjectReference`；Feature 工程只依赖契约、cangming 机制包、cangming 的 Avalonia 路线包与 AtomUI。
@@ -304,7 +305,7 @@ public sealed class BootstrapHost : IAsyncDisposable
 }
 ```
 
-`services.AddSingleton(loggerFactory)` 一行不是示例省略：`DefaultPluginManager` 在 `v0.1.9.1122` 的构造签名要求 `ILoggerFactory`，而 `PluginsCore.ConfigureServices` 只登记管理器、载入器与已准入插件，从不调用 `AddLogging`，所以宿主不登记工厂时 `GetRequiredService<IPluginManager>()` 会直接失败。
+`services.AddSingleton(loggerFactory)` 一行不是示例省略：`DefaultPluginManager` 在早期版本（`v0.1.9.1122`）的构造签名要求 `ILoggerFactory`，而 `PluginsCore.ConfigureServices` 只登记管理器、载入器与已准入插件，从不调用 `AddLogging`，所以宿主不登记工厂时 `GetRequiredService<IPluginManager>()` 会直接失败。
 
 与之配套的边界是容器里只有 `ILoggerFactory`、没有 `ILogger<T>`：M1 的插件按 cangming 惯例用 `LogHub` 静态取日志，将来若某插件要构造注入 `ILogger<T>`，先在宿主侧补 `AddLogging` 再改本节，不预留空注册。`HasUiRoute` 那行日志同理不是装饰，T04 的判据要靠它从日志确认扫描路线，而 cangming 只输出扫描到的插件数、不输出该开关的值。
 
