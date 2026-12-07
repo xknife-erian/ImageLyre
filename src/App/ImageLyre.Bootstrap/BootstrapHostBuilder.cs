@@ -1,5 +1,7 @@
 using Cangming.Logs;
 using Cangming.PicoPlugins;
+using Cangming.PicoPlugins.Core;
+using Cangming.PicoPlugins.Default;
 using ImageLyre.Bootstrap.Startup;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -47,7 +49,8 @@ public static class BootstrapHostBuilder
 
         // ADR-0023 的数据作用域必须在 Launch 之前设置：app/profile/hostBuild 决定扫描缓存、状态与安装根，
         // 缺任一项时 cangming 会退回无持久化运行，Debug/Release 与多个工作树会落到同一目录。
-        PicoPluginSettings.Options = new PicoPluginsOptions
+        PluginAdmissionFailureBehavior admissionFailure = ResolveAdmissionFailureBehavior();
+        var options = new PicoPluginsOptions
         {
             StableAppId = "imagelyre",
             Profile = Environment.GetEnvironmentVariable("LYRE_PLUGIN_PROFILE") ?? "prod",
@@ -55,7 +58,23 @@ public static class BootstrapHostBuilder
             UserDataRoot = string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("LYRE_PLUGIN_USER_DATA"))
                 ? null
                 : Environment.GetEnvironmentVariable("LYRE_PLUGIN_USER_DATA"),
+            AdmissionFailureBehavior = admissionFailure,
         };
+
+        // 每次 Build 都按当前作用域重建文件策略，避免测试或宿主切换时复用上一作用域的静态拒绝集合。
+        var admissionPolicy = new FilePluginAdmissionPolicy(options);
+        options.AdmissionPolicy = admissionPolicy;
+        PicoPluginSettings.Options = options;
+        PicoPluginSettings.AdmissionPolicy = admissionPolicy;
+
+        // ponytail: Bootstrap 的 Build 是同步入口，这里同步等待状态读取；等启动链整体异步化后改为 await 并上移取消。
+        admissionPolicy.InitializeAsync().GetAwaiter().GetResult();
+        if ((admissionPolicy.State is PluginAdmissionState.Unreadable or PluginAdmissionState.NotInitialized)
+            && admissionFailure == PluginAdmissionFailureBehavior.FailStartup)
+        {
+            throw new InvalidOperationException(
+                $"准入状态不可用（{admissionPolicy.State}），按 FailStartup 拒绝启动。");
+        }
 
         // HasUiRoute 是进程级静态开关，每次构建按传入模式重设；扫描前缀只补缺失项，避免重复构建让列表膨胀。
         PicoPluginSettings.HasUiRoute = mode == HostMode.Desktop;
@@ -92,5 +111,24 @@ public static class BootstrapHostBuilder
         PicoPluginSystem.Launch(builder.Services);
 
         return builder.Build();
+    }
+
+    /// <summary>读取并校验准入状态不可用时的宿主行为；缺省 FailStartup，非法值直接报错。</summary>
+    /// <returns>由 <c>LYRE_PLUGIN_ADMISSION_FAILURE</c> 指定的行为。</returns>
+    /// <exception cref="InvalidOperationException">环境变量不是三个受支持值之一。</exception>
+    private static PluginAdmissionFailureBehavior ResolveAdmissionFailureBehavior()
+    {
+        string? configured = Environment.GetEnvironmentVariable("LYRE_PLUGIN_ADMISSION_FAILURE");
+        if (string.IsNullOrWhiteSpace(configured))
+            return PluginAdmissionFailureBehavior.FailStartup;
+
+        if (!Enum.TryParse(configured, ignoreCase: true, out PluginAdmissionFailureBehavior behavior)
+            || !Enum.IsDefined(behavior))
+        {
+            throw new InvalidOperationException(
+                $"LYRE_PLUGIN_ADMISSION_FAILURE 的值“{configured}”无效；允许 FailStartup、DenyAll、AllowAll。");
+        }
+
+        return behavior;
     }
 }

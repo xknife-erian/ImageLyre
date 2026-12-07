@@ -13,6 +13,12 @@
 - 不放桌面的关停顺序：`ExitArbiter` 只裁决开始/关停各一次、返回同一个任务与超时，先释放壳窗体再停宿主属于 Presentation 的关闭动作，不在本工程实现。
 - 不放产品能力：M1 的 Bootstrap 里没有图像、ROI、测量、文档或设置代码，后续能力只能以插件形式接入。
 
+## 准入状态
+
+`BootstrapHostBuilder.Build` 在 `PicoPluginSystem.Launch` 之前按当前 `PicoPluginsOptions` 作用域创建并初始化 `FilePluginAdmissionPolicy`，把同一个实例写入 `PicoPluginSettings.Options.AdmissionPolicy` 与 `PicoPluginSettings.AdmissionPolicy`；因此用户禁用插件的状态可以跨重启保留，每次构建也不会复用上一作用域的内存策略。状态文件位于 `{UserDataRoot}/.cangming/plugin/state/imagelyre/{profile}/{hostBuild}/Cangming.PicoPlugins/v2/state.json`；没有状态文件时保持首次使用，纯启动不创建 `state/` 或 `installed/`，只由扫描缓存写入 `scan-cache/`。
+
+状态不可读时的行为由 `LYRE_PLUGIN_ADMISSION_FAILURE` 显式选择：缺省 `FailStartup`，可选 `DenyAll` 或 `AllowAll`；其他值直接抛出，不静默当作空集。`FailStartup` 在构建阶段失败，`DenyAll`/`AllowAll` 交由 cangming 的启动期准入机制继续。该策略只负责启动过滤与启用前置判断，不提供运行期禁用；运行期启停仍依赖 cangming 槽位撤销 v2（ADR-0012 §2.7）。
+
 ## 依赖方向
 
 引用 `Cangming.PicoPlugins`（`PicoPluginSystem`、`PicoPluginSettings`，`LogHub` 来自其传递依赖 `Cangming.Logs`）、`ImageLyre.Contracts`（供宿主在 `configure` 中注册契约实现）、`Microsoft.Extensions.DependencyInjection` 与 `Microsoft.Extensions.Logging.Abstractions`（直接使用 `IServiceCollection`、`ServiceProvider` 与 `ILoggerFactory`）。被 `ImageLyre.App` 引用；不被任何插件工程引用，也不引用任何插件工程或 UI 程序集。
