@@ -10,6 +10,7 @@
 | 0.6 | 2026-12-09 | 待评审 | lukan | 处置第五轮 2 条：`HasStagedTransaction` 改为按包检查 `.staging/{包名}-*`，空/别包 staged 不污染；`StagingDirectory` 只在非 Skipped 时校验根；schema 绑定加 T07 契约测试（0.1.12.1204→1），发现更高 schema 仍返回 v1 但写安装审计事件 `SchemaOutdated` |
 | 0.7 | 2026-12-09 | 待评审 | lukan | 处置第六轮 2 条存疑：schema 契约测试改为反射读 cangming internal `InstallSchema`，不维护手工映射；`Skipped` 分支必须读治理快照判断可运行，投影本身不含运行状态 |
 | 0.8 | 2026-12-09 | 待评审 | lukan | 处置第七轮 2 条存疑：`Skipped` 分支用宿主 DI 的同一 `IPluginManager`/`IPluginGovernance` 读实时状态，不用另起 CLI 的 JSON；`SchemaOutdated` 明确为安装审计事件，不进治理诊断码表 |
+| 1.0 | 2026-12-09 | 已评审 | lukan | 收口：机制评审八轮，最后两轮无阻断、无应改、无存疑；设计冻结，T07 可开工 |
 
 ## 1 目标与边界
 
