@@ -4,6 +4,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 0.1 | 2026-12-09 | 待评审 | lukan | T06 产物：定宿主接缝、安装根、版本区间载体与拒绝点、安装记录投影来源；激活/提交/回滚仍归 cangming `Launch`/`StartAsync`，本设计不重写事务 |
 | 0.2 | 2026-12-09 | 待评审 | lukan | 处置机制评审 8 条：明确 `InstallRoot` 只是基根、用 scope 标记发现实际根；启动链走 internal `PrepareStartup`；宿主版本由 App 注入，不引 Bootstrap→App；启用 `plugin.json` 清单文件名；zip 只认根部清单并校验 `v/id/version`；投影失败原因改用治理 JSON、`HasPreviousVersion` 只认正式 previous；`requiresHost` 只做宿主兼容，不冒充 §6.2.2 的插件依赖区间 |
+| 0.3 | 2026-12-09 | 待评审 | lukan | 处置第二轮 5 条：实际根发现固定当前库名与 schema=1，旧 schema 显式拒绝而非误认损坏；枚举跳过四类特殊项；manifest 为权威身份、id 必须与 `[Plugin]` 一致；`v` 缺失按 1；`requiresHost` 的 G4 范围切割登记到 `PLAN-0005` |
 
 ## 1 目标与边界
 
@@ -40,14 +41,14 @@ public interface IPluginInstallService
 ```
 
 - `Stage`：校验包清单与版本区间 → 调 cangming `Stage` → 把结果写进宿主安装审计日志并返回。
-- `InspectInstalled`：只读枚举安装根，返回投影；不读 `.records`、不读 `.staging` 内部记录、不调用 internal API。
+- `InspectInstalled`：只读枚举实际根的一级包目录，返回投影；枚举时明确跳过 `.records`、`.staging`、`*.previous-*` 与 `.cangming-scope.json`，`HasStagedTransaction`/`HasPreviousVersion` 只作独立检查，不参与包目录识别；不读 `.records`/`.staging` 内部格式，不调用 internal API。
 - 不提供 `Activate/Commit/Rollback` 方法：激活与结算由下一次启动的 cangming 链完成，宿主暴露它们会诱导第二套事务语义。
 
 ### 3.2 安装根
 
 - 默认沿用 cangming 的 `InstallRoot` 推导；宿主只设置 `PicoPluginsOptions.InstallRoot`。
 - 可用 `LYRE_PLUGIN_INSTALL_ROOT` 覆盖，用于测试、可移植部署与多实例隔离；值为空时回落默认；改基根不改 app/profile/hostBuild 是允许的，夹具就是这样隔离。
-- **实际根发现**：`PluginDataPaths`/`PluginDirectoryList` 是 internal，宿主不能按字面把 `InstallRoot` 当包目录。新增 `PluginInstallPaths.FindScopeRoot(baseRoot, options)`：在基根下按受限深度查找 `.cangming-scope.json`，解析 ADR-0023 §3.5 的 app/profile/hostBuild/library/installSchema 五个字段，只接受与当前作用域完全匹配的根；不跟随符号链接，多个匹配视为损坏并返回空投影 + 诊断，不猜。
+- **实际根发现**：`PluginDataPaths`/`PluginDirectoryList` 是 internal，宿主不能按字面把 `InstallRoot` 当包目录。新增 `PluginInstallPaths.FindScopeRoot(baseRoot, options)`：在基根下按受限深度查找 `.cangming-scope.json`，解析 ADR-0023 §3.5 的 app/profile/hostBuild/library/installSchema 五个字段。当前库名固定为 `Cangming.PicoPlugins`，当前安装 schema 固定为 `1`（`ADR-0023` §3.5，cangming 0.1.12.1204）；只接受 app/profile/hostBuild 完全匹配、library 等于当前库名、installSchema 等于当前 schema 的根。不跟随符号链接；多个匹配视为损坏并返回空投影 + 诊断，不猜。旧 schema（如未来 `v2` 与旧 `v1` 并存）不自动迁移，宿主返回空投影并提示“schema 升级需显式迁移”，不把旧根当当前根。
 - `PluginStageResult.StagingDirectory` 是 `{实际根}/.staging/…`，可用于当前进程校验实际根；跨重启时只靠 scope 标记发现。
 - 安装根不落部署目录；`Stage` 与扫描都只认实际根。
 
@@ -75,14 +76,14 @@ public interface IPluginInstallService
 }
 ```
 
-cangming 不解释 `lyre` 字段，它进 `Raw`；宿主解析 `Raw`，不要求 cangming 改清单模型。Bootstrap 在 `Launch` 之前设置 `PicoPluginSettings.PluginManifestFileName = "plugin.json"`，让 Stage 的版本推导与扫描身份读同一份清单；该开关对没有清单的既有插件目录仍回落程序集信息，不改变现有插件身份。`min`/`max` 都是可选的包含边界，缺省表示该侧无界；`lyre` 整体缺失表示不做区间校验（向后兼容），但 `min`/`max` 存在而值非法时整包拒绝，不按“缺省无界”猜。本字段只表达包对宿主的兼容区间，不表达插件之间的依赖版本区间（基线 §6.2.2 的依赖声明另立字段，G4 不覆盖）。
+cangming 不解释 `lyre` 字段；宿主兼容策略接受从 zip 条目或安装目录直接读到的同一份 `plugin.json` 文本，不要求 cangming 的 `Raw` 作为唯一入口。Bootstrap 在 `Launch` 之前设置 `PicoPluginSettings.PluginManifestFileName = "plugin.json"`，让 Stage 的版本推导与扫描身份读同一份清单；该开关对没有清单的既有插件目录仍回落程序集信息，不改变现有插件身份。`min`/`max` 都是可选的包含边界，缺省表示该侧无界；`lyre` 整体缺失表示不做区间校验（向后兼容），但 `min`/`max` 存在而值非法时整包拒绝，不按“缺省无界”猜。本字段只表达包对宿主的兼容区间，不表达插件之间的依赖版本区间（基线 §6.2.2 的依赖声明另立字段，G4 不覆盖）。
 
 ### 4.2 拒绝点
 
 **在 `Stage` 之前**校验，而不是暂存后再删：
 
 1. 宿主直接读 zip **根部**的 `plugin.json` 条目（不落盘；限制条目大小 64 KiB，防 zip bomb；嵌套清单一律拒绝）；
-2. 解析 `v/id/name/version` 与 `lyre.requiresHost`；`v != 1`、`id` 为空、`version` 为空或 `plugin.json` 缺失/不可解析一律拒绝（身份与版本是安装前提）；
+2. 解析 `v/id/name/version` 与 `lyre.requiresHost`；`v` 缺失按 `1`，只有显式 `v != 1` 才拒绝；`id` 为空、`version` 为空或 `plugin.json` 缺失/不可解析一律拒绝（身份与版本是安装前提）；
 3. 把 `version` 与 `min`/`max` 规范化为四段 `System.Version`；`min > max`、非法数字、负值都拒绝；
 4. 宿主版本不在 inclusive 区间内时拒绝，诊断包含包名、包版本、宿主版本、区间与拒绝原因；
 5. 全部通过后才调用 cangming `Stage`。
@@ -91,7 +92,7 @@ cangming 不解释 `lyre` 字段，它进 `Raw`；宿主解析 `Raw`，不要求
 
 ### 4.3 与 cangming 清单的关系
 
-cangming 的 `PluginPackageManifest` 只保证 `id/name/version`；宿主不复制它的解析器，也不在 cangming 侧加字段。宿主的 `PluginCompatibilityPolicy` 只读 `Raw` 的 `lyre` 节点，解析失败与 cangming 的“清单坏了按无清单继续”不同——安装是显式动作，坏清单必须拒绝，不能静默放行。
+cangming 的 `PluginPackageManifest` 只保证 `id/name/version`；宿主不复制它的解析器，也不在 cangming 侧加字段。宿主的 `PluginCompatibilityPolicy` 只读同一份 JSON 文本的 `lyre` 节点，不依赖 `Raw` 是否被 cangming 装载。启用 `PluginManifestFileName` 后，`plugin.json` 的 `id/name/version` 是安装包的权威身份并覆盖 `[Plugin]` 的 `PluginInfo`；因此安装包必须让 `plugin.json.id` 与该程序集 `[Plugin]` id 一致，不一致时扫描后插件无法按预期注册，启动结算会把它记为失败，不在这里另行推断。坏清单的解析失败与 cangming 的“清单坏了按无清单继续”不同——安装是显式动作，坏清单必须拒绝，不能静默放行。
 
 ## 5 安装记录投影
 
@@ -101,7 +102,7 @@ cangming 的 `PluginPackageManifest` 只保证 `id/name/version`；宿主不复�
 | :--- | :--- | :--- |
 | `PluginStageResult` | 本次 `Stage` 的包名、版本、摘要、暂存目录、是否 skipped | 跨重启的激活/结算状态 |
 | 安装根目录 | 已安装包目录、`plugin.json` 的 id/name/version、`.previous-*` 是否存在、`.staging` 是否有待激活 | 事务状态机、attemptCount、LastOutcome |
-| `IPluginManager.Plugins`、治理 `plugins` JSON 与 `IPluginGovernance` | 已装载插件的 Id、状态与失败原因 | 包名到插件的映射（清单 Id 与插件 Id 不是同一概念）；`--plugins` 文本没有失败原因，不能替代治理 JSON |
+| `IPluginManager.Plugins`、治理 `plugins` JSON 与 `IPluginGovernance` | 已装载插件的 Id、状态与失败原因 | 包名到插件的映射（清单 Id 在启用清单后覆盖 `[Plugin]`，两者必须一致；`--plugins` 文本没有失败原因，不能替代治理 JSON） |
 | 宿主安装审计日志 | 每次 `Stage` 的请求、校验结果、拒绝原因、耗时 | cangming 内部事务细节 |
 
 ### 5.2 投影形状
@@ -189,3 +190,12 @@ sequenceDiagram
 | 6 | 机制：Bootstrap 读 App 版本会反转依赖 | 采纳 | 版本由 App 注入 Build，Bootstrap 不引用 App |
 | 7 | 机制：zip 清单未限定根级/`v` | 采纳 | 只接受 zip 根部 `plugin.json`，校验 `v=1`、非空 id/version 后再做区间 |
 | 8 | 机制：`requiresHost` 被误读为 §6.2.2 全量 | 采纳 | 明确只做宿主兼容；插件依赖版本区间另立字段，G4 不覆盖 |
+### 11.1 第二轮（5 条：0 阻断、3 应改、2 存疑）
+
+| 编号 | 来源 | 结论 | 落点 |
+| :--- | :--- | :--- | :--- |
+| 9 | 机制：`FindScopeRoot` 未定义当前 library/schema | 采纳 | 固定当前库名 `Cangming.PicoPlugins`、schema `1`；旧 schema 返回空投影并提示显式迁移，不判“损坏”也不误接旧根 |
+| 10 | 机制：枚举未排除特殊目录 | 采纳 | 只枚举实际根一级包目录，跳过 `.records`、`.staging`、`*.previous-*`、`.cangming-scope.json` |
+| 11 | 机制：清单身份与 `Raw` 说法矛盾 | 采纳 | 启用清单后 `plugin.json.id/name/version` 覆盖 `[Plugin]`，安装包必须让 id 与 `[Plugin]` 一致；兼容策略直接读 zip/目录 JSON，不以 `Raw` 为唯一入口 |
+| 12 | 机制：`v` 缺失被误拒 | 采纳 | `v` 缺失按 `1`，只有显式 `v != 1` 拒绝；夹具覆盖缺失 `v` 用例 |
+| 13 | 机制：G4 范围切割未登记 | 采纳 | `PLAN-0005` 范围外登记“G4 只做宿主兼容，插件依赖版本区间另立” |
