@@ -5,6 +5,7 @@
 | 0.1 | 2026-12-09 | 待评审 | lukan | T06 产物：定宿主接缝、安装根、版本区间载体与拒绝点、安装记录投影来源；激活/提交/回滚仍归 cangming `Launch`/`StartAsync`，本设计不重写事务 |
 | 0.2 | 2026-12-09 | 待评审 | lukan | 处置机制评审 8 条：明确 `InstallRoot` 只是基根、用 scope 标记发现实际根；启动链走 internal `PrepareStartup`；宿主版本由 App 注入，不引 Bootstrap→App；启用 `plugin.json` 清单文件名；zip 只认根部清单并校验 `v/id/version`；投影失败原因改用治理 JSON、`HasPreviousVersion` 只认正式 previous；`requiresHost` 只做宿主兼容，不冒充 §6.2.2 的插件依赖区间 |
 | 0.3 | 2026-12-09 | 待评审 | lukan | 处置第二轮 5 条：实际根发现固定当前库名与 schema=1，旧 schema 显式拒绝而非误认损坏；枚举跳过四类特殊项；manifest 为权威身份、id 必须与 `[Plugin]` 一致；`v` 缺失按 1；`requiresHost` 的 G4 范围切割登记到 `PLAN-0005` |
+| 0.4 | 2026-12-09 | 待评审 | lukan | 处置第三轮 4 条：清单 id 覆盖 `[Plugin]` 但不自动判失败，夹具断言一致性；schema 发现改为「存在更高 schema 即拒绝、恰好一个当前 schema 才采用」；标记缺失/损坏只影响投影不阻塞启动；`Stage` 的 `Skipped=true` 单独分支，不误报需重启 |
 
 ## 1 目标与边界
 
@@ -48,8 +49,9 @@ public interface IPluginInstallService
 
 - 默认沿用 cangming 的 `InstallRoot` 推导；宿主只设置 `PicoPluginsOptions.InstallRoot`。
 - 可用 `LYRE_PLUGIN_INSTALL_ROOT` 覆盖，用于测试、可移植部署与多实例隔离；值为空时回落默认；改基根不改 app/profile/hostBuild 是允许的，夹具就是这样隔离。
-- **实际根发现**：`PluginDataPaths`/`PluginDirectoryList` 是 internal，宿主不能按字面把 `InstallRoot` 当包目录。新增 `PluginInstallPaths.FindScopeRoot(baseRoot, options)`：在基根下按受限深度查找 `.cangming-scope.json`，解析 ADR-0023 §3.5 的 app/profile/hostBuild/library/installSchema 五个字段。当前库名固定为 `Cangming.PicoPlugins`，当前安装 schema 固定为 `1`（`ADR-0023` §3.5，cangming 0.1.12.1204）；只接受 app/profile/hostBuild 完全匹配、library 等于当前库名、installSchema 等于当前 schema 的根。不跟随符号链接；多个匹配视为损坏并返回空投影 + 诊断，不猜。旧 schema（如未来 `v2` 与旧 `v1` 并存）不自动迁移，宿主返回空投影并提示“schema 升级需显式迁移”，不把旧根当当前根。
+- **实际根发现**：`PluginDataPaths`/`PluginDirectoryList` 是 internal，宿主不能按字面把 `InstallRoot` 当包目录。新增 `PluginInstallPaths.FindScopeRoot(baseRoot, options)`：在基根下按受限深度查找 `.cangming-scope.json`，解析 ADR-0023 §3.5 的 app/profile/hostBuild/library/installSchema 五个字段。当前库名固定为 `Cangming.PicoPlugins`，当前安装 schema 固定为 `1`（`ADR-0023` §3.5，cangming 0.1.12.1204）；先收集基根下所有 app/profile/hostBuild 与 library 匹配的 marker：若存在 `installSchema > 1` 的同作用域根，说明出现了比宿主认识更新的安装 schema，返回空投影并提示“schema 升级需显式迁移”，不得退回 `v1`；若存在多个 `installSchema == 1` 的根，视为损坏并返回空投影；恰好一个 `== 1` 才采用。不跟随符号链接，不猜。低版本 schema 根（`< 1`）不当作当前根，只记诊断。
 - `PluginStageResult.StagingDirectory` 是 `{实际根}/.staging/…`，可用于当前进程校验实际根；跨重启时只靠 scope 标记发现。
+- 标记缺失或损坏时 `FindScopeRoot` 返回空投影并写一条诊断，不抛异常、不阻塞启动；只有经 `Stage` 创建的受管根才保证投影可见，手工复制进安装根的包不在本设计的承诺内（cangming 仍可能扫描到它，但宿主不会据此声称安装成功）。
 - 安装根不落部署目录；`Stage` 与扫描都只认实际根。
 
 ### 3.3 宿主版本
@@ -92,7 +94,7 @@ cangming 不解释 `lyre` 字段；宿主兼容策略接受从 zip 条目或安�
 
 ### 4.3 与 cangming 清单的关系
 
-cangming 的 `PluginPackageManifest` 只保证 `id/name/version`；宿主不复制它的解析器，也不在 cangming 侧加字段。宿主的 `PluginCompatibilityPolicy` 只读同一份 JSON 文本的 `lyre` 节点，不依赖 `Raw` 是否被 cangming 装载。启用 `PluginManifestFileName` 后，`plugin.json` 的 `id/name/version` 是安装包的权威身份并覆盖 `[Plugin]` 的 `PluginInfo`；因此安装包必须让 `plugin.json.id` 与该程序集 `[Plugin]` id 一致，不一致时扫描后插件无法按预期注册，启动结算会把它记为失败，不在这里另行推断。坏清单的解析失败与 cangming 的“清单坏了按无清单继续”不同——安装是显式动作，坏清单必须拒绝，不能静默放行。
+cangming 的 `PluginPackageManifest` 只保证 `id/name/version`；宿主不复制它的解析器，也不在 cangming 侧加字段。宿主的 `PluginCompatibilityPolicy` 只读同一份 JSON 文本的 `lyre` 节点，不依赖 `Raw` 是否被 cangming 装载。启用 `PluginManifestFileName` 后，`plugin.json` 的 `id/name/version` 是安装包的权威身份并覆盖 `[Plugin]` 的 `PluginInfo`；因此安装包必须让 `plugin.json.id` 与该程序集 `[Plugin]` id 一致；不一致时 cangming 直接用清单 id 覆盖 `[Plugin]` id，`--plugins` 会出现非预期 Id，但不会因此自动判失败——T07/T09 的夹具必须把「两者一致」作为断言，而不是把一致性当成结算逻辑。坏清单的解析失败与 cangming 的“清单坏了按无清单继续”不同——安装是显式动作，坏清单必须拒绝，不能静默放行。
 
 ## 5 安装记录投影
 
@@ -134,7 +136,11 @@ sequenceDiagram
     else 通过
         H->>C: Stage(zip, options)
         C-->>H: PluginStageResult
-        H-->>U: 已暂存，需重启激活
+        alt Skipped = true
+            H-->>U: 已安装同版本同摘要，无需重启
+        else Skipped = false
+            H-->>U: 已暂存，需重启激活
+        end
     end
     Note over U: 下次进程启动
     L->>L: 取得安装锁 → Recover → Activate → 扫描
@@ -199,3 +205,11 @@ sequenceDiagram
 | 11 | 机制：清单身份与 `Raw` 说法矛盾 | 采纳 | 启用清单后 `plugin.json.id/name/version` 覆盖 `[Plugin]`，安装包必须让 id 与 `[Plugin]` 一致；兼容策略直接读 zip/目录 JSON，不以 `Raw` 为唯一入口 |
 | 12 | 机制：`v` 缺失被误拒 | 采纳 | `v` 缺失按 `1`，只有显式 `v != 1` 拒绝；夹具覆盖缺失 `v` 用例 |
 | 13 | 机制：G4 范围切割未登记 | 采纳 | `PLAN-0005` 范围外登记“G4 只做宿主兼容，插件依赖版本区间另立” |
+### 11.2 第三轮（4 条：0 阻断、2 应改、2 存疑）
+
+| 编号 | 来源 | 结论 | 落点 |
+| :--- | :--- | :--- | :--- |
+| 14 | 机制：清单 id 不一致不会自动失败 | 采纳 | 改为「清单 id 覆盖 `[Plugin]`，不一致导致 `--plugins` 出现非预期 Id，但不自动判失败」，T07/T09 夹具断言一致 |
+| 15 | 机制：schema 并存时仍会返回 v1 | 采纳 | 先收集所有 marker：存在更高 schema 即空投影 + 迁移提示；恰好一个当前 schema 才采用；多个当前 schema 视为损坏 |
+| 16 | 机制：标记缺失/损坏时 cangming 仍可能扫描 | 采纳 | 明确只保证 `Stage` 创建的受管根投影可见；标记缺失/损坏只空投影 + 诊断，不阻塞启动 |
+| 17 | 机制：`Stage` 的 `Skipped` 未分支 | 采纳 | `Skipped=true` 回复「已安装同版本同摘要，无需重启」并跳过实际根校验；`false` 才提示需重启 |
