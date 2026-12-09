@@ -28,9 +28,8 @@
 | `ImageLyre --help` | `--help` | 用法与退出码约定，退出码 0 |
 | `ImageLyre 未知参数（退出码 2）` | `--bogus` | stderr 回显参数原文，退出码 2 |
 | `ImageLyre 桌面冒烟（自动关闭）` | `--dev` 与环境变量 `LYRE_SMOKE_CLOSE_MS=1500` | 窗口 1.5 秒后自关，退出码 0 |
-| `ImageLyre 菜单冒烟（展开子菜单后关闭）` | `--dev` 与环境变量 `LYRE_SMOKE_OPEN_MENU=1`、`LYRE_SMOKE_CLOSE_MS=1500` | 主窗体出现后展开「文件」子菜单，日志出现「冒烟：菜单子项已展开」，失败时退出码 1 |
 
-`LYRE_SMOKE_CLOSE_MS`、`LYRE_SMOKE_OPEN_MENU` 与 `LYRE_SMOKE_LANGUAGE` 由 `ImageLyre.UI.Desktop` 的 `DesktopSmokeHooks` 读取，挂在 `PresentationPlan` 之外，只在取值为约定值时生效；接入真实 UI 测试后连同这组回调一起删除。
+`LYRE_SMOKE_CLOSE_MS` 与 `LYRE_SMOKE_GOVERNANCE` 由 `ImageLyre.UI.Desktop` 的 `DesktopSmokeHooks` 读取，挂在 `PresentationPlan` 之外，只在取值为约定值时生效。菜单展开与中英切换已由 `tests/UnitTest.ImageLyre.UI.Headless` 的 headless 测试覆盖，不再保留对应的桌面冒烟钩子。
 
 ## 依赖方向
 

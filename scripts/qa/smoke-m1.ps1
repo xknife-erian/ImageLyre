@@ -1,8 +1,9 @@
-# M1 冒烟脚本：无界面清单与桌面语言/菜单钩子
+# M1 冒烟脚本：无界面清单与桌面 Feature 注册
 #
 # 用法：pwsh -File scripts/qa/smoke-m1.ps1 [-Configuration Debug]
 # 前置：先 dotnet build src/ImageLyre.slnx；脚本不负责构建。
-# 判据：六条各输出 PASS（无界面过滤、扫描路线、菜单、英文、关于注册、中文），任一失败以退出码 1 结束，失败原因打印到 stderr。
+# 判据：五条各输出 PASS（无界面过滤、扫描路线、关于注册、插件面板注册、Feature 数量），任一失败以退出码 1 结束，失败原因打印到 stderr。
+# 菜单展开与中英切换由 tests/UnitTest.ImageLyre.UI.Headless 的 headless 测试覆盖，不在本脚本重复。
 
 param(
     [string]$Configuration = 'Debug'
@@ -82,30 +83,16 @@ if ($headless.ExitCode -ne 0) {
 Assert-Contains -Name '无界面 Feature 过滤' -Text $headless.StdOut -Expected 'Feature 0 个'
 Assert-Contains -Name '无界面扫描路线' -Text $headless.StdErr -Expected 'HasUiRoute=False'
 
-# 2. 桌面英文：窗口打开后展开菜单并切到 en-US。
-$english = Invoke-App -Arguments @('--dev') -Environment @{
+# 2. 桌面启动：窗口打开后自动关闭，检查 Feature 注册日志。
+$desktop = Invoke-App -Arguments @('--dev') -Environment @{
     LYRE_SMOKE_CLOSE_MS = '2500'
-    LYRE_SMOKE_OPEN_MENU = '1'
-    LYRE_SMOKE_LANGUAGE = 'en-US'
 }
-if ($english.ExitCode -ne 0) {
-    $failures.Add("桌面英文冒烟退出码为 $($english.ExitCode)，应为 0")
+if ($desktop.ExitCode -ne 0) {
+    $failures.Add("桌面冒烟退出码为 $($desktop.ExitCode)，应为 0")
 }
-Assert-Contains -Name '桌面菜单展开' -Text $english.StdErr -Expected '冒烟：菜单子项已展开。'
-Assert-Contains -Name '桌面英文切换' -Text $english.StdErr -Expected '冒烟：语言已切换为 en-US'
-Assert-Contains -Name '关于功能注册' -Text $english.StdErr -Expected '关于 Feature 已启动，帮助菜单已注册。'
-Assert-Contains -Name '插件面板注册' -Text $english.StdErr -Expected '插件面板 Feature 已启动，插件菜单已注册。'
-Assert-Contains -Name '桌面 Feature 数量' -Text $english.StdErr -Expected 'Feature 附着注册完毕，共 2 个已启动 Feature'
-
-# 3. 桌面中文：再切回 zh-CN，证明切换可逆且不需要重启。
-$chinese = Invoke-App -Arguments @('--dev') -Environment @{
-    LYRE_SMOKE_CLOSE_MS = '2500'
-    LYRE_SMOKE_LANGUAGE = 'zh-CN'
-}
-if ($chinese.ExitCode -ne 0) {
-    $failures.Add("桌面中文冒烟退出码为 $($chinese.ExitCode)，应为 0")
-}
-Assert-Contains -Name '桌面中文切换' -Text $chinese.StdErr -Expected '冒烟：语言已切换为 zh-CN'
+Assert-Contains -Name '关于功能注册' -Text $desktop.StdErr -Expected '关于 Feature 已启动，帮助菜单已注册。'
+Assert-Contains -Name '插件面板注册' -Text $desktop.StdErr -Expected '插件面板 Feature 已启动，插件菜单已注册。'
+Assert-Contains -Name '桌面 Feature 数量' -Text $desktop.StdErr -Expected 'Feature 附着注册完毕，共 2 个已启动 Feature'
 
 if ($failures.Count -gt 0) {
     Write-Host ''

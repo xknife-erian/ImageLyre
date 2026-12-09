@@ -1,17 +1,17 @@
 # UnitTest.ImageLyre.UI.Headless
 
-本工程是第 10 套测试，也是本仓第一套真实 UI 测试骨架：用 `Avalonia.Headless` 在无窗口平台上创建真实的 `ShellWindow`，断言窗口类型、标题与「文件」菜单头，把壳窗口的装配从只能靠进程冒烟与人工点窗口，变成可重复的进程内断言。
+本工程是第 10 套测试，也是本仓第一套真实 UI 测试：用 `Avalonia.Headless` 在无窗口平台上创建真实的 `ShellWindow`，覆盖标题与「文件」菜单头、菜单 Popup 子项、中英切换与关窗，把壳窗口的装配从只能靠进程冒烟与人工点窗口，变成可重复的进程内断言。
 
 ## 意义
 
-守住 T02 的最小成立条件：壳插件经 `ShellModule.Build()` 交出的确实是 `ShellWindow`，标题取自宿主本地化服务的 `lyre.shell.window.title`，菜单栏能渲染出「文件」顶层。后续 T03 在同一骨架上补菜单展开、中英切换与关窗断言，并据此替换 `LYRE_SMOKE_OPEN_MENU`/`LYRE_SMOKE_LANGUAGE`。
+守住 T02/T03 的 UI 自动化边界：壳插件经 `ShellModule.Build()` 交出的确实是 `ShellWindow`，标题取自宿主本地化服务的 `lyre.shell.window.title`，菜单栏能渲染出「文件」顶层；`file.Open()` 后 AtomUI Popup 确实打开并渲染三个子项；切到 `en-US` 后标题与菜单头变为英文，切回 `zh-CN` 后恢复；`Close()` 触发 `Closed`。其中菜单展开与中英切换替代了原先由桌面进程环境变量驱动的两个菜单/语言冒烟钩子；`LYRE_SMOKE_CLOSE_MS` 与 `LYRE_SMOKE_GOVERNANCE` 仍由 QA 冒烟脚本覆盖。
 
 ## 边界（不放什么）
 
 - 不放生产代码或业务逻辑：测试只消费现有工程，不为测试把类型改成公开，也不复制壳的布局实现。
 - 不启动完整 HostPlan：headless 会话里 `Application.Current.ApplicationLifetime` 为 `null`，`DesktopStartup.RunAsync` 需要 `IClassicDesktopStyleApplicationLifetime`，且完整 Bootstrap 还需要插件目录与 `release.manifest.json`。本工程用 `ShellModule` 的真实注入（`SlotManager`、`LocalizationService`、`MenuRegistry`、`IIoCManager`）+ `Build()` 取壳，等价于 `MainWindowFactory.BuildShell()` 的取壳调用；**插件扫描与 HostPlan 取壳是登记缺口**，不在这里假装覆盖。
 - 不引入 `Avalonia.Headless.XUnit`：它编译依赖 `xunit.v3.extensibility.core 3.2.2`，与仓内 xunit.v3 4.0.3 在 discovery 阶段抛 `MissingMethodException`；本工程只用 `Avalonia.Headless` 12.2.0 + `HeadlessUnitTestSession` + 普通 `[Fact]`（T01 实测结论，见 `PLAN-0005`）。
-- 不放 T03 的菜单展开、语言切换、关窗断言与冒烟钩子替换；这些是 T03 的范围。
+- 不覆盖关窗延时与治理面板：`LYRE_SMOKE_CLOSE_MS` 与 `LYRE_SMOKE_GOVERNANCE` 仍由 `scripts/qa` 的冒烟脚本驱动真实进程；治理面板自动化另立任务。
 - 不做截图、像素或渲染性能断言：`UseHeadlessDrawing=true`，只断言控件树与文案。
 
 ## 依赖方向

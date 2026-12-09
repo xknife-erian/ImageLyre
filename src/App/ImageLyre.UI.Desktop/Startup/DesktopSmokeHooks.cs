@@ -1,105 +1,28 @@
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
-using ImageLyre.Contracts;
 using ImageLyre.Contracts.Governance;
-using AtomMenuItem = AtomUI.Desktop.Controls.MenuItem;
 
 namespace ImageLyre.UI.Desktop.Startup;
 
-/// <summary>桌面宿主级冒烟回调：靠环境变量驱动窗口自关、菜单展开与语言切换，挂在 PresentationPlan 之外。</summary>
+/// <summary>桌面宿主级冒烟回调：靠环境变量驱动窗口自关与治理快照输出，挂在 PresentationPlan 之外。</summary>
 /// <remarks>
 /// <para>
-/// 三个回调都不进入 Plan：它们是 M1 的测试脚手架，不是产品启动语义；接入真实 UI 测试后整体删除，
-/// 因此保留原来的环境变量、stderr 文本与退出码语义，让 <c>scripts/qa/smoke-m1.ps1</c> 的断言在迁移前后不变。
-/// 环境变量缺失或取值非法时回调什么都不做，不改变正常启动路径。
+/// 两个回调都不进入 Plan：它们是 M1 的测试脚手架，不是产品启动语义。菜单展开与语言切换已由
+/// <c>UnitTest.ImageLyre.UI.Headless</c> 的 headless 测试替代（PLAN-0005 T03）；关窗按计划保留，
+/// 治理钩子保留到 G2 面板有自动化。环境变量缺失或取值非法时回调什么都不做，不改变正常启动路径。
 /// </para>
 /// <para>
-/// 线程：三个回调都由 <see cref="DesktopStartup"/> 在 Avalonia UI 线程上调用，内部再用 <see cref="Dispatcher.UIThread"/> 的
+/// 线程：两个回调都由 <see cref="DesktopStartup"/> 在 Avalonia UI 线程上调用，内部再用 <see cref="Dispatcher.UIThread"/> 的
 /// 后台优先级排队，避免与窗口首次显示的布局争抢同一帧。
 /// </para>
 /// </remarks>
 internal static class DesktopSmokeHooks
 {
-    /// <summary>按 <c>LYRE_SMOKE_OPEN_MENU=1</c> 约定在主窗体显示后展开第一个带子项的菜单。</summary>
-    /// <param name="window">主窗体，菜单由壳插件在它内部构造。</param>
-    /// <remarks>
-    /// 存在的理由是一次真实漏测：壳窗口曾继承 Avalonia 原生 <c>Window</c>，在 AtomUI 主题下没有 OverlayLayer，
-    /// 点开「文件」子菜单就抛 <c>InvalidOperationException</c>，而当时的冒烟只验证窗口出现与自关，从未展开子菜单。
-    /// 本钩子把「菜单子项能打开」纳入冒烟；展开失败时写 stderr 并把进程退出码置 1，让命令行冒烟能判定失败。
-    /// </remarks>
-    internal static void OpenMenu(Window window)
-    {
-        ArgumentNullException.ThrowIfNull(window);
-
-        if (!string.Equals(Environment.GetEnvironmentVariable("LYRE_SMOKE_OPEN_MENU"), "1", StringComparison.Ordinal))
-            return;
-
-        // ponytail: M1 的冒烟钩子，覆盖“菜单子项 Popup 能打开”；接入真实 UI 测试后删除。
-        Dispatcher.UIThread.Post(
-            () =>
-            {
-                try
-                {
-                    AtomMenuItem? fileItem = window.GetVisualDescendants()
-                        .OfType<AtomMenuItem>()
-                        .FirstOrDefault(item => item.Items.Count > 0);
-
-                    if (fileItem is null)
-                        throw new InvalidOperationException("找不到可展开的菜单项");
-
-                    fileItem.Open();
-                    Console.Error.WriteLine("冒烟：菜单子项已展开。");
-                }
-                catch (Exception ex)
-                {
-                    Console.Error.WriteLine($"冒烟：菜单展开失败：{ex.GetType().Name}：{ex.Message}");
-                    Environment.ExitCode = 1;
-                }
-            },
-            DispatcherPriority.Background);
-    }
-
-    /// <summary>按 <c>LYRE_SMOKE_LANGUAGE</c> 约定在主窗体显示后切换一次界面语言。</summary>
-    /// <param name="window">主窗体，标题在切换完成后读取。</param>
-    /// <param name="localization">本次启动共用的本地化服务，切换对它广播。</param>
-    /// <remarks>
-    /// 值是目标语言名，例如 <c>en-US</c>；钩子只在环境变量存在时生效，切换完成后向 stderr 打印实际标题，
-    /// 失败时打印异常并把进程退出码置 1。语言切换本身只广播事件，壳与 Feature 各自刷新已有控件，不重建窗口。
-    /// </remarks>
-    internal static void SwitchLanguage(Window window, ILocalizationService localization)
-    {
-        ArgumentNullException.ThrowIfNull(window);
-        ArgumentNullException.ThrowIfNull(localization);
-
-        string? language = Environment.GetEnvironmentVariable("LYRE_SMOKE_LANGUAGE");
-        if (string.IsNullOrWhiteSpace(language))
-            return;
-
-        // ponytail: 与另外两个冒烟钩子一样，属 M1 冒烟脚手架，接入真实 UI 测试后一起删除。
-        Dispatcher.UIThread.Post(
-            async () =>
-            {
-                try
-                {
-                    await localization.SetLanguageAsync(language);
-                    Dispatcher.UIThread.RunJobs();
-                    Console.Error.WriteLine($"冒烟：语言已切换为 {language}，标题={window.Title}");
-                }
-                catch (Exception ex)
-                {
-                    Console.Error.WriteLine($"冒烟：语言切换失败：{ex.GetType().Name}：{ex.Message}");
-                    Environment.ExitCode = 1;
-                }
-            },
-            DispatcherPriority.Background);
-    }
-
     /// <summary>按 <c>LYRE_SMOKE_GOVERNANCE=1</c> 约定在主窗体显示后打印治理快照的条目数、受限状态与诊断数。</summary>
     /// <param name="governance">本次启动共用的治理实例，与面板和 CLI 读同一份快照。</param>
     /// <remarks>
-    /// 存在的理由与另外三个钩子相同：M1 没有 UI 自动化，面板是否真的渲染出全部条目需要一个可断言的出口；
+    /// 存在的理由：G2 治理面板是否真的渲染出全部条目需要一个可断言的出口；治理自动化另立任务前保留本钩子，
     /// 读的是同一实例的快照，面板与它不一致就说明面板自己缓存了一份数据。
     /// </remarks>
     internal static void Governance(IPluginGovernance governance)
@@ -109,7 +32,7 @@ internal static class DesktopSmokeHooks
         if (!string.Equals(Environment.GetEnvironmentVariable("LYRE_SMOKE_GOVERNANCE"), "1", StringComparison.Ordinal))
             return;
 
-        // ponytail: 与另外三个冒烟钩子一样，属 M1 冒烟脚手架，接入真实 UI 测试后一起删除。
+        // ponytail: 治理钩子保留到 G2 面板有自动化（PLAN-0005 T03），届时与 smoke-g2 的断言一起删除。
         Dispatcher.UIThread.Post(
             () =>
             {
@@ -159,7 +82,7 @@ internal static class DesktopSmokeHooks
             timer.Start();
         }
 
-        // ponytail: 这是 M1 的自动冒烟钩子，等接入真实 UI 测试后删除，不要把它当成产品特性。
+        // ponytail: 按 T03 计划保留 CLOSE_MS，供 smoke-m1/smoke-g2 的桌面进程自动关窗；等两条脚本不再需要自动关窗时删除。
         if (window.IsVisible)
             StartTimer();
         else

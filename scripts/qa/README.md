@@ -9,7 +9,7 @@
 | 脚本 | 作用 | 关键断言 |
 | :--- | :--- | :--- |
 | `verify-m1.ps1` | M1 七类静态检查 | 引用方向、机制层词表、通配引用计数、工程 README、平台专属符号、壳契约纯度、Bootstrap 无 UI 引用 |
-| `smoke-m1.ps1` | M1 回归与语言/菜单 | 无界面 `--plugins` 的 Feature 0、桌面菜单展开、en-US/zh-CN 切换、About 与 Plugins 注册、桌面 2 个 Feature |
+| `smoke-m1.ps1` | M1 回归与 Feature 注册 | 无界面 `--plugins` 的 Feature 0、About 与 Plugins 注册、桌面 2 个 Feature；菜单展开与中英切换由 `tests/UnitTest.ImageLyre.UI.Headless` 的 headless 测试覆盖 |
 | `verify-g2.ps1` | G2 治理静态检查 | 治理契约纯度、治理工程依赖、三份 schema、发行清单与分发项、命令 Id 唯一、面板工程 README/边界 |
 | `smoke-g2.ps1` | G2 治理 CLI 与受限模式 | `plugins`/`platform` JSON、`plugins --text`、治理钩子、临时移出 Platform.dll 的受限与恢复 |
 

@@ -197,8 +197,6 @@ public static class DesktopStartup
             };
 
             DesktopSmokeHooks.CloseAfterDelay(shellWindow);
-            DesktopSmokeHooks.OpenMenu(shellWindow);
-            DesktopSmokeHooks.SwitchLanguage(shellWindow, localization);
             DesktopSmokeHooks.Governance(host.Services.GetRequiredService<IPluginGovernance>());
         }
         catch (Exception ex)
