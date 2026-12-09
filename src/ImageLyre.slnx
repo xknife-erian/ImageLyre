@@ -42,5 +42,6 @@
     <Project Path="../tests/UnitTest.ImageLyre.Feature.About/UnitTest.ImageLyre.Feature.About.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.Governance/UnitTest.ImageLyre.Governance.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.UI.Desktop/UnitTest.ImageLyre.UI.Desktop.csproj" />
+    <Project Path="../tests/UnitTest.ImageLyre.UI.Headless/UnitTest.ImageLyre.UI.Headless.csproj" />
   </Folder>
 </Solution>

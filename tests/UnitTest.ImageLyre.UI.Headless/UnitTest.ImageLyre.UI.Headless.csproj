@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- xUnit v3 的测试项目本身就是可执行程序，dotnet test 走 global.json 指定的 MTP runner。 -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="FluentAssertions" />
+    <!-- headless 平台；不引 Avalonia.Headless.XUnit，见 Directory.Packages.props 的说明。 -->
+    <PackageReference Include="Avalonia.Headless" />
+    <!-- 测试 App 的 AtomUI 配置复用 ImageLyre.UI.Desktop 的 DesktopEntry，这里只需拿到 IAtomUIBuilder 类型。 -->
+    <PackageReference Include="AtomUI.Desktop.Controls" />
+    <!-- 壳的注入点直接使用 cangming 的 ISlotManager/SlotManager 与 IIoCManager。 -->
+    <PackageReference Include="Cangming.PicoPlugins" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 被测壳、本地化与菜单注册表的真实实现，全部走 ProjectReference，不复制生产代码。 -->
+    <ProjectReference Include="..\..\src\Plugins\Modules\ImageLyre.Module.Shell\ImageLyre.Module.Shell.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Localization\ImageLyre.Localization.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Shell.Menus\ImageLyre.Shell.Menus.csproj" />
+    <!-- 复用 DesktopEntry.ConfigureAtomUI，保证测试与桌面启动的主题/设计语言配置一致。 -->
+    <ProjectReference Include="..\..\src\App\ImageLyre.UI.Desktop\ImageLyre.UI.Desktop.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\Contracts\ImageLyre.Contracts\ImageLyre.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\Contracts\ImageLyre.Shell.Contracts\ImageLyre.Shell.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -11,6 +11,11 @@
   <ItemGroup Label="UI 路线">
     <PackageVersion Include="Avalonia" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.0" />
+    <!--
+      headless UI 测试专用；不要引入 Avalonia.Headless.XUnit：它编译依赖 xunit.v3.extensibility.core 3.2.2，
+      与仓内 xunit.v3 4.0.3 在 discovery 阶段抛 MissingMethodException（PLAN-0005 T01 实测）。
+    -->
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.4" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.4" />
     <PackageVersion Include="AtomUI.Desktop.Controls" Version="6.3.0" />
