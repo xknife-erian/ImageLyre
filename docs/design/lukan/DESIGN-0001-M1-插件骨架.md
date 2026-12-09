@@ -43,7 +43,8 @@
 | 1.6 | 2026-12-02 | 历史 | lukan | 工程与测试更名：`ImageLyre.Presentation.Desktop` → `ImageLyre.UI.Desktop`、`UnitTest.ImageLyre.Presentation.Desktop` → `UnitTest.ImageLyre.UI.Desktop`；职责、分层与依赖方向不变，`ADR-0003` 以 §6 更名记录承接，正文保留原名 |
 | 1.7 | 2026-12-07 | 历史 | lukan | cangming 基座升级到 `0.1.12.1204` 并与子模块 tag 对齐；追认 `ADR-0023` 的 D3–D7 部署与准入约定（G4 前置解除），G3 的槽位撤销仍未落地；见 `ADR-0005` |
 | 1.8 | 2026-12-07 | 历史 | lukan | 接入 `ADR-0023` 的插件数据作用域：Bootstrap 在 `Launch` 前设置 `PicoPluginsOptions`（app=imagelyre、profile、hostBuild），扫描缓存与多实例隔离生效；文件准入与安装器留到 G3/G4，见 `ADR-0006` |
-| 1.9 | 2026-12-07 | 现行 | lukan | 启用文件准入策略：Bootstrap 在 `Launch` 前初始化 `FilePluginAdmissionPolicy`，禁用状态跨重启；损坏状态由 `LYRE_PLUGIN_ADMISSION_FAILURE` 显式选择；运行期启停仍等 cangming v2，见 `ADR-0007` |
+| 1.9 | 2026-12-07 | 历史 | lukan | 启用文件准入策略：Bootstrap 在 `Launch` 前初始化 `FilePluginAdmissionPolicy`，禁用状态跨重启；损坏状态由 `LYRE_PLUGIN_ADMISSION_FAILURE` 显式选择；运行期启停仍等 cangming v2，见 `ADR-0007` |
+| 1.10 | 2026-12-09 | 现行 | lukan | 日志管线选型 NLog + `Cangming.Logs.NLog` 的 `DefaultLogging`：桌面/CLI/Welcome 按进程分文件，Welcome 不引 NLog，`LogHub` 初始化上移组合根；见 `ADR-0008` |
 
 ## 1 目标与范围
 
