@@ -1,6 +1,6 @@
 # UnitTest.ImageLyre.Module.Shell
 
-`ImageLyre.Module.Shell` 的单元测试工程，先覆盖 T15 的 `ShellStringSource`：中英两套键、`lyre.shell.*` 前缀、未知键与同一键跨语言差异。窗口布局与语言切换的视觉刷新不进单测，由仓库外临时探针验证。
+`ImageLyre.Module.Shell` 的单元测试工程，先覆盖 T15 的 `ShellStringSource`：中英两套键、`lyre.shell.*` 前缀、未知键与同一键跨语言差异。窗口布局与语言切换的视觉刷新不进本单测，由 `UnitTest.ImageLyre.UI.Headless` 的 headless 测试验证。
 
 ## 意义
 
@@ -8,7 +8,7 @@
 
 ## 边界（不放什么）
 
-- 不放 Avalonia 窗口测试：不构造 `ShellWindow`、不创建控件、不启动桌面生命周期；语言切换的视觉刷新由仓库外探针验证。
+- 不放 Avalonia 窗口测试：不构造 `ShellWindow`、不创建控件、不启动桌面生命周期；语言切换的视觉刷新由 `UnitTest.ImageLyre.UI.Headless` 验证。
 - 不放 Bootstrap 与插件加载：那是 `UnitTest.ImageLyre.Bootstrap` 与 App 测试的范围。
 - 不放翻译完整性审计：本工程只守住当前两套语言与已登记键，新增语言或新增键时同步扩测试。
 

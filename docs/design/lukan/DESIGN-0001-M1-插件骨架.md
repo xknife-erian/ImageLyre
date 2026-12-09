@@ -44,7 +44,8 @@
 | 1.7 | 2026-12-07 | 历史 | lukan | cangming 基座升级到 `0.1.12.1204` 并与子模块 tag 对齐；追认 `ADR-0023` 的 D3–D7 部署与准入约定（G4 前置解除），G3 的槽位撤销仍未落地；见 `ADR-0005` |
 | 1.8 | 2026-12-07 | 历史 | lukan | 接入 `ADR-0023` 的插件数据作用域：Bootstrap 在 `Launch` 前设置 `PicoPluginsOptions`（app=imagelyre、profile、hostBuild），扫描缓存与多实例隔离生效；文件准入与安装器留到 G3/G4，见 `ADR-0006` |
 | 1.9 | 2026-12-07 | 历史 | lukan | 启用文件准入策略：Bootstrap 在 `Launch` 前初始化 `FilePluginAdmissionPolicy`，禁用状态跨重启；损坏状态由 `LYRE_PLUGIN_ADMISSION_FAILURE` 显式选择；运行期启停仍等 cangming v2，见 `ADR-0007` |
-| 1.10 | 2026-12-09 | 现行 | lukan | 日志管线选型 NLog + `Cangming.Logs.NLog` 的 `DefaultLogging`：桌面/CLI/Welcome 按进程分文件，Welcome 不引 NLog，`LogHub` 初始化上移组合根；见 `ADR-0008` |
+| 1.10 | 2026-12-09 | 历史 | lukan | 日志管线选型 NLog + `Cangming.Logs.NLog` 的 `DefaultLogging`：桌面/CLI/Welcome 按进程分文件，Welcome 不引 NLog，`LogHub` 初始化上移组合根；见 `ADR-0008` |
+| 1.11 | 2026-12-09 | 现行 | lukan | T03：菜单 Popup、中英切换、关窗由 `UnitTest.ImageLyre.UI.Headless` 覆盖；删除 `LYRE_SMOKE_OPEN_MENU`/`LYRE_SMOKE_LANGUAGE`，`smoke-m1` 只保留 Feature 注册断言，`CLOSE_MS`/`GOVERNANCE` 暂留 |
 
 ## 1 目标与范围
 
@@ -419,7 +420,7 @@ CLI 骨架在 M1 只支持三条命令：`--version` 输出版本，`--plugins` 
 
 这条设计的判据是替换性：换掉壳插件（换布局、换 UI 路线）时，Presentation 只改取窗处的断言，不改启动链、不改 Bootstrap、不改任何 Feature。若某天 Presentation 里出现“设置窗口尺寸、拼装面板、注册菜单”一类代码，说明壳的边界被破坏了。
 
-一条实现级硬约束：壳窗口必须派生自 `AtomUI.Desktop.Controls.Window`，不能直接用 `Avalonia.Controls.Window`。后者在 AtomUI 主题下没有 `OverlayLayer`，打开「文件」子菜单或任何 `Popup` 时会抛 `InvalidOperationException: Unable to create IPopupImpl and no overlay layer is found for the target control`；换成任何新 UI 路线前，先确认新基类提供 OverlayLayer。冒烟用 `LYRE_SMOKE_OPEN_MENU=1` 展开一次子菜单来守住这条，因为只验证「窗口出现、自关、退出码 0」的冒烟漏掉过它一次。
+一条实现级硬约束：壳窗口必须派生自 `AtomUI.Desktop.Controls.Window`，不能直接用 `Avalonia.Controls.Window`。后者在 AtomUI 主题下没有 `OverlayLayer`，打开「文件」子菜单或任何 `Popup` 时会抛 `InvalidOperationException: Unable to create IPopupImpl and no overlay layer is found for the target control`；换成任何新 UI 路线前，先确认新基类提供 OverlayLayer。这条由 `UnitTest.ImageLyre.UI.Headless` 的 Popup 测试守住：`file.Open()` 后断言 AtomUI `Popup.IsOpen` 与子项文案；只验证「窗口出现、自关、退出码 0」的冒烟漏掉过它一次。
 
 第二条实现级硬约束（2026-11-24 起，AtomUI 6.3）：设计语言必须显式启用。只调 `UseDesktopControls()` 不再隐含 Ant Design 主题，启动会抛 `ThemeLoadException: No design language is enabled`。App 因此同时引用 `AtomUI.DesignLanguages.AntDesign` 与 `AtomUI.Desktop.Controls.Themes.AntDesign`，并在 `UseAtomUI` 回调里把 `UseAntDesign(language => language.AddDesktopControls())` 与 `UseDesktopControls()` 并列；升级 AtomUI 时必须整组升级语言包、取值包与控件包，缺一个都会在启动期报缺失包名。桌面冒烟覆盖这条：进程必须以退出码 0 完成一次窗口显示与自关。
 
@@ -518,16 +519,14 @@ M1 实测确认了三件事，后续验收依赖它们：插件工程不必进 `
 
 ### 3.9 调试与冒烟钩子
 
-M1 没有 UI 自动化测试，桌面分支因此保留三个只由环境变量启用的冒烟钩子，用来给验收与日常验证提供可判定的证据；它们不是产品特性，读代码时按测试脚手架看待。
+UI 自动化已由 `UnitTest.ImageLyre.UI.Headless` 接管菜单、语言与关窗的控件级断言；桌面分支仍保留两个环境变量钩子：`CLOSE_MS` 用于仍依赖进程的冒烟收尾，`GOVERNANCE` 用于治理脚本。它们不是产品特性，读代码时按测试脚手架看待。
 
 | 环境变量 | 作用 | 失败口径 |
 | :--- | :--- | :--- |
 | `LYRE_SMOKE_CLOSE_MS` | 窗口打开后按毫秒自关，让命令行冒烟能结束 | 无失败路径；取值非法时忽略 |
-| `LYRE_SMOKE_OPEN_MENU=1` | 主窗体显示后展开第一个带子项的菜单，覆盖 Popup 链路 | 展开异常写 stderr 并把进程退出码置 1 |
-| `LYRE_SMOKE_LANGUAGE` | 主窗体显示后切换到指定语言并打印切换后的标题 | 切换异常写 stderr 并把进程退出码置 1 |
 | `LYRE_SMOKE_GOVERNANCE=1` | 主窗体显示后打印治理面板的条目数、受限状态与诊断数，供脚本断言 | 打印异常写 stderr 并把进程退出码置 1 |
 
-三条都是 M1 的脚手架：接入真实 UI 测试后一并删除；新增钩子必须同时写进本表，否则下一次验收会拿不到证据却不知道为什么。三条钩子由 `scripts/qa/smoke-m1.ps1` 串起来：脚本先跑 `--plugins` 断言 Feature 为 0，再各跑一次 en-US 与 zh-CN 桌面冒烟并断言切换行，同时断言「帮助 → 关于」的注册日志，因此验收 G 的菜单与语言证据可以在仓库内复跑，不再依赖仓外探针。
+两条仍是脚手架：关窗等 `smoke-g2` 的 headless 替代、治理等面板自动化落地后再删；新增钩子必须同时写进本表。`smoke-m1.ps1` 现在只跑 `--plugins` 断言 Feature 为 0，再跑一次桌面自关并断言「帮助 → 关于」与插件面板的注册日志；菜单 Popup 与中英切换由 `UnitTest.ImageLyre.UI.Headless` 覆盖，`smoke-g2.ps1` 继续用治理与关窗钩子。
 
 ## 4 界面槽位
 
