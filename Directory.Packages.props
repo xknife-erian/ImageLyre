@@ -38,6 +38,15 @@
     <PackageVersion Include="Cangming.Logs" Version="0.1.12.1204" />
     <PackageVersion Include="Cangming.Toolkit" Version="0.1.12.1204" />
   </ItemGroup>
+  <ItemGroup Label="日志">
+    <!--
+      cangming 的 NLog 落地层与 NLog 本体版本绑定；NLog.Extensions.Logging 6.2.2 对应 NLog 6.2.2，
+      避免桥包与引擎跨版本。只由组合根引 NLog，Bootstrap 不直接依赖日志引擎。
+    -->
+    <PackageVersion Include="Cangming.Logs.NLog" Version="0.1.12.1204" />
+    <PackageVersion Include="NLog" Version="6.2.2" />
+    <PackageVersion Include="NLog.Extensions.Logging" Version="6.2.2" />
+  </ItemGroup>
   <!--
     宿主基础：ImageLyre.Bootstrap 直接使用容器与日志抽象，版本与 .NET 10 服务包对齐；
     机制包已传递引入日志实现，这里只锁直接使用的两个包，避免版本随传递依赖漂移。

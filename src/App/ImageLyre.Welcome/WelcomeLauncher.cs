@@ -151,6 +151,7 @@ internal sealed class WelcomeLauncher
 
     private void Fail(string reason)
     {
+        WelcomeLog.Error(reason);
         Console.Error.WriteLine($"欢迎：{reason}");
         _setExitCode(1);
         Dispatcher.UIThread.Post(() => _splash.ShowFailure(reason));

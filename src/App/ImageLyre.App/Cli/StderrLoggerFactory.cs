@@ -2,16 +2,15 @@ using Microsoft.Extensions.Logging;
 
 namespace ImageLyre.App.Cli;
 
-/// <summary>CLI 的最小 stderr 日志工厂，只把 Information 及以上写到调用方给的错误流。</summary>
+/// <summary>仅测试回退用的 stderr 日志工厂；生产路径由 App 组合根使用 NLog。</summary>
 /// <remarks>
 /// <para>
 /// stdout 留给命令结果，因此日志一律写 stderr；本工厂不持有文件、不缓冲、不异步排队，每条日志都在调用线程上同步写出，
-/// 多个插件线程同时记录时用一把锁串行化整条记录，避免半行交错。生产入口把 <see cref="Console.Error"/> 传进来，
-/// 测试则传 <see cref="StringWriter"/>，两者走同一条路径。
+/// 多个插件线程同时记录时用一把锁串行化整条记录，避免半行交错。生产入口不再创建它，NLog 工厂由 <c>Program</c>
+/// 创建；只有直接调用 <see cref="CliHost.RunAsync"/> 且不传工厂的测试使用，保持 StringWriter 可控。
 /// </para>
 /// <para>
-/// 这是 M1 的最小实现，等宿主日志管线接入 NLog 或 Serilog 后整体替换；替换时 <see cref="CliHost"/> 仍然只依赖
-/// <see cref="ILoggerFactory"/>，调用形状不变。
+/// 这是测试辅助，不是生产日志管线；生产接入 NLog 后，调用形状仍是 <see cref="ILoggerFactory"/>。
 /// </para>
 /// </remarks>
 internal sealed class StderrLoggerFactory : ILoggerFactory
@@ -19,7 +18,7 @@ internal sealed class StderrLoggerFactory : ILoggerFactory
     private readonly object _gate = new();
     private readonly TextWriter _error;
 
-    // ponytail: 这是 M1 的最小日志实现，只做同步写 stderr；宿主日志管线接入 NLog/Serilog 后整体替换，不在本类上继续加功能。
+    // 仅测试回退：生产组合根使用 NLog；本类不再承载生产日志扩展。
 
     /// <summary>创建一个写到指定错误流的日志工厂。</summary>
     /// <param name="error">日志目标流，通常是 <see cref="Console.Error"/>；工厂不拥有它，也不负责释放。</param>
@@ -37,7 +36,7 @@ internal sealed class StderrLoggerFactory : ILoggerFactory
         return new StderrLogger(this, categoryName);
     }
 
-    /// <summary>忽略外部日志提供器：M1 只有 stderr 一条通道。</summary>
+    /// <summary>忽略外部日志提供器：测试回退只有 stderr 一条通道。</summary>
     /// <param name="provider">被忽略的提供器，不得为 <see langword="null"/>。</param>
     /// <remarks>
     /// 接入真实日志管线前，调用方没有理由注册提供器；这里只做参数校验，不保存也不释放提供器，

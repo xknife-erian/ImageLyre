@@ -16,6 +16,7 @@ using ImageLyre.Localization;
 using ImageLyre.UI.Desktop.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace ImageLyre.App.Cli;
 
@@ -69,8 +70,9 @@ public static class CliHost
     /// <summary>执行一条无界面命令并把结果写到指定文本流。</summary>
     /// <param name="options">已解析的启动参数，命令为 <see cref="StartupCommand.Desktop"/> 时非法。</param>
     /// <param name="output">命令输出流，通常是 <see cref="Console.Out"/>；只接收命令结果，不接收日志。</param>
-    /// <param name="error">错误与诊断流，通常是 <see cref="Console.Error"/>；日志与失败原因都写到这里。</param>
+    /// <param name="error">错误与诊断流，通常是 <see cref="Console.Error"/>；命令失败原因与测试回退日志写到这里，生产文件日志不写 stdout。</param>
     /// <param name="cancellationToken">取消令牌，只影响 <see cref="StartupCommand.Plugins"/> 启动 Bootstrap 的等待。</param>
+    /// <param name="loggerFactory">生产组合根传入的 NLog 工厂；为 <see langword="null"/> 时使用 stderr 测试回退。</param>
     /// <returns>进程退出码，取值见 <see cref="ExitSuccess"/>、<see cref="ExitRuntimeFailure"/> 与 <see cref="ExitUsageError"/>。</returns>
     /// <exception cref="ArgumentNullException">任一引用参数为 <see langword="null"/>。</exception>
     /// <exception cref="ArgumentException"><paramref name="options"/> 的命令为 <see cref="StartupCommand.Desktop"/>。</exception>
@@ -79,6 +81,10 @@ public static class CliHost
     /// 分派只按 <see cref="StartupOptions.Command"/> 走四条分支：<c>--version</c> 与 <c>--help</c> 只写文本，
     /// <c>--plugins</c> 先以 <see cref="HostMode.Headless"/> 用 <see cref="BootstrapHostBuilder"/> 构建并启动
     /// <see cref="IHost"/> 再遍历插件，<c>Invalid</c> 只回显原始参数；四条分支都不创建窗口、不初始化 Avalonia。
+    /// </para>
+    /// <para>
+    /// 生产入口传入 NLog 工厂，stdout 仍只写命令结果；单元测试不传工厂时退到 stderr 工厂，
+    /// 保持测试对输出的可控性，文件日志不会混入这些用例。
     /// </para>
     /// <para>
     /// 任何运行期异常（包括 Bootstrap 启动失败与取消）都在本方法内捕获，向 <paramref name="error"/> 写一行原因并返回
@@ -90,7 +96,8 @@ public static class CliHost
         StartupOptions options,
         TextWriter output,
         TextWriter error,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ILoggerFactory? loggerFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(output);
@@ -99,14 +106,21 @@ public static class CliHost
         if (options.Command == StartupCommand.Desktop)
             throw new ArgumentException("桌面命令不得交给 CliHost 执行。", nameof(options));
 
+        using ILoggerFactory? fallbackFactory = loggerFactory is null ? new StderrLoggerFactory(error) : null;
+        ILoggerFactory effectiveFactory = loggerFactory ?? fallbackFactory!;
+        if (loggerFactory is not null)
+            effectiveFactory.CreateLogger("ImageLyre.Cli").LogInformation("CLI 命令：{Command}", options.Command);
+
         try
         {
             return options.Command switch
             {
                 StartupCommand.Version => await WriteVersionAsync(output),
-                StartupCommand.Plugins => await WritePluginsAsync(output, error, cancellationToken),
-                StartupCommand.PluginsCommand => await WritePluginsCommandAsync(output, error, options.Text, cancellationToken),
-                StartupCommand.Platform => await WritePlatformCommandAsync(output, error, options.Text, cancellationToken),
+                StartupCommand.Plugins => await WritePluginsAsync(output, effectiveFactory, cancellationToken),
+                StartupCommand.PluginsCommand => await WritePluginsCommandAsync(
+                    output, options.Text, effectiveFactory, cancellationToken),
+                StartupCommand.Platform => await WritePlatformCommandAsync(
+                    output, options.Text, effectiveFactory, cancellationToken),
                 StartupCommand.Help => await WriteHelpAsync(output),
                 StartupCommand.Invalid => await WriteInvalidAsync(options, error),
                 _ => throw new ArgumentOutOfRangeException(nameof(options), options.Command, "未知的启动命令。"),
@@ -131,7 +145,7 @@ public static class CliHost
 
     /// <summary>启动无界面 Host，列出插件并输出汇总行。</summary>
     /// <param name="output">命令输出流，只接收插件清单。</param>
-    /// <param name="error">诊断流，传给 <see cref="StderrLoggerFactory"/> 接收 Host 日志。</param>
+    /// <param name="loggerFactory">组合根日志工厂；测试回退时为 stderr 工厂。</param>
     /// <param name="cancellationToken">取消令牌，只取消宿主启动的等待。</param>
     /// <returns>插件清单写完后恒为 <see cref="ExitSuccess"/>；启动失败由调用方统一捕获。</returns>
     /// <remarks>
@@ -140,9 +154,11 @@ public static class CliHost
     /// 启动前注册一个本地化实例供壳插件解析：CLI 自己的输出不走本地化，但插件启动链要求宿主容器里有
     /// <see cref="ILocalizationService"/>，否则壳插件会在 <c>OnStartAsync</c> 落 Failed。
     /// </remarks>
-    private static async Task<int> WritePluginsAsync(TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    private static async Task<int> WritePluginsAsync(
+        TextWriter output,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
     {
-        using var loggerFactory = new StderrLoggerFactory(error);
         var localization = new LocalizationService();
         localization.AddSource(new AppStringSource());
 
@@ -193,7 +209,7 @@ public static class CliHost
     }
 
     /// <summary>启动 CLI 宿主的 Generic Host，并注册治理、清单与失败采集。</summary>
-    /// <param name="error">诊断流，日志工厂把 Error 复制进治理 sink。</param>
+    /// <param name="loggerFactory">组合根日志工厂，治理装饰器包在它外层。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>已启动且治理快照已刷新的宿主。</returns>
     /// <remarks>
@@ -201,10 +217,12 @@ public static class CliHost
     /// 两处宿主服务必须显式注册：<see cref="ILocalizationService"/> 供壳插件在启动动作里注册文案源，
     /// <see cref="ImageLyre.Shell.Contracts.Menus.IMenuRegistry"/> 供壳与 Feature 登记菜单。
     /// </remarks>
-    private static async Task<IHost> StartCliBootstrapAsync(TextWriter error, CancellationToken cancellationToken)
+    private static async Task<IHost> StartCliBootstrapAsync(
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
     {
         var sink = new GovernanceDiagnosticSink();
-        var loggerFactory = new GovernanceLoggerFactory(new StderrLoggerFactory(error), sink);
+        var governanceFactory = new GovernanceLoggerFactory(loggerFactory, sink);
         var localization = new LocalizationService();
         localization.AddSource(new AppStringSource());
         var menus = new MenuRegistry();
@@ -212,7 +230,7 @@ public static class CliHost
             Path.Combine(AppContext.BaseDirectory, "release.manifest.json"));
 
         IHost host = BootstrapHostBuilder.Build(
-            loggerFactory,
+            governanceFactory,
             HostMode.Desktop,
             services =>
             {
@@ -250,17 +268,17 @@ public static class CliHost
 
     /// <summary>输出治理快照：默认 JSON 信封，<c>--text</c> 输出人读文本。</summary>
     /// <param name="output">命令输出流。</param>
-    /// <param name="error">诊断流。</param>
     /// <param name="text">是否输出人读文本。</param>
+    /// <param name="loggerFactory">组合根日志工厂。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>成功时为 <see cref="ExitSuccess"/>。</returns>
     private static async Task<int> WritePluginsCommandAsync(
         TextWriter output,
-        TextWriter error,
         bool text,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
-        IHost host = await StartCliBootstrapAsync(error, cancellationToken);
+        IHost host = await StartCliBootstrapAsync(loggerFactory, cancellationToken);
         try
         {
             PluginSnapshot snapshot = host.Services.GetRequiredService<IPluginGovernance>().Snapshot;
@@ -292,17 +310,17 @@ public static class CliHost
 
     /// <summary>输出平台能力矩阵：默认 JSON 信封，<c>--text</c> 输出人读文本。</summary>
     /// <param name="output">命令输出流。</param>
-    /// <param name="error">诊断流。</param>
     /// <param name="text">是否输出人读文本。</param>
+    /// <param name="loggerFactory">组合根日志工厂。</param>
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>成功时为 <see cref="ExitSuccess"/>。</returns>
     private static async Task<int> WritePlatformCommandAsync(
         TextWriter output,
-        TextWriter error,
         bool text,
+        ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
-        IHost host = await StartCliBootstrapAsync(error, cancellationToken);
+        IHost host = await StartCliBootstrapAsync(loggerFactory, cancellationToken);
         try
         {
             IPluginManager manager = host.Services.GetRequiredService<IPluginManager>();

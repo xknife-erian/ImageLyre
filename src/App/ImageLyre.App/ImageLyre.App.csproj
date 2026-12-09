@@ -18,9 +18,12 @@
   <ItemGroup>
     <!--
       CLI 宿主直接读取插件管理器、PluginInfo 与 IPicoFeatures 标记接口，因此显式声明机制包依赖；
-      日志抽象用于最小 stderr 日志工厂，避免只靠 Bootstrap 的传递引用。
+      桌面/CLI 组合根使用 NLog 与 cangming 的默认文件管线，日志抽象提供 ILoggerFactory 契约。
     -->
     <PackageReference Include="Cangming.PicoPlugins" />
+    <PackageReference Include="Cangming.Logs.NLog" />
+    <PackageReference Include="NLog" />
+    <PackageReference Include="NLog.Extensions.Logging" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 

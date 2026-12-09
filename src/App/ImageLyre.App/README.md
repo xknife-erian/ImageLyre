@@ -2,7 +2,13 @@
 
 ## 意义
 
-本工程是进程入口与分派点：解析启动参数、把控制台固定为 UTF-8，然后按命令分派。正常桌面入口是独立的 `ImageLyre.Welcome.exe`，它以 `--session` 拉起本工程；直接启动 App 必须显式 `--dev`，无参数会以退出码 2 拒绝。桌面分支创建 `LocalizationService`、注册 `AppStringSource`、创建 `StderrLoggerFactory`，再启动 AtomUI 桌面生命周期，把 `IClassicDesktopStyleApplicationLifetime`、本地化服务与日志工厂一并交给 `ImageLyre.UI.Desktop` 的 `DesktopStartup`；CLI 分支把参数交给 `Cli/CliHost.cs` 执行 `--version`、`--plugins`、`--help` 或拒绝无效参数，期间不构造 `AppBuilder`、不触碰任何 Avalonia 类型。把两条分支的判定收在入口一处，是为了让同一份产物既能带界面启动，也能在没有桌面环境时被 CLI 调用，而不出现“先初始化 UI 再想办法把它关掉”的半桌面状态。
+本工程是进程入口与分派点：解析启动参数、把控制台固定为 UTF-8，然后按命令分派。正常桌面入口是独立的 `ImageLyre.Welcome.exe`，它以 `--session` 拉起本工程；直接启动 App 必须显式 `--dev`，无参数会以退出码 2 拒绝。桌面分支创建 `LocalizationService`、注册 `AppStringSource`、创建 NLog 工厂（application=`ImageLyre`），再启动 AtomUI 桌面生命周期，把 `IClassicDesktopStyleApplicationLifetime`、本地化服务与日志工厂一并交给 `ImageLyre.UI.Desktop` 的 `DesktopStartup`；CLI 分支用 NLog（application=`ImageLyre.Cli`）初始化文件管线，把参数交给 `Cli/CliHost.cs` 执行 `--version`、`--plugins`、`--help` 或拒绝无效参数，期间不构造 `AppBuilder`、不触碰任何 Avalonia 类型。把两条分支的判定收在入口一处，是为了让同一份产物既能带界面启动，也能在没有桌面环境时被 CLI 调用，而不出现“先初始化 UI 再想办法把它关掉”的半桌面状态。
+
+## 日志
+
+桌面与 CLI 分别使用 `ImageLyre`、`ImageLyre.Cli` 两个 application 落盘，默认目录为 `%LocalAppData%\<application>\logs`；`LYRE_LOG_DIR` 可显式覆盖一个目录（测试与可移植部署）。日志文件由 `Cangming.Logs.NLog.DefaultLogging` 装配：CSV 四列、异步写入、启动时清理总量，路径与失败回退由基座负责。桌面与 CLI 的 Host 启动命令仍把同一批事件镜像到 stderr，保证现场诊断与冒烟文本；CLI 的 stdout 始终只有命令结果。
+
+日志失败不阻断启动：工厂创建、目录解析或 NLog 装配失败只向 stderr 写一行诊断，必要时退回空日志工厂；`--version` 的 stdout 仍只有版本行。欢迎器的日志是独立的 `ImageLyre.Welcome` 目录，见 Welcome README；本工程不引 Welcome。
 
 ## 边界（不放什么）
 
@@ -24,7 +30,7 @@
 | `ImageLyre 调试直连（无启动画面）` | `--dev` | 开发者直连模式，行为同上 |
 | `ImageLyre 无参数（退出码 2）` | 无参数 | stderr 提示必须由 Welcome 带 `--session` 或使用 `--dev`，退出码 2 |
 | `ImageLyre --version` | `--version` | stdout 一行版本，退出码 0 |
-| `ImageLyre --plugins` | `--plugins` | stdout 插件清单与汇总行，Bootstrap 日志在 stderr |
+| `ImageLyre --plugins` | `--plugins` | stdout 插件清单与汇总行，Bootstrap 日志写文件并镜像到 stderr |
 | `ImageLyre --help` | `--help` | 用法与退出码约定，退出码 0 |
 | `ImageLyre 未知参数（退出码 2）` | `--bogus` | stderr 回显参数原文，退出码 2 |
 | `ImageLyre 桌面冒烟（自动关闭）` | `--dev` 与环境变量 `LYRE_SMOKE_CLOSE_MS=1500` | 窗口 1.5 秒后自关，退出码 0 |
@@ -33,7 +39,7 @@
 
 ## 依赖方向
 
-引用 `Avalonia`、`Avalonia.Desktop` 与 `AtomUI.Desktop.Controls` 承载桌面生命周期、`UseAtomUI` 与平台探测；引用 `ImageLyre.UI.Desktop` 取得 `DesktopEntry`、`DesktopStartup` 与启动画面文案源；引用 `ImageLyre.Bootstrap` 供 CLI 兼容入口使用；引用 `ImageLyre.Localization` 取得 `LocalizationService`；引用 `ImageLyre.Contracts` 取得 `ILocalizationService`。CLI 清单读取直接使用 `Cangming.PicoPlugins` 的 `IPluginManager`、`PluginInfo` 与 `IPicoFeatures`，stderr 日志工厂直接使用 `Microsoft.Extensions.Logging.Abstractions`，这两个包因此显式声明而不依赖传递引用。本工程不再引用 `ImageLyre.Shell.Contracts` 与 `ImageLyre.Shell.Menus`：取壳与菜单注册表都随桌面编排移入 Presentation。不按名字引用任何插件工程，也不为 `ImageLyre.Shell.Attachments`、路线包等插件依赖做编译引用：插件主程序集经 `ImageLyre.App.csproj` 里唯一一条指向 `src/Plugins/**/*.csproj` 的通配 `ProjectReference` 进入构建顺序与输出目录，插件自己的依赖由 `src/Plugins/Directory.Build.props` 的 `CopyLocalLockFileAssemblies` 与仓库根 `PluginOutputMerge.targets` 归并进来（测试工程导入同一份目标）。按名字的 `ImageLyre.Module.*`、`ImageLyre.Feature.*` 插件引用一律禁止。本工程是进程入口，不被其他工程引用。
+引用 `Avalonia`、`Avalonia.Desktop` 与 `AtomUI.Desktop.Controls` 承载桌面生命周期、`UseAtomUI` 与平台探测；引用 `ImageLyre.UI.Desktop` 取得 `DesktopEntry`、`DesktopStartup` 与启动画面文案源；引用 `ImageLyre.Bootstrap` 供 CLI 兼容入口使用；引用 `ImageLyre.Localization` 取得 `LocalizationService`；引用 `ImageLyre.Contracts` 取得 `ILocalizationService`。CLI 清单读取直接使用 `Cangming.PicoPlugins` 的 `IPluginManager`、`PluginInfo` 与 `IPicoFeatures`。日志直接引用 `Cangming.Logs.NLog`、`NLog` 与 `NLog.Extensions.Logging`：组合根负责文件管线和 stderr 镜像，`Microsoft.Extensions.Logging.Abstractions` 提供 `ILoggerFactory` 契约。本工程不再引用 `ImageLyre.Shell.Contracts` 与 `ImageLyre.Shell.Menus`：取壳与菜单注册表都随桌面编排移入 Presentation。不按名字引用任何插件工程，也不为 `ImageLyre.Shell.Attachments`、路线包等插件依赖做编译引用：插件主程序集经 `ImageLyre.App.csproj` 里唯一一条指向 `src/Plugins/**/*.csproj` 的通配 `ProjectReference` 进入构建顺序与输出目录，插件自己的依赖由 `src/Plugins/Directory.Build.props` 的 `CopyLocalLockFileAssemblies` 与仓库根 `PluginOutputMerge.targets` 归并进来（测试工程导入同一份目标）。按名字的 `ImageLyre.Module.*`、`ImageLyre.Feature.*` 插件引用一律禁止。本工程是进程入口，不被其他工程引用。
 
 ## 边界变化时改哪份文档
 

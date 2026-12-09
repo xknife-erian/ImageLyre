@@ -41,7 +41,8 @@ public static class BootstrapHostBuilder
         ArgumentNullException.ThrowIfNull(loggerFactory);
         ArgumentNullException.ThrowIfNull(args);
 
-        // ponytail: LogHub 只允许初始化一次；重复构建共享第一次的工厂，等 cangming 提供可重置的日志门面再改。
+        // 兼容守卫：生产组合根已先调用 DefaultLogging.Initialize 发布 LogHub；测试或嵌入方直接 Build 时
+        // 仍需一个可用门面，因此在未初始化时才以传入工厂兜底，不覆盖组合根的 NLog 配置。
         if (!LogHub.IsInitialized)
         {
             LogHub.Initialize(loggerFactory);

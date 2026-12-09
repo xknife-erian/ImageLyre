@@ -11,14 +11,23 @@ internal static class Program
     {
         WelcomeClock.MarkEntry();
         TryConfigureUtf8Console();
-        int exitCode = AppBuilder.Configure<WelcomeApp>()
-            .UsePlatformDetect()
-            .StartWithClassicDesktopLifetime(args);
-        return WelcomeApp.LastExitCode != 0
-                   ? WelcomeApp.LastExitCode
-                   : exitCode != 0
-                       ? exitCode
-                       : Environment.ExitCode;
+        try
+        {
+            int exitCode = AppBuilder.Configure<WelcomeApp>()
+                .UsePlatformDetect()
+                .StartWithClassicDesktopLifetime(args);
+            return WelcomeApp.LastExitCode != 0
+                       ? WelcomeApp.LastExitCode
+                       : exitCode != 0
+                           ? exitCode
+                           : Environment.ExitCode;
+        }
+        catch (Exception ex)
+        {
+            WelcomeLog.Error("启动异常", ex);
+            Console.Error.WriteLine($"欢迎：启动异常：{ex}");
+            return 1;
+        }
     }
 
     private static void TryConfigureUtf8Console()

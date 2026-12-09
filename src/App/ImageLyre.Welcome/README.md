@@ -16,6 +16,10 @@
 
 只引用 `Avalonia` 与 `Avalonia.Desktop` 两个包；不引用 `ImageLyre.App`、`ImageLyre.Bootstrap`、`ImageLyre.Presentation.*` 或任何插件工程。**本工程独立编译、独立产出**：App 工程不引用它，也不复制它的输出；部署时把两个发布目录并排放在同一文件夹，或调试时用 `LYRE_APP_PATH` 指向直接构建的 App。运行时优先在 `AppContext.BaseDirectory` 找 `ImageLyre.App.exe`。
 
+## 日志
+
+Welcome 不引 NLog：正常路径不创建日志目录、不写文件，只有启动异常与握手失败才调用 `WelcomeLog.Error` 做最小追加写。默认目录是 `%LocalAppData%\ImageLyre.Welcome\logs\welcome.log`，可用 `LYRE_LOG_DIR` 覆盖；进程内锁串行化追加，目录/文件写入失败静默，不覆盖启动画面原有的失败提示，也不进入首帧热路径。
+
 ## 边界变化时改哪份文档
 
 先改启动宿主与 Welcome 协议的相关设计/计划，再改 `WelcomeProtocol`、本文件、`ImageLyre.App` 的参数解析。协议行格式、管道名或参数名变化要同步 App 与 Welcome 两侧，不能只改一端；部署布局（两目录并排）变化时同步发布脚本与安装说明。

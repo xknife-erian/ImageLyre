@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using AtomUI;
 using AtomUI.Desktop.Controls;
 using Avalonia;
+using Cangming.Logs.NLog;
 using ImageLyre.App.Cli;
 using ImageLyre.App.Startup;
 using ImageLyre.Bootstrap.Startup;
@@ -9,6 +10,8 @@ using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Localization;
 using ImageLyre.UI.Desktop;
 using ImageLyre.UI.Desktop.Localization;
+using Microsoft.Extensions.Logging;
+using NLog.Extensions.Logging;
 
 namespace ImageLyre.App;
 
@@ -52,7 +55,32 @@ public static class Program
         if (options.Command == StartupCommand.Desktop)
             return RunDesktop(launch.Remaining, welcome);
 
-        return CliHost.RunAsync(options, Console.Out, Console.Error, CancellationToken.None).GetAwaiter().GetResult();
+        return RunCli(options);
+    }
+
+    /// <summary>运行 CLI 命令；文件日志只写 ImageLyre.Cli 目录，stdout 保持命令结果。</summary>
+    /// <param name="options">已解析的启动参数。</param>
+    /// <returns>CLI 退出码。</returns>
+    private static int RunCli(StartupOptions options)
+    {
+        ILoggerFactory loggerFactory = CreateLogging(
+            "ImageLyre.Cli",
+            mirrorDiagnosticsToStderr: options.Command is StartupCommand.Plugins
+                or StartupCommand.PluginsCommand or StartupCommand.Platform);
+        try
+        {
+            return CliHost.RunAsync(
+                options,
+                Console.Out,
+                Console.Error,
+                CancellationToken.None,
+                loggerFactory).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            FlushLogging();
+            loggerFactory.Dispose();
+        }
     }
 
     /// <summary>把控制台输出固定为 UTF-8，避免随系统代码页漂移。</summary>
@@ -92,21 +120,115 @@ public static class Program
     /// 单独成方法并禁止内联，是为了让 <see cref="Main"/> 的 CLI 分支在 JIT 期也不必解析 Avalonia 与 AtomUI 的类型引用，
     /// 从而把“无界面分支不初始化 Avalonia”固定在代码形状上，而不只依赖运行期恰好没有走到这一支。
     /// AtomUI 的控件包与设计语言登记在 <see cref="DesktopEntry.ConfigureAtomUI"/>，本方法只把它接进 AppBuilder，
-    /// 便于测试与替换；日志工厂交给 Presentation 建立 Host 之用，本身不持有可释放资源。
+    /// 便于测试与替换；NLog 工厂由组合根本方法创建并在桌面生命周期结束后刷新、释放。
     /// </remarks>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int RunDesktop(string[] args, WelcomeSession? welcome)
     {
-        var localization = new LocalizationService();
-        localization.AddSource(new AppStringSource());
-        var loggerFactory = new StderrLoggerFactory(Console.Error);
-        StartupTiming.Mark("本地化与日志工厂已就绪");
+        ILoggerFactory loggerFactory = CreateLogging("ImageLyre", mirrorDiagnosticsToStderr: true);
+        try
+        {
+            var localization = new LocalizationService();
+            localization.AddSource(new AppStringSource());
+            StartupTiming.Mark("本地化与日志工厂已就绪");
 
-        AppBuilder builder = AppBuilder.Configure<App>(() => new App(localization, loggerFactory, welcome))
-            .UseAtomUIPlatformDetect(AtomUIWindowingPlatform.Auto)
-            .UseAtomUI(DesktopEntry.ConfigureAtomUI);
-        StartupTiming.Mark("AppBuilder 已配置");
+            AppBuilder builder = AppBuilder.Configure<App>(() => new App(localization, loggerFactory, welcome))
+                .UseAtomUIPlatformDetect(AtomUIWindowingPlatform.Auto)
+                .UseAtomUI(DesktopEntry.ConfigureAtomUI);
+            StartupTiming.Mark("AppBuilder 已配置");
 
-        return builder.StartWithClassicDesktopLifetime(args);
+            return builder.StartWithClassicDesktopLifetime(args);
+        }
+        finally
+        {
+            FlushLogging();
+            loggerFactory.Dispose();
+        }
+    }
+
+    /// <summary>在进程退出前刷新 NLog 异步队列；失败不阻断退出。</summary>
+    private static void FlushLogging()
+    {
+        try
+        {
+            NLog.LogManager.Flush(TimeSpan.FromSeconds(2));
+        }
+        catch
+        {
+            // 日志刷新失败不改变进程退出码。
+        }
+    }
+
+    /// <summary>创建所属进程的 NLog 工厂并装配 cangming 默认文件管线。</summary>
+    /// <param name="application">进程日志应用名，决定默认目录。</param>
+    /// <returns>组合根持有的日志工厂；装配失败时返回空工厂，绝不阻断启动。</returns>
+    /// <remarks>
+    /// <para>
+    /// `LYRE_LOG_DIR` 显式指定目录时直接使用该目录；未指定时由 <see cref="DefaultLogging"/> 解析
+    /// <c>%LocalAppData%\\&lt;application&gt;\\logs</c>，目录不可写则回退临时目录。
+    /// 桌面与 CLI 使用不同 application，避免两个进程争同一份 CSV 与轮转锁。
+    /// </para>
+    /// <para>
+    /// 日志管线是诊断设施而不是启动前置条件：工厂创建、目录解析或 NLog 装配失败都只向 stderr 留一行，
+    /// 返回的工厂仍可交给 Bootstrap，Bootstrap 的兼容守卫会保证 <c>LogHub</c> 可用。
+    /// </para>
+    /// </remarks>
+    private static ILoggerFactory CreateLogging(string application, bool mirrorDiagnosticsToStderr = false)
+    {        ILoggerFactory loggerFactory;
+        try
+        {
+            loggerFactory = LoggerFactory.Create(builder => builder.AddNLog());
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"日志工厂创建失败：{ex.GetType().Name}：{ex.Message}");
+            return Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance;
+        }
+
+        string? configuredDirectory = Environment.GetEnvironmentVariable("LYRE_LOG_DIR");
+        var options = new LogDefaultOptions(
+            Directory: string.IsNullOrWhiteSpace(configuredDirectory) ? null : configuredDirectory);
+        try
+        {
+            string directory = DefaultLogging.Initialize(application, loggerFactory, options);
+            if (mirrorDiagnosticsToStderr)
+                MirrorDiagnosticsToStderr();
+            loggerFactory.CreateLogger("ImageLyre.Logging").LogInformation("日志目录：{Directory}", directory);
+        }
+        catch (Exception ex)
+        {
+            // ponytail: 日志装配失败只记录诊断；等组合根有专门的支持包/自检通道后改为结构化上报。
+            Console.Error.WriteLine($"日志管线初始化失败：{ex.GetType().Name}：{ex.Message}");
+        }
+
+        return loggerFactory;
+    }
+
+    /// <summary>把 NLog 事件同时写到 stderr，保住桌面与插件 CLI 的现场诊断与冒烟文本。</summary>
+    /// <remarks>
+    /// 只给会启动 Host 的分支启用：`--version`/`--help` 不写 stderr，stdout 仍只含命令结果。
+    /// 这不是另一套日志工厂，而是 DefaultLogging 配置上的附加 Target；失败时保持文件日志继续工作。
+    /// </remarks>
+    private static void MirrorDiagnosticsToStderr()
+    {
+        try
+        {
+            NLog.Config.LoggingConfiguration? config = NLog.LogManager.Configuration;
+            if (config is null)
+                return;
+
+            var target = new NLog.Targets.ColoredConsoleTarget("LyreStderr")
+            {
+                StdErr = true,
+                Layout = "${message}",
+            };
+            config.AddTarget(target);
+            config.AddRuleForAllLevels(target);
+            NLog.LogManager.ReconfigExistingLoggers();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"日志 stderr 镜像装配失败：{ex.GetType().Name}：{ex.Message}");
+        }
     }
 }

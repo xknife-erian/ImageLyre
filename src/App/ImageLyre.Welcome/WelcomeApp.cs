@@ -56,6 +56,7 @@ public sealed class WelcomeApp : Application
             _exitCode = 1;
             LastExitCode = 1;
             Environment.ExitCode = 1;
+            WelcomeLog.Error("launcher 异常", ex);
             splash.ShowFailure($"启动失败：{ex.Message}");
             Console.Error.WriteLine($"欢迎：launcher 异常：{ex}");
         }
