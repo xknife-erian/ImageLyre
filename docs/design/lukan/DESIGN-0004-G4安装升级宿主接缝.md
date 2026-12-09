@@ -7,6 +7,7 @@
 | 0.3 | 2026-12-09 | 待评审 | lukan | 处置第二轮 5 条：实际根发现固定当前库名与 schema=1，旧 schema 显式拒绝而非误认损坏；枚举跳过四类特殊项；manifest 为权威身份、id 必须与 `[Plugin]` 一致；`v` 缺失按 1；`requiresHost` 的 G4 范围切割登记到 `PLAN-0005` |
 | 0.4 | 2026-12-09 | 待评审 | lukan | 处置第三轮 4 条：清单 id 覆盖 `[Plugin]` 但不自动判失败，夹具断言一致性；schema 发现改为「存在更高 schema 即拒绝、恰好一个当前 schema 才采用」；标记缺失/损坏只影响投影不阻塞启动；`Stage` 的 `Skipped=true` 单独分支，不误报需重启 |
 | 0.5 | 2026-12-09 | 待评审 | lukan | 处置第四轮 2 条：当前 cangming schema=1 时以唯一 `v1` 为准，更高 schema 只作诊断；`Skipped=true` 只表示没有新暂存，是否需重启按投影判断，`StagingDirectory` 为空跳过根校验 |
+| 0.6 | 2026-12-09 | 待评审 | lukan | 处置第五轮 2 条：`HasStagedTransaction` 改为按包检查 `.staging/{包名}-*`，空/别包 staged 不污染；`StagingDirectory` 只在非 Skipped 时校验根；schema 绑定加 T07 契约测试（0.1.12.1204→1），发现更高 schema 仍返回 v1 但写 `SchemaOutdated` 诊断 |
 
 ## 1 目标与边界
 
@@ -50,8 +51,8 @@ public interface IPluginInstallService
 
 - 默认沿用 cangming 的 `InstallRoot` 推导；宿主只设置 `PicoPluginsOptions.InstallRoot`。
 - 可用 `LYRE_PLUGIN_INSTALL_ROOT` 覆盖，用于测试、可移植部署与多实例隔离；值为空时回落默认；改基根不改 app/profile/hostBuild 是允许的，夹具就是这样隔离。
-- **实际根发现**：`PluginDataPaths`/`PluginDirectoryList` 是 internal，宿主不能按字面把 `InstallRoot` 当包目录。新增 `PluginInstallPaths.FindScopeRoot(baseRoot, options)`：在基根下按受限深度查找 `.cangming-scope.json`，解析 ADR-0023 §3.5 的 app/profile/hostBuild/library/installSchema 五个字段。当前库名固定为 `Cangming.PicoPlugins`，当前安装 schema 固定为 `1`（`ADR-0023` §3.5，cangming 0.1.12.1204）；当前 cangming `0.1.12.1204` 的安装 schema 是 `1`，`PrepareStartup` 实际扫描的也是 `v1`，因此**以唯一的 `v1` 根为准**；若同时发现 `installSchema > 1` 的同作用域根，只把它写成“检测到更新 schema 或外来根”的诊断，不因此丢弃 `v1`、不改变投影。多个 `v1` 根视为损坏并返回空投影。宿主把当前 schema 常量与 cangming 版本绑定：只有升级到 schema 2 的 cangming 时，才改为选 `v2` 并拒绝 `v1`，那是一次显式迁移，不在本设计里自动切换。低版本 schema 根不当作当前根，只记诊断。
-- `PluginStageResult.StagingDirectory` 是 `{实际根}/.staging/…`，可用于当前进程校验实际根；跨重启时只靠 scope 标记发现。
+- **实际根发现**：`PluginDataPaths`/`PluginDirectoryList` 是 internal，宿主不能按字面把 `InstallRoot` 当包目录。新增 `PluginInstallPaths.FindScopeRoot(baseRoot, options)`：在基根下按受限深度查找 `.cangming-scope.json`，解析 ADR-0023 §3.5 的 app/profile/hostBuild/library/installSchema 五个字段。当前库名固定为 `Cangming.PicoPlugins`，当前安装 schema 固定为 `1`（`ADR-0023` §3.5，cangming 0.1.12.1204）；当前 cangming `0.1.12.1204` 的安装 schema 是 `1`，`PrepareStartup` 实际扫描的也是 `v1`，因此**以唯一的 `v1` 根为准**；若同时发现 `installSchema > 1` 的同作用域根，只把它写成“检测到更新 schema 或外来根”的诊断，不因此丢弃 `v1`、不改变投影。多个 `v1` 根视为损坏并返回空投影。宿主把当前 schema 常量与 cangming 版本绑定：只有升级到 schema 2 的 cangming 时，才改为选 `v2` 并拒绝 `v1`，那是一次显式迁移，不在本设计里自动切换。绑定不能只靠约定：T07 增加契约测试，断言 `Cangming.PicoPlugins` 程序集版本对应的 schema 与宿主常量一致（当前 `0.1.12.1204 → 1`）；升级包版本而宿主常量未改时测试必须失败。`FindScopeRoot` 在发现更高 schema marker 而自身常量仍是 1 时，仍返回唯一的 `v1`（与实际扫描根一致），同时写 `SchemaOutdated` 诊断；真正的分叉由 T07 契约测试在包版本与常量不匹配时失败来拦截，不靠运行期静默丢弃可用根。低版本 schema 根不当作当前根，只记诊断。
+- `PluginStageResult.StagingDirectory` 只在 `Skipped=false` 时非空，用于当前进程校验实际根；`Skipped=true` 时为空，跳过根校验。跨重启时只靠 scope 标记发现。
 - 标记缺失或损坏时 `FindScopeRoot` 返回空投影并写一条诊断，不抛异常、不阻塞启动；只有经 `Stage` 创建的受管根才保证投影可见，手工复制进安装根的包不在本设计的承诺内（cangming 仍可能扫描到它，但宿主不会据此声称安装成功）。
 - 安装根不落部署目录；`Stage` 与扫描都只认实际根。
 
@@ -114,7 +115,7 @@ cangming 的 `PluginPackageManifest` 只保证 `id/name/version`；宿主不复�
 
 - `PackageId` 取包目录名，`Version` 取该目录 `plugin.json` 的 `version`；
 - `HasPreviousVersion` 只匹配 `{包名}.previous-{version}-{guid}`，`previous-failed-*`/`previous-uninstalled-*` 不算；无法可靠区分时字段改名为 `HasPreviousArtifact`，不得声称是回滚窗口；
-- `HasStagedTransaction` 表示安装根下有 `.staging` 待激活目录，提示“需要重启”；
+- `HasStagedTransaction` **按包**检查 `.staging/{包名}-*` 条目，不读取根级 `.staging` 的存在性；空 `.staging` 或别的包的 staged 条目不污染本包。它只提示“该包有未激活的暂存”，是否需重启还要结合治理 `plugins` 的当前运行状态；
 - 不暴露 `attemptCount`、`LastOutcome`、`state`：这些只存在于 cangming 私有记录，本设计禁止读取。需要判断启动失败原因时，用治理 `plugins` JSON 的失败原因、进程日志与安装目录变化组合判断；`--plugins` 只提供状态。
 
 ### 5.3 诊断
@@ -220,3 +221,9 @@ sequenceDiagram
 | :--- | :--- | :--- | :--- |
 | 18 | 机制：更高 schema 导致丢弃正在使用的 `v1` | 采纳 | 当前 schema=1 时以唯一 `v1` 为准，更高 schema 只记“更新 schema/外来根”诊断；只有 cangming 升到 schema 2 才显式迁移 |
 | 19 | 机制：`Skipped=true` 不等于无需重启 | 采纳 | `Skipped` 只表示没有新暂存；`StagingDirectory` 为空跳过根校验，重启判断交给投影；确认无 staged 且版本可运行才提示无需重启 |
+### 11.4 第五轮（2 条：0 阻断、1 应改、1 存疑）
+
+| 编号 | 来源 | 结论 | 落点 |
+| :--- | :--- | :--- | :--- |
+| 20 | 机制：根级 `.staging` 会污染逐包投影 | 采纳 | `HasStagedTransaction` 按包检查 `.staging/{包名}-*`；空 `.staging` 或别包条目不参与本包；`Skipped` 的重启判断结合治理状态 |
+| 21 | 机制：schema 常量只靠人工约定会分叉 | 采纳 | T07 契约测试断言 cangming 包版本与宿主 schema 常量映射（当前 0.1.12.1204→1）；发现更高 schema 仍返回 v1 并写 `SchemaOutdated`，测试在包升级未改常量时失败 |
