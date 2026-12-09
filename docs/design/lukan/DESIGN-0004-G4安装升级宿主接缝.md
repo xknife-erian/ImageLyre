@@ -6,6 +6,7 @@
 | 0.2 | 2026-12-09 | 待评审 | lukan | 处置机制评审 8 条：明确 `InstallRoot` 只是基根、用 scope 标记发现实际根；启动链走 internal `PrepareStartup`；宿主版本由 App 注入，不引 Bootstrap→App；启用 `plugin.json` 清单文件名；zip 只认根部清单并校验 `v/id/version`；投影失败原因改用治理 JSON、`HasPreviousVersion` 只认正式 previous；`requiresHost` 只做宿主兼容，不冒充 §6.2.2 的插件依赖区间 |
 | 0.3 | 2026-12-09 | 待评审 | lukan | 处置第二轮 5 条：实际根发现固定当前库名与 schema=1，旧 schema 显式拒绝而非误认损坏；枚举跳过四类特殊项；manifest 为权威身份、id 必须与 `[Plugin]` 一致；`v` 缺失按 1；`requiresHost` 的 G4 范围切割登记到 `PLAN-0005` |
 | 0.4 | 2026-12-09 | 待评审 | lukan | 处置第三轮 4 条：清单 id 覆盖 `[Plugin]` 但不自动判失败，夹具断言一致性；schema 发现改为「存在更高 schema 即拒绝、恰好一个当前 schema 才采用」；标记缺失/损坏只影响投影不阻塞启动；`Stage` 的 `Skipped=true` 单独分支，不误报需重启 |
+| 0.5 | 2026-12-09 | 待评审 | lukan | 处置第四轮 2 条：当前 cangming schema=1 时以唯一 `v1` 为准，更高 schema 只作诊断；`Skipped=true` 只表示没有新暂存，是否需重启按投影判断，`StagingDirectory` 为空跳过根校验 |
 
 ## 1 目标与边界
 
@@ -49,7 +50,7 @@ public interface IPluginInstallService
 
 - 默认沿用 cangming 的 `InstallRoot` 推导；宿主只设置 `PicoPluginsOptions.InstallRoot`。
 - 可用 `LYRE_PLUGIN_INSTALL_ROOT` 覆盖，用于测试、可移植部署与多实例隔离；值为空时回落默认；改基根不改 app/profile/hostBuild 是允许的，夹具就是这样隔离。
-- **实际根发现**：`PluginDataPaths`/`PluginDirectoryList` 是 internal，宿主不能按字面把 `InstallRoot` 当包目录。新增 `PluginInstallPaths.FindScopeRoot(baseRoot, options)`：在基根下按受限深度查找 `.cangming-scope.json`，解析 ADR-0023 §3.5 的 app/profile/hostBuild/library/installSchema 五个字段。当前库名固定为 `Cangming.PicoPlugins`，当前安装 schema 固定为 `1`（`ADR-0023` §3.5，cangming 0.1.12.1204）；先收集基根下所有 app/profile/hostBuild 与 library 匹配的 marker：若存在 `installSchema > 1` 的同作用域根，说明出现了比宿主认识更新的安装 schema，返回空投影并提示“schema 升级需显式迁移”，不得退回 `v1`；若存在多个 `installSchema == 1` 的根，视为损坏并返回空投影；恰好一个 `== 1` 才采用。不跟随符号链接，不猜。低版本 schema 根（`< 1`）不当作当前根，只记诊断。
+- **实际根发现**：`PluginDataPaths`/`PluginDirectoryList` 是 internal，宿主不能按字面把 `InstallRoot` 当包目录。新增 `PluginInstallPaths.FindScopeRoot(baseRoot, options)`：在基根下按受限深度查找 `.cangming-scope.json`，解析 ADR-0023 §3.5 的 app/profile/hostBuild/library/installSchema 五个字段。当前库名固定为 `Cangming.PicoPlugins`，当前安装 schema 固定为 `1`（`ADR-0023` §3.5，cangming 0.1.12.1204）；当前 cangming `0.1.12.1204` 的安装 schema 是 `1`，`PrepareStartup` 实际扫描的也是 `v1`，因此**以唯一的 `v1` 根为准**；若同时发现 `installSchema > 1` 的同作用域根，只把它写成“检测到更新 schema 或外来根”的诊断，不因此丢弃 `v1`、不改变投影。多个 `v1` 根视为损坏并返回空投影。宿主把当前 schema 常量与 cangming 版本绑定：只有升级到 schema 2 的 cangming 时，才改为选 `v2` 并拒绝 `v1`，那是一次显式迁移，不在本设计里自动切换。低版本 schema 根不当作当前根，只记诊断。
 - `PluginStageResult.StagingDirectory` 是 `{实际根}/.staging/…`，可用于当前进程校验实际根；跨重启时只靠 scope 标记发现。
 - 标记缺失或损坏时 `FindScopeRoot` 返回空投影并写一条诊断，不抛异常、不阻塞启动；只有经 `Stage` 创建的受管根才保证投影可见，手工复制进安装根的包不在本设计的承诺内（cangming 仍可能扫描到它，但宿主不会据此声称安装成功）。
 - 安装根不落部署目录；`Stage` 与扫描都只认实际根。
@@ -137,7 +138,7 @@ sequenceDiagram
         H->>C: Stage(zip, options)
         C-->>H: PluginStageResult
         alt Skipped = true
-            H-->>U: 已安装同版本同摘要，无需重启
+            H-->>U: 没有新的暂存；是否需重启看投影（HasStagedTransaction/当前版本）
         else Skipped = false
             H-->>U: 已暂存，需重启激活
         end
@@ -212,4 +213,10 @@ sequenceDiagram
 | 14 | 机制：清单 id 不一致不会自动失败 | 采纳 | 改为「清单 id 覆盖 `[Plugin]`，不一致导致 `--plugins` 出现非预期 Id，但不自动判失败」，T07/T09 夹具断言一致 |
 | 15 | 机制：schema 并存时仍会返回 v1 | 采纳 | 先收集所有 marker：存在更高 schema 即空投影 + 迁移提示；恰好一个当前 schema 才采用；多个当前 schema 视为损坏 |
 | 16 | 机制：标记缺失/损坏时 cangming 仍可能扫描 | 采纳 | 明确只保证 `Stage` 创建的受管根投影可见；标记缺失/损坏只空投影 + 诊断，不阻塞启动 |
-| 17 | 机制：`Stage` 的 `Skipped` 未分支 | 采纳 | `Skipped=true` 回复「已安装同版本同摘要，无需重启」并跳过实际根校验；`false` 才提示需重启 |
+| 17 | 机制：`Stage` 的 `Skipped` 未分支 | 采纳 | `Skipped=true` 只表示“没有新的暂存”，不直接等于“无需重启”；`StagingDirectory` 为空时跳过实际根校验，是否需重启由 `InspectInstalled` 的 `HasStagedTransaction`、当前版本与治理状态判断；只有确认没有待激活 staged 且当前版本可运行，才提示“无需重启” |
+### 11.3 第四轮（2 条：0 阻断、2 应改）
+
+| 编号 | 来源 | 结论 | 落点 |
+| :--- | :--- | :--- | :--- |
+| 18 | 机制：更高 schema 导致丢弃正在使用的 `v1` | 采纳 | 当前 schema=1 时以唯一 `v1` 为准，更高 schema 只记“更新 schema/外来根”诊断；只有 cangming 升到 schema 2 才显式迁移 |
+| 19 | 机制：`Skipped=true` 不等于无需重启 | 采纳 | `Skipped` 只表示没有新暂存；`StagingDirectory` 为空跳过根校验，重启判断交给投影；确认无 staged 且版本可运行才提示无需重启 |
