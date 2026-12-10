@@ -144,8 +144,10 @@ internal sealed class WelcomeSplashWindow : Window
     }
 
     /// <summary>底部更深的黑色渐变遮罩，保证左下角白色文字在浅色纹理上仍可读。</summary>
-    /// <returns>透明到深黑的纵向渐变画刷。</returns>
+    /// <returns>透明到约 69% 黑的纵向渐变画刷。</returns>
     private static LinearGradientBrush CreateOverlayBrush() =>
+        // ponytail: 顶部透明、55% 处约 22% 黑、底部约 69% 黑；既保留中部纹理，又保证左下白字可读。
+        // 换更亮/更暗的背景图时再调这三个 alpha，不要把遮罩重新压回旧版的 0x66/0xD9。
         new()
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
@@ -153,8 +155,8 @@ internal sealed class WelcomeSplashWindow : Window
             GradientStops = new GradientStops
             {
                 new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0),
-                new GradientStop(Color.FromArgb(0x66, 0, 0, 0), 0.55),
-                new GradientStop(Color.FromArgb(0xD9, 0, 0, 0), 1),
+                new GradientStop(Color.FromArgb(0x38, 0, 0, 0), 0.55),
+                new GradientStop(Color.FromArgb(0xB0, 0, 0, 0), 1),
             },
         };
 
