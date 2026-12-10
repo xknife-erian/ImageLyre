@@ -6,7 +6,7 @@
 
 ## 启动画面
 
-窗口固定 **640×400**、无边框、居中、不可缩放，保持轻量首帧。背景是嵌入程序集的 `Assets/welcome-background.png`（当前 1280×800），由 `ImageLyre.Welcome.csproj` 的 `AvaloniaResource` 编入，窗口构造期通过 `avares://ImageLyre.Welcome/Assets/welcome-background.png` 同步解码一次；布局为 `Image`（`UniformToFill`）+ 底部更深的半透明黑色渐变遮罩 + 左下角内容（`Margin=32`）。产品名白色 22px SemiBold，状态浅灰 `#D6D6D6`，失败态用高对比红 `#FF8A80`；退出按钮为深色半透明底 + 1px 浅边。
+窗口固定 **640×400**、无边框、居中、不可缩放，保持轻量首帧。背景是嵌入程序集的 `Assets/welcome-background.png`（当前 640×400，与窗口同尺寸，减少解码像素），由 `ImageLyre.Welcome.csproj` 的 `AvaloniaResource` 编入，窗口构造期通过 `avares://ImageLyre.Welcome/Assets/welcome-background.png` 同步解码一次；布局为 `Image`（`UniformToFill`）+ 底部更深的半透明黑色渐变遮罩 + 左下角内容（`Margin=32`）。产品名白色 22px SemiBold，状态浅灰 `#D6D6D6`，失败态用高对比红 `#FF8A80`；退出按钮为深色半透明底 + 1px 浅边。
 
 替换背景：用同名 PNG 覆盖 `Assets/welcome-background.png` 后重新构建即可，不需要改代码；若换文件名或目录，同时改 csproj 的 `AvaloniaResource Include` 与 `WelcomeSplashWindow` 的 `s_backgroundUri`。建议继续使用深色、横向的图片，保证左下角浅色文字可读。
 
