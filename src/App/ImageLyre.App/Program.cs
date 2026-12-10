@@ -9,6 +9,7 @@ using ImageLyre.Bootstrap;
 using ImageLyre.Bootstrap.Startup;
 using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Localization;
+using ImageLyre.Shell.Theme;
 using ImageLyre.UI.Desktop;
 using ImageLyre.UI.Desktop.Localization;
 using Microsoft.Extensions.Logging;
@@ -120,10 +121,16 @@ public static class Program
     /// <param name="args">原样传给 Avalonia 生命周期的命令行参数。</param>
     /// <returns>Avalonia 经典桌面生命周期的退出码。</returns>
     /// <remarks>
+    /// <para>
     /// 单独成方法并禁止内联，是为了让 <see cref="Main"/> 的 CLI 分支在 JIT 期也不必解析 Avalonia 与 AtomUI 的类型引用，
     /// 从而把“无界面分支不初始化 Avalonia”固定在代码形状上，而不只依赖运行期恰好没有走到这一支。
     /// AtomUI 的控件包与设计语言登记在 <see cref="DesktopEntry.ConfigureAtomUI"/>，本方法只把它接进 AppBuilder，
     /// 便于测试与替换；NLog 工厂由组合根本方法创建并在桌面生命周期结束后刷新、释放。
+    /// </para>
+    /// <para>
+    /// 主题在同一个 <c>UseAtomUI</c> 回调里按“注册主题包 → 指定首帧选择 → 挂提交日志”的顺序接线，
+    /// 三件事都发生在 <c>StartWithClassicDesktopLifetime</c> 之前，因此首个可见帧已经是 Lyre Lab；
+    /// 不允许先挂 Daybreak Blue 再在生命周期回调里补切，那会在首帧暴露默认主题。
     /// </remarks>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int RunDesktop(string[] args, WelcomeSession? welcome)
@@ -137,7 +144,14 @@ public static class Program
 
             AppBuilder builder = AppBuilder.Configure<App>(() => new App(localization, loggerFactory, welcome))
                 .UseAtomUIPlatformDetect(AtomUIWindowingPlatform.Auto)
-                .UseAtomUI(DesktopEntry.ConfigureAtomUI);
+                .UseAtomUI(atomUI =>
+                {
+                    DesktopEntry.ConfigureAtomUI(atomUI);
+                    // 主题包先注册，WithInitialTheme 才能按 Id 解析；选择在首帧前编译，不先挂默认主题再补切。
+                    LyreThemeCatalog.Register(atomUI);
+                    atomUI.WithInitialTheme(LyreThemeCatalog.CreateInitialSelection());
+                    LyreThemeCatalog.LogCommitOnStartup(atomUI);
+                });
             StartupTiming.Mark("AppBuilder 已配置");
 
             return builder.StartWithClassicDesktopLifetime(args);

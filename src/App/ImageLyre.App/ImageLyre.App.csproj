@@ -42,6 +42,14 @@
     <ProjectReference Include="..\..\Infrastructure\ImageLyre.Governance\ImageLyre.Governance.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!--
+      主题实现只服务桌面分支：`RunDesktop` 在 UseAtomUI 回调里注册主题包并指定首帧选择，
+      `Main` 的 CLI 分支因 `RunDesktop` 禁止内联而不解析本工程的类型；主题不参与任何无界面命令。
+    -->
+    <ProjectReference Include="..\..\Infrastructure\ImageLyre.Shell.Theme\ImageLyre.Shell.Theme.csproj" />
+  </ItemGroup>
+
   <!--
     发行清单随宿主分发：治理层按它判断必需能力是否齐备；路径固定为输出目录根的 release.manifest.json。
   -->

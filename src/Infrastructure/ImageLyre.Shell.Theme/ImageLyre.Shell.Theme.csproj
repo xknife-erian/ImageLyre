@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!--
+      主题是 AtomUI 的编译期配置：Avalonia 与 AtomUI 成对锁定（基线 §3.1），
+      Desktop.Controls 携带 AtomUI.Core 与桌面控件契约，两个 Ant Design 包提供设计语言类型与桌面取值包，
+      版本统一由根 Directory.Packages.props 的 UI 路线管理。
+    -->
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="AtomUI.Desktop.Controls" />
+    <PackageReference Include="AtomUI.DesignLanguages.AntDesign" />
+    <PackageReference Include="AtomUI.Desktop.Controls.Themes.AntDesign" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      主题服务契约的落点是 ImageLyre.Shell.Contracts/Theming；本工程是实现侧，依赖方向固定为「实现 → 契约」。
+      T01 只做首帧，尚无服务实现，引用先建立方向，避免 T04 反向开口子。
+    -->
+    <ProjectReference Include="..\Contracts\ImageLyre.Shell.Contracts\ImageLyre.Shell.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
+      声明为 AtomUIThemeDefinition 后，AtomUI 的构建任务在编译期用权威 Reader 与 v2 XSD 校验本文件，
+      并把 Token 名、Control 身份、Locked 位置、值词法错误以 ATOMUITOKEN002 / ATMTHM3xxx 诊断报出；
+      运行时不再解析 XML。新增第二套主题时在这里加一行，不改 C#。
+    -->
+    <AtomUIThemeDefinition Include="Themes\Lyre.theme.xml" />
+  </ItemGroup>
+
+  <!--
+    本工程不引用 ImageLyre.App、ImageLyre.Bootstrap 或任何插件工程，也不放窗口与壳控件：
+    它同时满足「可被契约解析」与「引用 AtomUI」两个条件，是主题实现唯一的落点。
+    边界变化先改 docs/design/lukan/DESIGN-0003-主题体系.md §6.1。
+  -->
+
+</Project>

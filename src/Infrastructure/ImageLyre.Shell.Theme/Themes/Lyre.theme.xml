@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Theme xmlns="https://atomui.net/schemas/theme/v2"
+       Id="LyreLab"
+       Name="Lyre Lab"
+       Language="AntDesign">
+  <!--
+    T01 只写骨架：品牌种子、四档字号、方角、1px 线、无投影、无输入光晕。
+    表面/线/文字的全量取值属于 T02，壳控件覆盖属于 T03；两者都在本文件内按设计文档分节增补。
+    亮色是基础段，暗色只给窗口、面板与两级文字的最小几组，保证暗色首帧不闪白。
+  -->
+  <Tokens>
+    <Token Name="ColorPrimary" Value="#B83A24" Locked="true" />
+    <Token Name="BorderRadius" Value="0" />
+    <Token Name="BorderRadiusSM" Value="0" />
+    <Token Name="BorderRadiusMD" Value="0" />
+    <Token Name="BorderRadiusLG" Value="0" />
+    <Token Name="LineWidth" Value="1" />
+    <Token Name="LineWidthBold" Value="1" />
+    <Token Name="FontSizeSM" Value="11" />
+    <Token Name="FontSize" Value="13" />
+    <Token Name="FontSizeLG" Value="16" />
+    <Token Name="FontSizeXL" Value="20" />
+    <Token Name="FontHeightSM" Value="16" />
+    <Token Name="FontHeight" Value="20" />
+    <Token Name="FontHeightLG" Value="24" />
+    <Token Name="BoxShadows" Value="none" />
+    <Token Name="BoxShadowsSecondary" Value="none" />
+    <Token Name="BoxShadowsTertiary" Value="none" />
+    <Token Name="InputActiveShadow" Value="none" />
+    <Token Name="InputErrorActiveShadow" Value="none" />
+    <Token Name="InputWarningActiveShadow" Value="none" />
+  </Tokens>
+
+  <When Appearance="Dark">
+    <Tokens>
+      <Token Name="ColorBgLayout" Value="#15171A" />
+      <Token Name="ColorBgContainer" Value="#1C1F23" />
+      <Token Name="ColorText" Value="#E9ECEF" />
+      <Token Name="ColorTextSecondary" Value="#B5BBC2" />
+    </Tokens>
+  </When>
+</Theme>
