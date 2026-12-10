@@ -56,7 +56,7 @@ public sealed class PluginInstallServiceTests
         using var scope = new InstallingTestScope();
         scope.CreateMarker();
         string packageDirectory = scope.WritePackageManifest(scope.PackageId, "2.3.4.5");
-        string otherDirectory = scope.WritePackageManifest("lyre.test.other", "1.0.0");
+        string otherDirectory = scope.WritePackageManifest("lyre.test.other", "1.0.0.0");
 
         Directory.CreateDirectory(Path.Combine(scope.ScopeRoot, ".records"));
         Directory.CreateDirectory(Path.Combine(scope.ScopeRoot, ".staging", scope.PackageId + "-" + Guid.NewGuid().ToString("N")));
@@ -85,7 +85,7 @@ public sealed class PluginInstallServiceTests
         using var scope = new InstallingTestScope();
         string zip = scope.CreateZip(
             scope.PackageId,
-            """{"id":"lyre.test.install","version":"1.0.0","lyre":{"requiresHost":{"min":"9.0.0"}}}""");
+            """{"id":"lyre.test.install","version":"1.0.0.0","lyre":{"requiresHost":{"min":"9.0.0"}}}""");
         var service = new PluginInstallService(scope.CreateOptions(), Host, NullLogger<PluginInstallService>.Instance);
 
         PluginStageOutcome outcome = service.Stage(zip);

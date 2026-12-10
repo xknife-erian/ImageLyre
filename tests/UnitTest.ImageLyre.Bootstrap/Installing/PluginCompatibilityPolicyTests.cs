@@ -47,7 +47,7 @@ public sealed class PluginCompatibilityPolicyTests
     public void Test003()
     {
         using var scope = new InstallingTestScope();
-        string missingId = scope.CreateZip("lyre.test.id", """{"version":"1.0.0"}""");
+        string missingId = scope.CreateZip("lyre.test.id", """{"version":"1.0.0.0"}""");
         string missingVersion = scope.CreateZip("lyre.test.version", """{"id":"lyre.test.version"}""");
         string nested = scope.CreateZip(
             "lyre.test.nested",
@@ -67,7 +67,7 @@ public sealed class PluginCompatibilityPolicyTests
     public void Test004()
     {
         using var scope = new InstallingTestScope();
-        string huge = "{\"id\":\"lyre.test.huge\",\"version\":\"1.0.0\",\"pad\":\"" + new string('x', 70_000) + "\"}";
+        string huge = "{\"id\":\"lyre.test.huge\",\"version\":\"1.0.0.0\",\"pad\":\"" + new string('x', 70_000) + "\"}";
         string zip = scope.CreateZip("lyre.test.huge", huge);
 
         CompatibilityDecision decision = PluginCompatibilityPolicy.Check(zip, Host);
@@ -107,7 +107,7 @@ public sealed class PluginCompatibilityPolicyTests
             InstallingTestScope.ValidManifest("lyre.test.invalid", minimum: "not-a-version"));
         string badShape = scope.CreateZip(
             "lyre.test.shape",
-            """{"id":"lyre.test.shape","version":"1.0.0","lyre":{"requiresHost":[]}}""");
+            """{"id":"lyre.test.shape","version":"1.0.0.0","lyre":{"requiresHost":[]}}""");
 
         PluginCompatibilityPolicy.Check(reversed, Host).RejectionCode.Should().Be("InvalidHostRange");
         PluginCompatibilityPolicy.Check(invalid, Host).RejectionCode.Should().Be("InvalidHostRange");
@@ -120,12 +120,28 @@ public sealed class PluginCompatibilityPolicyTests
         using var scope = new InstallingTestScope();
         string noLyre = scope.CreateZip(
             "lyre.test.nolyre",
-            """{"id":"lyre.test.nolyre","version":"1.0.0"}""");
+            """{"id":"lyre.test.nolyre","version":"1.0.0.0"}""");
         string noRange = scope.CreateZip(
             "lyre.test.norange",
-            """{"id":"lyre.test.norange","version":"1.0.0","lyre":{}}""");
+            """{"id":"lyre.test.norange","version":"1.0.0.0","lyre":{}}""");
 
         PluginCompatibilityPolicy.Check(noLyre, Host).IsCompatible.Should().BeTrue();
         PluginCompatibilityPolicy.Check(noRange, Host).IsCompatible.Should().BeTrue();
+    }
+
+    [Fact(DisplayName = "8.plugin.json version 必须四段，三段在 Stage 前以 VersionNotFourPart 拒绝")]
+    public void Test008()
+    {
+        using var scope = new InstallingTestScope();
+        string zip = scope.CreateZip(
+            "lyre.test.threepart",
+            InstallingTestScope.ValidManifest("lyre.test.threepart", version: "1.0.0"));
+
+        CompatibilityDecision decision = PluginCompatibilityPolicy.Check(zip, Host);
+
+        decision.IsCompatible.Should().BeFalse();
+        decision.RejectionCode.Should().Be("VersionNotFourPart");
+        decision.Reason.Should().Contain("四段");
+        decision.Reason.Should().Contain("cangming 0.1.12.1204");
     }
 }

@@ -37,8 +37,9 @@ public sealed record CompatibilityDecision(
 /// 嵌套清单不参与。cangming 的清单解析容错不适用于安装：坏清单必须拒绝，不能静默当作无清单。
 /// </para>
 /// <para>
-/// `lyre.requiresHost.min`/`max` 是包含边界；缺省一侧无界，`lyre` 整体缺失也接受。版本统一规范为四段
-/// <see cref="Version"/>，非法数字、负值、逆序区间一律拒绝。这里只做宿主兼容，不解释插件之间的依赖区间。
+/// `lyre.requiresHost.min`/`max` 是包含边界；缺省一侧无界，`lyre` 整体缺失也接受。`plugin.json.version` 必须是
+/// 四段（cangming 0.1.12.1204 的 Stage 用 `Version.ToString(4)`）；三段或无法解析的版本在 Stage 前拒绝。
+/// 区间版本仍允许三段，由宿主规范化为四段比较。这里只做宿主兼容，不解释插件之间的依赖区间。
 /// </para>
 /// </remarks>
 public static class PluginCompatibilityPolicy
@@ -109,6 +110,25 @@ public static class PluginCompatibilityPolicy
                 return CompatibilityDecision.Reject("MissingId", "plugin.json 的 id 缺失或为空。");
             if (!TryReadNonEmptyString(root, "version", out string? packageVersion))
                 return CompatibilityDecision.Reject("MissingVersion", "plugin.json 的 version 缺失或为空。");
+
+            // cangming 0.1.12.1204 的 Stage 以 Version.ToString(4) 落安装键；三段会抛 ArgumentException。
+            if (!Version.TryParse(packageVersion, out Version? declaredVersion))
+            {
+                return CompatibilityDecision.Reject(
+                    "InvalidVersion",
+                    $"plugin.json.version 无法解析：{packageVersion}。",
+                    packageId,
+                    packageVersion);
+            }
+
+            if (declaredVersion.Revision < 0)
+            {
+                return CompatibilityDecision.Reject(
+                    "VersionNotFourPart",
+                    $"plugin.json.version “{packageVersion}” 不是四段；cangming 0.1.12.1204 的 Stage 需要四段版本（例如 1.0.0.0）。",
+                    packageId,
+                    packageVersion);
+            }
 
             if (!TryReadHostRange(root, out Version? minimum, out Version? maximum, out string? rangeError))
                 return CompatibilityDecision.Reject(

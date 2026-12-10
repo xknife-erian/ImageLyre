@@ -29,6 +29,8 @@
 
 T08 已接线：`BootstrapHostBuilder.Build` 在 `Launch` 前写入 `LYRE_PLUGIN_INSTALL_ROOT`/`PicoPluginsOptions.InstallRoot`、设置 `PicoPluginSettings.PluginManifestFileName = "plugin.json"`，并以组合根注入的宿主版本或默认 `1.0.0.0` 注册 `IPluginInstallService`；HostPlan 的 `host-services` 组新增只读 `host.install.audit`，只调用 `InspectInstalled()` 写安装审计日志，空根记录 `count=0`，失败不阻断启动。启动链不执行 Stage，安装仍只由显式调用触发；`SchemaOutdated` 是 `ImageLyre.Bootstrap.Installing` 日志事件，不进入治理诊断码表。
 
+`plugin.json.version` 必须是四段（如 `1.0.0.0`）：cangming 0.1.12.1204 的 Stage 用 `Version.ToString(4)` 落安装键，三段会在 Stage 前以 `VersionNotFourPart` 拒绝；`lyre.requiresHost.min/max` 仍允许三段并在宿主侧规范化为四段比较。
+
 ## 依赖方向
 
 引用 `Cangming.PicoPlugins`（`PicoPluginSystem`、`PicoPluginSettings`，`LogHub` 来自其传递依赖 `Cangming.Logs`）、`ImageLyre.Contracts`（供宿主在 `configure` 中注册契约实现）、`Microsoft.Extensions.DependencyInjection` 与 `Microsoft.Extensions.Logging.Abstractions`（直接使用 `IServiceCollection`、`ServiceProvider` 与 `ILoggerFactory`）。被 `ImageLyre.App` 引用；不被任何插件工程引用，也不引用任何插件工程或 UI 程序集。
