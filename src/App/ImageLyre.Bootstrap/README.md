@@ -25,7 +25,9 @@
 
 ## Installing
 
-`Installing/` 是 G4 的宿主接缝：`PluginInstallPaths` 只按 `.cangming-scope.json` 找当前 app/profile/hostBuild/library=`Cangming.PicoPlugins`/schema=`1` 的实际安装根；`PluginCompatibilityPolicy` 只读 zip 根部 `plugin.json` 的 `v/id/version` 与 `lyre.requiresHost`；`IPluginInstallService` 只调用 cangming `PluginPackageInstaller.Stage` 并读取公开目录投影。没有 `Activate/Commit/Rollback`，不读 `.records`/`.staging` 私有格式，也不改启动链；T08 才把安装根、宿主版本与服务接进 `BootstrapHostBuilder`/启动链。安装根发现失败只返回空投影与安装审计诊断，不阻塞启动；`SchemaOutdated` 是 `ImageLyre.Bootstrap.Installing` 日志事件，不进入治理诊断码表。
+`Installing/` 是 G4 的宿主接缝：`PluginInstallPaths` 只按 `.cangming-scope.json` 找当前 app/profile/hostBuild/library=`Cangming.PicoPlugins`/schema=`1` 的实际安装根；`PluginCompatibilityPolicy` 只读 zip 根部 `plugin.json` 的 `v/id/version` 与 `lyre.requiresHost`；`IPluginInstallService` 只调用 cangming `PluginPackageInstaller.Stage` 并读取公开目录投影。没有 `Activate/Commit/Rollback`，不读 `.records`/`.staging` 私有格式。
+
+T08 已接线：`BootstrapHostBuilder.Build` 在 `Launch` 前写入 `LYRE_PLUGIN_INSTALL_ROOT`/`PicoPluginsOptions.InstallRoot`、设置 `PicoPluginSettings.PluginManifestFileName = "plugin.json"`，并以组合根注入的宿主版本或默认 `1.0.0.0` 注册 `IPluginInstallService`；HostPlan 的 `host-services` 组新增只读 `host.install.audit`，只调用 `InspectInstalled()` 写安装审计日志，空根记录 `count=0`，失败不阻断启动。启动链不执行 Stage，安装仍只由显式调用触发；`SchemaOutdated` 是 `ImageLyre.Bootstrap.Installing` 日志事件，不进入治理诊断码表。
 
 ## 依赖方向
 

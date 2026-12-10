@@ -5,6 +5,7 @@ using Avalonia;
 using Cangming.Logs.NLog;
 using ImageLyre.App.Cli;
 using ImageLyre.App.Startup;
+using ImageLyre.Bootstrap;
 using ImageLyre.Bootstrap.Startup;
 using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Localization;
@@ -38,6 +39,8 @@ public static class Program
     public static int Main(string[] args)
     {
         StartupTiming.MarkProcessEntry();
+        BootstrapHostBuilder.SetDefaultHostVersion(
+            typeof(Program).Assembly.GetName().Version ?? new Version(1, 0, 0, 0));
 
         // Welcome 只附加自己的两个参数；先剥离，后续严格白名单才不会把它们当成未知命令。
         WelcomeLaunchArguments launch = WelcomeLaunchArguments.Parse(args);
