@@ -11,6 +11,7 @@
 | 0.7 | 2026-12-09 | 待评审 | lukan | 处置第六轮 2 条存疑：schema 契约测试改为反射读 cangming internal `InstallSchema`，不维护手工映射；`Skipped` 分支必须读治理快照判断可运行，投影本身不含运行状态 |
 | 0.8 | 2026-12-09 | 待评审 | lukan | 处置第七轮 2 条存疑：`Skipped` 分支用宿主 DI 的同一 `IPluginManager`/`IPluginGovernance` 读实时状态，不用另起 CLI 的 JSON；`SchemaOutdated` 明确为安装审计事件，不进治理诊断码表 |
 | 1.0 | 2026-12-09 | 已评审 | lukan | 收口：机制评审八轮，最后两轮无阻断、无应改、无存疑；设计冻结，T07 可开工 |
+| 1.1 | 2026-12-10 | 已评审 | lukan | T09 发现 cangming 0.1.12.1204 的 Stage 对三段版本调用 `Version.ToString(4)` 会抛 `ArgumentException`；安装前要求 `plugin.json.version` 为四段（`1.0.0.0`），三段以 `VersionNotFourPart` 拒绝，待 cangming 修复后移除；区间 min/max 仍可三段并在宿主侧规范化 |
 
 ## 1 目标与边界
 
@@ -91,7 +92,7 @@ cangming 不解释 `lyre` 字段；宿主兼容策略接受从 zip 条目或安�
 
 1. 宿主直接读 zip **根部**的 `plugin.json` 条目（不落盘；限制条目大小 64 KiB，防 zip bomb；嵌套清单一律拒绝）；
 2. 解析 `v/id/name/version` 与 `lyre.requiresHost`；`v` 缺失按 `1`，只有显式 `v != 1` 才拒绝；`id` 为空、`version` 为空或 `plugin.json` 缺失/不可解析一律拒绝（身份与版本是安装前提）；
-3. 把 `version` 与 `min`/`max` 规范化为四段 `System.Version`；`min > max`、非法数字、负值都拒绝；
+3. 把 `version` 与 `min`/`max` 规范化为四段 `System.Version`；`min > max`、非法数字、负值都拒绝；**`plugin.json.version` 必须是四段**（`1.0.0.0`），三段会被 cangming `0.1.12.1204` 的 `Version.ToString(4)` 拒绝，宿主在 Stage 前用 `VersionNotFourPart` 明确拒绝并提示补第四段；区间 `min`/`max` 允许三段，仅在宿主侧规范化为四段比较；
 4. 宿主版本不在 inclusive 区间内时拒绝，诊断包含包名、包版本、宿主版本、区间与拒绝原因；
 5. 全部通过后才调用 cangming `Stage`。
 
