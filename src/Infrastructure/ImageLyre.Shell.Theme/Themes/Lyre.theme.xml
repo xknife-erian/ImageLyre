@@ -4,18 +4,36 @@
        Name="Lyre Lab"
        Language="AntDesign">
   <!--
-    T01 只写骨架：品牌种子、四档字号、方角、1px 线、无投影、无输入光晕。
-    表面/线/文字的全量取值属于 T02，壳控件覆盖属于 T03；两者都在本文件内按设计文档分节增补。
-    亮色是基础段，暗色只给窗口、面板与两级文字的最小几组，保证暗色首帧不闪白。
+    Lyre Lab 的取值来自 docs/reference/2026-11-20-appearance，映射表见 DESIGN-0003 §5.1–§5.3。
+    亮色是基础段，暗色写进 <When Appearance="Dark">；两段一一对应，只换色值。
+    不属于主题文件的三项：canvas.ink/edge 与 surface.canvas 在 LyreCanvasPalette，
+    暗色 surface.input 第一期与面板同色，不铺逐控件覆盖（DESIGN-0003 §12 第 6 项）。
   -->
   <Tokens>
+    <!-- §5.1 信号与链接：全应用只有一个强调色，焦点线与信号标共用 ColorPrimary。 -->
     <Token Name="ColorPrimary" Value="#B83A24" Locked="true" />
-    <Token Name="BorderRadius" Value="0" />
-    <Token Name="BorderRadiusSM" Value="0" />
-    <Token Name="BorderRadiusMD" Value="0" />
-    <Token Name="BorderRadiusLG" Value="0" />
-    <Token Name="LineWidth" Value="1" />
-    <Token Name="LineWidthBold" Value="1" />
+    <Token Name="ColorLink" Value="#141619" />
+
+    <!-- §5.1 表面：窗口、面板、悬停、禁用四层；输入框亮色与面板同值。 -->
+    <Token Name="ColorBgLayout" Value="#F5F6F8" />
+    <Token Name="ColorBgContainer" Value="#FFFFFF" />
+    <Token Name="ControlItemBgHover" Value="#EAEDF0" />
+    <Token Name="ColorBgContainerDisabled" Value="#F1F3F5" />
+
+    <!-- §5.1 线：分隔、边框；焦点线由 ColorPrimary 承担。 -->
+    <Token Name="ColorBorderSecondary" Value="#DFE2E6" />
+    <Token Name="ColorBorder" Value="#C2C7CD" />
+
+    <!-- §5.1 文字四层。 -->
+    <Token Name="ColorText" Value="#141619" />
+    <Token Name="ColorTextSecondary" Value="#4C5259" />
+    <Token Name="ColorTextTertiary" Value="#6A717A" />
+    <Token Name="ColorTextDisabled" Value="#7B828A" />
+
+    <!-- §5.1 选中态：中性底，不用主色铺底。 -->
+    <Token Name="ControlItemBgActive" Value="#E2E6EA" />
+
+    <!-- §5.2 字号四档与字高；20 档的行高 28 没有全局 Token，由主读数控件的局部行高承担。 -->
     <Token Name="FontSizeSM" Value="11" />
     <Token Name="FontSize" Value="13" />
     <Token Name="FontSizeLG" Value="16" />
@@ -23,6 +41,20 @@
     <Token Name="FontHeightSM" Value="16" />
     <Token Name="FontHeight" Value="20" />
     <Token Name="FontHeightLG" Value="24" />
+    <!--
+      §5.2 字重二选一：取 400（Normal）。600（SemiBold）会让中文回退到 700，
+      菜单、表头与按钮的汉字明显偏重；按「中文实际观感优先」放弃拉丁 600 的挺度，
+      结论与两张真机截图见 README「取值与字重」。
+    -->
+    <Token Name="FontWeightStrong" Value="Normal" />
+
+    <!-- §5.3 形状、线与投影：方角逐档写死，1px 线，投影与输入光晕为空。 -->
+    <Token Name="BorderRadius" Value="0" />
+    <Token Name="BorderRadiusSM" Value="0" />
+    <Token Name="BorderRadiusMD" Value="0" />
+    <Token Name="BorderRadiusLG" Value="0" />
+    <Token Name="LineWidth" Value="1" />
+    <Token Name="LineWidthBold" Value="1" />
     <Token Name="BoxShadows" Value="none" />
     <Token Name="BoxShadowsSecondary" Value="none" />
     <Token Name="BoxShadowsTertiary" Value="none" />
@@ -31,12 +63,51 @@
     <Token Name="InputWarningActiveShadow" Value="none" />
   </Tokens>
 
+  <!--
+    §5.3 的控件级投影：工具提示与卡片不投影。控件身份是 (Catalog, Id)，Card/ToolTip 由桌面控件包注册；
+    这两项只关阴影，控件其余外观仍走 T03。
+  -->
+  <Controls>
+    <Control Catalog="AtomUI" Id="Card">
+      <Tokens>
+        <Token Name="RestingShadows" Value="none" />
+      </Tokens>
+    </Control>
+    <Control Catalog="AtomUI" Id="ToolTip">
+      <Tokens>
+        <Token Name="ToolTipShadows" Value="none" />
+      </Tokens>
+    </Control>
+  </Controls>
+
   <When Appearance="Dark">
     <Tokens>
+      <!--
+        §5.1 暗色信号：同族提亮，仍是唯一强调色。设计值写在种子上；
+        AtomUI 6.3 的 Ant Design 暗色算法会由种子再推导一次 ColorPrimary，
+        运行时解析值不是 #D89A4A，差异登记在 README「取值与字重」与 T02 交付记录。
+      -->
+      <Token Name="ColorPrimary" Value="#D89A4A" />
+      <Token Name="ColorLink" Value="#E9ECEF" />
+
+      <!-- §5.1 暗色表面：窗口比面板深一档，悬停与禁用各自一档。 -->
       <Token Name="ColorBgLayout" Value="#15171A" />
       <Token Name="ColorBgContainer" Value="#1C1F23" />
+      <Token Name="ControlItemBgHover" Value="#292E34" />
+      <Token Name="ColorBgContainerDisabled" Value="#1A1D21" />
+
+      <!-- §5.1 暗色线。 -->
+      <Token Name="ColorBorderSecondary" Value="#2A2E33" />
+      <Token Name="ColorBorder" Value="#3C4249" />
+
+      <!-- §5.1 暗色文字四层。 -->
       <Token Name="ColorText" Value="#E9ECEF" />
       <Token Name="ColorTextSecondary" Value="#B5BBC2" />
+      <Token Name="ColorTextTertiary" Value="#8C939B" />
+      <Token Name="ColorTextDisabled" Value="#7E858D" />
+
+      <!-- §5.1 暗色选中态：比面板亮一档的中性底。 -->
+      <Token Name="ControlItemBgActive" Value="#2E333A" />
     </Tokens>
   </When>
 </Theme>

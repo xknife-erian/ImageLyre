@@ -1,0 +1,399 @@
+{
+  "version": 1,
+  "name": "lyre-theme-sampling",
+  "generatedBy": "PLAN-0003 T02",
+  "source": "docs/design/lukan/DESIGN-0003-主题体系.md §5.1-§5.3",
+  "coordinateSpace": "相对坐标：x/y 为截图宽高的 0..1 比例；pixel 为 1280x800 主窗体客户区基准像素；tolerancePx 为允许的邻域半径",
+  "appearances": ["light", "dark"],
+  "captures": [
+    {
+      "id": "main",
+      "label": "主窗体客户区",
+      "reference": { "width": 1280, "height": 800 },
+      "status": "available"
+    },
+    {
+      "id": "menu",
+      "label": "文件菜单弹出层",
+      "status": "expected-after-t03"
+    },
+    {
+      "id": "dialog",
+      "label": "对话框（含输入框与按钮）",
+      "status": "expected-after-t03"
+    },
+    {
+      "id": "tooltip",
+      "label": "工具提示",
+      "status": "expected-after-t03"
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "surface.window",
+      "label": "窗口底：标题栏、菜单、状态栏、工具轨",
+      "token": "ColorBgLayout",
+      "expected": { "light": "#F5F6F8", "dark": "#15171A" }
+    },
+    {
+      "id": "surface.panel",
+      "label": "面板、列表、浮层",
+      "token": "ColorBgContainer",
+      "expected": { "light": "#FFFFFF", "dark": "#1C1F23" }
+    },
+    {
+      "id": "surface.canvas",
+      "label": "画布台面",
+      "token": "LyreCanvasPalette.Canvas",
+      "expected": { "light": "#E8EAED", "dark": "#0D0F11" }
+    },
+    {
+      "id": "surface.input",
+      "label": "输入框底；暗色第一期与面板同色（DESIGN-0003 §12 第 6 项）",
+      "token": "ColorBgContainer",
+      "expected": { "light": "#FFFFFF", "dark": "#1C1F23" }
+    },
+    {
+      "id": "surface.hover",
+      "label": "悬停底，替换原底而非叠加",
+      "token": "ControlItemBgHover",
+      "expected": { "light": "#EAEDF0", "dark": "#292E34" }
+    },
+    {
+      "id": "surface.selected",
+      "label": "选中行的中性底",
+      "token": "ControlItemBgActive",
+      "expected": { "light": "#E2E6EA", "dark": "#2E333A" }
+    },
+    {
+      "id": "surface.disabled",
+      "label": "禁用底",
+      "token": "ColorBgContainerDisabled",
+      "expected": { "light": "#F1F3F5", "dark": "#1A1D21" }
+    }
+  ],
+  "lines": [
+    {
+      "id": "line.divider",
+      "label": "同级分隔线",
+      "token": "ColorBorderSecondary",
+      "expected": { "light": "#DFE2E6", "dark": "#2A2E33" }
+    },
+    {
+      "id": "line.border",
+      "label": "控件、面板、输入框边框",
+      "token": "ColorBorder",
+      "expected": { "light": "#C2C7CD", "dark": "#3C4249" }
+    },
+    {
+      "id": "line.focus",
+      "label": "键盘焦点下划线",
+      "token": "ColorPrimary",
+      "expected": { "light": "#B83A24", "dark": "#D89A4A" }
+    }
+  ],
+  "texts": [
+    {
+      "id": "text.t1",
+      "label": "正文、读数、菜单、标题",
+      "token": "ColorText",
+      "expected": { "light": "#141619", "dark": "#E9ECEF" }
+    },
+    {
+      "id": "text.t2",
+      "label": "字段值、状态、单位",
+      "token": "ColorTextSecondary",
+      "expected": { "light": "#4C5259", "dark": "#B5BBC2" }
+    },
+    {
+      "id": "text.t3",
+      "label": "标签、表头、脚注",
+      "token": "ColorTextTertiary",
+      "expected": { "light": "#6A717A", "dark": "#8C939B" }
+    },
+    {
+      "id": "text.disabled",
+      "label": "不可用文字",
+      "token": "ColorTextDisabled",
+      "expected": { "light": "#7B828A", "dark": "#7E858D" }
+    }
+  ],
+  "signals": [
+    {
+      "id": "signal.active",
+      "label": "当前 ROI、当前行、当前页签；焦点线共用",
+      "token": "ColorPrimary",
+      "expected": { "light": "#B83A24", "dark": "#D89A4A" }
+    }
+  ],
+  "samples": [
+    {
+      "id": "main.titlebar",
+      "capture": "main",
+      "label": "主窗体标题栏空白处",
+      "kind": "surface",
+      "surface": "surface.window",
+      "x": 0.5,
+      "y": 0.03,
+      "token": "ColorBgLayout",
+      "expected": { "light": "#F5F6F8", "dark": "#15171A" },
+      "tolerancePx": 0,
+      "phase": "T03"
+    },
+    {
+      "id": "main.menubar",
+      "capture": "main",
+      "label": "菜单栏空白处",
+      "kind": "surface",
+      "surface": "surface.window",
+      "x": 0.5,
+      "y": 0.08,
+      "token": "ColorBgLayout",
+      "expected": { "light": "#F5F6F8", "dark": "#15171A" },
+      "tolerancePx": 0,
+      "phase": "T03"
+    },
+    {
+      "id": "main.toolbar",
+      "capture": "main",
+      "label": "工具轨空白处",
+      "kind": "surface",
+      "surface": "surface.window",
+      "x": 0.5,
+      "y": 0.12,
+      "token": "ColorBgLayout",
+      "expected": { "light": "#F5F6F8", "dark": "#15171A" },
+      "tolerancePx": 0,
+      "phase": "T03"
+    },
+    {
+      "id": "main.viewport",
+      "capture": "main",
+      "label": "图像视口空白处",
+      "kind": "surface",
+      "surface": "surface.canvas",
+      "x": 0.45,
+      "y": 0.5,
+      "token": "LyreCanvasPalette.Canvas",
+      "expected": { "light": "#E8EAED", "dark": "#0D0F11" },
+      "tolerancePx": 0,
+      "phase": "T03"
+    },
+    {
+      "id": "main.panel",
+      "capture": "main",
+      "label": "右侧辅助面板空白处",
+      "kind": "surface",
+      "surface": "surface.panel",
+      "x": 0.85,
+      "y": 0.5,
+      "token": "ColorBgContainer",
+      "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
+      "tolerancePx": 0,
+      "phase": "T02"
+    },
+    {
+      "id": "main.statusbar",
+      "capture": "main",
+      "label": "状态栏空白处",
+      "kind": "surface",
+      "surface": "surface.window",
+      "x": 0.5,
+      "y": 0.985,
+      "token": "ColorBgLayout",
+      "expected": { "light": "#F5F6F8", "dark": "#15171A" },
+      "tolerancePx": 0,
+      "phase": "T03"
+    },
+    {
+      "id": "main.divider",
+      "capture": "main",
+      "label": "视口与辅助面板之间的 1px 分隔",
+      "kind": "line",
+      "x": 0.75,
+      "y": 0.5,
+      "token": "ColorBorder",
+      "expected": { "light": "#C2C7CD", "dark": "#3C4249" },
+      "tolerancePx": 2,
+      "phase": "T03"
+    },
+    {
+      "id": "main.menuText",
+      "capture": "main",
+      "label": "菜单项文字「文件」",
+      "kind": "text",
+      "control": "Menu",
+      "x": 0.02,
+      "y": 0.072,
+      "token": "ColorText",
+      "expected": { "light": "#141619", "dark": "#E9ECEF" },
+      "tolerancePx": 1,
+      "allowAntialias": true,
+      "phase": "T03"
+    },
+    {
+      "id": "main.statusText",
+      "capture": "main",
+      "label": "状态栏坐标标签文字",
+      "kind": "text",
+      "control": "StatusBar",
+      "x": 0.02,
+      "y": 0.985,
+      "token": "ColorTextSecondary",
+      "expected": { "light": "#4C5259", "dark": "#B5BBC2" },
+      "tolerancePx": 1,
+      "allowAntialias": true,
+      "phase": "T03"
+    },
+    {
+      "id": "menu.panel",
+      "capture": "menu",
+      "label": "菜单弹出层空白处",
+      "kind": "surface",
+      "surface": "surface.panel",
+      "x": 0.5,
+      "y": 0.35,
+      "token": "ColorBgContainer",
+      "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
+      "tolerancePx": 0,
+      "phase": "T03"
+    },
+    {
+      "id": "menu.selectedBg",
+      "capture": "menu",
+      "label": "菜单项悬停/选中底",
+      "kind": "surface",
+      "surface": "surface.selected",
+      "x": 0.3,
+      "y": 0.12,
+      "token": "ControlItemBgActive",
+      "expected": { "light": "#E2E6EA", "dark": "#2E333A" },
+      "tolerancePx": 1,
+      "phase": "T03"
+    },
+    {
+      "id": "menu.text",
+      "capture": "menu",
+      "label": "菜单项文字",
+      "kind": "text",
+      "control": "Menu",
+      "x": 0.1,
+      "y": 0.1,
+      "token": "ColorText",
+      "expected": { "light": "#141619", "dark": "#E9ECEF" },
+      "tolerancePx": 1,
+      "allowAntialias": true,
+      "phase": "T03"
+    },
+    {
+      "id": "dialog.panel",
+      "capture": "dialog",
+      "label": "对话框底",
+      "kind": "surface",
+      "surface": "surface.panel",
+      "x": 0.5,
+      "y": 0.2,
+      "token": "ColorBgContainer",
+      "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
+      "tolerancePx": 0,
+      "phase": "T03"
+    },
+    {
+      "id": "dialog.input",
+      "capture": "dialog",
+      "label": "输入框底",
+      "kind": "surface",
+      "surface": "surface.input",
+      "control": "LineEdit",
+      "x": 0.5,
+      "y": 0.45,
+      "token": "ColorBgContainer",
+      "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
+      "tolerancePx": 0,
+      "phase": "T03"
+    },
+    {
+      "id": "dialog.inputBorder",
+      "capture": "dialog",
+      "label": "输入框 1px 边框",
+      "kind": "line",
+      "control": "LineEdit",
+      "x": 0.3,
+      "y": 0.45,
+      "token": "ColorBorder",
+      "expected": { "light": "#C2C7CD", "dark": "#3C4249" },
+      "tolerancePx": 2,
+      "phase": "T03"
+    },
+    {
+      "id": "dialog.primaryButton",
+      "capture": "dialog",
+      "label": "主按钮的主色标注（非大面积填充）",
+      "kind": "signal",
+      "control": "Button",
+      "x": 0.5,
+      "y": 0.8,
+      "token": "ColorPrimary",
+      "expected": { "light": "#B83A24", "dark": "#D89A4A" },
+      "tolerancePx": 1,
+      "phase": "T03"
+    },
+    {
+      "id": "tooltip.text",
+      "capture": "tooltip",
+      "label": "工具提示文字",
+      "kind": "text",
+      "control": "ToolTip",
+      "x": 0.5,
+      "y": 0.5,
+      "token": "ColorText",
+      "expected": { "light": "#141619", "dark": "#E9ECEF" },
+      "tolerancePx": 1,
+      "allowAntialias": true,
+      "phase": "T03"
+    },
+    {
+      "id": "tooltip.noShadow",
+      "capture": "tooltip",
+      "label": "工具提示外沿 8px 内无投影，颜色回到其下表面",
+      "kind": "no-shadow",
+      "control": "ToolTip",
+      "token": "ToolTipShadows",
+      "expected": { "light": "none", "dark": "none" },
+      "ringPx": 8,
+      "phase": "T03"
+    }
+  ],
+  "controls": [
+    {
+      "id": "Menu",
+      "label": "菜单",
+      "tokens": ["ColorText", "ColorBgContainer", "ControlItemBgActive"],
+      "phase": "T03"
+    },
+    {
+      "id": "Button",
+      "label": "按钮",
+      "tokens": ["ColorText", "ColorBorder", "ControlItemBgHover", "ColorPrimary"],
+      "phase": "T03"
+    },
+    {
+      "id": "ToolTip",
+      "label": "工具提示",
+      "tokens": ["ToolTipShadows", "ColorText"],
+      "phase": "T03"
+    },
+    {
+      "id": "LineEdit",
+      "label": "输入框",
+      "tokens": ["ColorBgContainer", "ColorBorder", "ColorPrimary"],
+      "phase": "T03"
+    },
+    {
+      "id": "TabControl",
+      "label": "页签",
+      "tokens": ["ColorPrimary", "ColorText", "ControlItemBgActive"],
+      "phase": "T03"
+    }
+  ]
+}
