@@ -23,6 +23,10 @@
 
 状态不可读时的行为由 `LYRE_PLUGIN_ADMISSION_FAILURE` 显式选择：缺省 `FailStartup`，可选 `DenyAll` 或 `AllowAll`；其他值直接抛出，不静默当作空集。`FailStartup` 在构建阶段失败，`DenyAll`/`AllowAll` 交由 cangming 的启动期准入机制继续。该策略只负责启动过滤与启用前置判断，不提供运行期禁用；运行期启停仍依赖 cangming 槽位撤销 v2（ADR-0012 §2.7）。
 
+## Installing
+
+`Installing/` 是 G4 的宿主接缝：`PluginInstallPaths` 只按 `.cangming-scope.json` 找当前 app/profile/hostBuild/library=`Cangming.PicoPlugins`/schema=`1` 的实际安装根；`PluginCompatibilityPolicy` 只读 zip 根部 `plugin.json` 的 `v/id/version` 与 `lyre.requiresHost`；`IPluginInstallService` 只调用 cangming `PluginPackageInstaller.Stage` 并读取公开目录投影。没有 `Activate/Commit/Rollback`，不读 `.records`/`.staging` 私有格式，也不改启动链；T08 才把安装根、宿主版本与服务接进 `BootstrapHostBuilder`/启动链。安装根发现失败只返回空投影与安装审计诊断，不阻塞启动；`SchemaOutdated` 是 `ImageLyre.Bootstrap.Installing` 日志事件，不进入治理诊断码表。
+
 ## 依赖方向
 
 引用 `Cangming.PicoPlugins`（`PicoPluginSystem`、`PicoPluginSettings`，`LogHub` 来自其传递依赖 `Cangming.Logs`）、`ImageLyre.Contracts`（供宿主在 `configure` 中注册契约实现）、`Microsoft.Extensions.DependencyInjection` 与 `Microsoft.Extensions.Logging.Abstractions`（直接使用 `IServiceCollection`、`ServiceProvider` 与 `ILoggerFactory`）。被 `ImageLyre.App` 引用；不被任何插件工程引用，也不引用任何插件工程或 UI 程序集。
