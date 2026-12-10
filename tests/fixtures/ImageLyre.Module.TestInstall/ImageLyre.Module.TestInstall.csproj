@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 测试专用夹具：只由测试工程 ProjectReference 构建，不进 src/ImageLyre.slnx，也不进发行输出。 -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 与 src/Plugins/Modules 下的真实插件同源：只依赖机制包的模块基类与 [Plugin]。 -->
+    <PackageReference Include="Cangming.PicoPlugins" />
+  </ItemGroup>
+
+</Project>

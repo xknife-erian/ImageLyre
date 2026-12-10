@@ -18,6 +18,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\App\ImageLyre.Bootstrap\ImageLyre.Bootstrap.csproj" />
+    <!-- G4 生命周期用例把夹具插件打进真实 zip 包；夹具只随本测试工程构建，不进 src 解决方案。
+         ReferenceOutputAssembly=false：夹具 DLL 留在自己的 bin 下，不复制到测试输出，避免被
+         同一进程里的 Bootstrap 宿主顺带扫描成真实插件。 -->
+    <ProjectReference Include="..\fixtures\ImageLyre.Module.TestInstall\ImageLyre.Module.TestInstall.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false" />
   </ItemGroup>
 
 </Project>
