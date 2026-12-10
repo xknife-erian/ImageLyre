@@ -9,7 +9,8 @@
 | 0.5 | 2026-11-24 | 历史 | lukan | 按“定稿存档要进交付类目录、不被过程文档清理扫到”的口径，把 11-20 产物从 `docs/design/lukan/bakeoff-2026-11-20/` 迁进 `docs/reference/`；§2.2、§5、§11 与 §12 的路径引用随之更新 |
 | 0.6 | 2026-11-24 | 草稿（待拍板） | lukan | 落点按业主口径定在 `reference/`：撤销上一步新建的 `docs/design-archive/` 与登记行，改为在 `docs/README.md` 的交付类 `reference/` 条目与 `docs/reference/README.md` 里写明“定稿设计存档”的定位、存取规则与存档清单；11 处路径引用统一为 `docs/reference/2026-11-20-appearance/` |
 | 0.7 | 2026-11-24 | 草稿（待拍板） | lukan | 按业主口径整理存档命名：定稿报告 `report.html` 改为 `index.html`、三十版过程总览 `index.html` 改为 `gallery.html`，目录按登记表的 `<日期>-<主题-slug>` 规则改名 `2026-11-20-appearance/`；`docs/reference/README.md` 的入口清单与 §2.2 的说明同步更新 |
-| 1.0 | 2026-12-10 | 现行 | lukan | 作者拍板 §12 全部 7 项：画布底随明暗、未显式选择时跟随系统；焦点先让步四面 1px 无光晕；字重 T2 真机二选一；密度归布局；取值源锁定 `2026-11-20-appearance`；暗色输入底先同面板；契约先白名单脚本。设计可实施，`PLAN-0003` 另行立项 |
+| 1.0 | 2026-12-10 | 历史 | lukan | 作者拍板 §12 全部 7 项：画布底随明暗、未显式选择时跟随系统；焦点先让步四面 1px 无光晕；字重 T2 真机二选一；密度归布局；取值源锁定 `2026-11-20-appearance`；暗色输入底先同面板；契约先白名单脚本。设计可实施，`PLAN-0003` 另行立项 |
+| 1.1 | 2026-12-10 | 现行 | lukan | 评审收窄：主题文件白名单改为「§5 映射表内的颜色/字号/形状 Token」，不再只限颜色；守卫黑名单补 cangming 的 `IAtomUIThemeService` 与 `IThemeManager`，并明确与 `IThemeService` 的边界 |
 
 ## 1 结论
 
@@ -341,7 +342,7 @@ sequenceDiagram
 
 | 允许 | 禁止 |
 | :--- | :--- |
-| 用 `{atom:SharedTokenResource}` 读全局 Token | 调 `WithInitialTheme`、`ApplyAsync`、`ApplyThemeAsync` |
+| 用 `{atom:SharedTokenResource}` 读全局 Token | 调 `WithInitialTheme`、`ApplyAsync`、`ApplyThemeAsync`、`IAtomUIThemeService.SetAsync/ToggleAsync`、cangming `IThemeManager` 的切换成员 |
 | 在宿主提供的 `ThemeConfigProvider` 里声明密度或明暗意图 | 自建 `Inherit=false` 的作用域 |
 | 自带控件时按第三方控件包提供 `Themes.AntDesign` 取值包 | 启用新语言、注册新语言包、改品牌色 |
 | 用 Semantic Part 选择器调整自己控件内部的稳定区域 | 写主题文件、注册 `AtomUIThemeDefinition` |
@@ -447,7 +448,7 @@ Token 能表达颜色、尺寸、线宽与时长，表达不了“焦点是一�
 | 主题不可用 | 偏好里的主题被删后启动不崩，回落默认主题并给出可读诊断 |
 | 开销 | 冷启动主题准备与一次切换的耗时记入启动报告；100 次切换后进程工作集不单调增长 |
 | 构建期 | 主题 XML 的 Token 名写错时构建失败并给出 `ATMTHM2003` 一类诊断，不等到运行期 |
-| 守卫 | `verify` 脚本新增三条：插件工程不出现主题 API；XAML 不出现十六进制色值；主题文件只出现颜色类 Token 名 |
+| 守卫 | `verify-theme.ps1` 三条：插件工程不出现主题黑名单 API（`WithInitialTheme`/`ApplyAsync`/`ApplyThemeAsync`/`Inherit=false`/`IAtomUIThemeService`/cangming `IThemeManager` 的切换成员）；XAML 与壳 C# 不出现表外颜色字面量；主题文件只出现 §5 映射表内的颜色/字号/形状 Token |
 
 ## 10 风险
 
