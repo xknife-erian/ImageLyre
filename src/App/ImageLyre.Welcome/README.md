@@ -4,6 +4,14 @@
 
 独立 Avalonia 启动画面进程：先显示产品名与一行状态，再拉起 `ImageLyre.App.exe --session <guid> --splash-pid <pid>`，通过命名管道接收主程序的进度、`READY` 与 `FAILED`。主窗体就绪后关闭自己，失败时显示原因与退出按钮。它是正常桌面入口，不是插件，也不进入插件扫描。
 
+## 启动画面
+
+窗口固定 **640×400**、无边框、居中、不可缩放，保持轻量首帧。背景是嵌入程序集的 `Assets/welcome-background.png`（当前 1280×800），由 `ImageLyre.Welcome.csproj` 的 `AvaloniaResource` 编入，窗口构造期通过 `avares://ImageLyre.Welcome/Assets/welcome-background.png` 同步解码一次；布局为 `Image`（`UniformToFill`）+ 底部更深的半透明黑色渐变遮罩 + 左下角内容（`Margin=32`）。产品名白色 22px SemiBold，状态浅灰 `#D6D6D6`，失败态用高对比红 `#FF8A80`；退出按钮为深色半透明底 + 1px 浅边。
+
+替换背景：用同名 PNG 覆盖 `Assets/welcome-background.png` 后重新构建即可，不需要改代码；若换文件名或目录，同时改 csproj 的 `AvaloniaResource Include` 与 `WelcomeSplashWindow` 的 `s_backgroundUri`。建议继续使用深色、横向的图片，保证左下角浅色文字可读。
+
+回退：资源缺失或解码失败时 `TryLoadBackground` 捕获异常并返回 `null`，窗口仍以纯色 `#15171A` 构造，不抛异常、不写日志、不阻塞启动；不会在首帧后补加载图片。该回退只为启动画面可用；若将来需要区分“缺资源/解码失败”或上报诊断，再引入不进入首帧热路径的最小日志。
+
 ## 边界（不放什么）
 
 - 不放业务启动：Host 构建、插件扫描、治理、壳与 Feature 都在主程序；本工程只做 launcher 与画面。

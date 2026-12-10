@@ -11,6 +11,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 启动画面背景：嵌入程序集，由窗口构造期通过 avares:// 解码一次；不新增包依赖。 -->
+    <AvaloniaResource Include="Assets\welcome-background.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
   </ItemGroup>

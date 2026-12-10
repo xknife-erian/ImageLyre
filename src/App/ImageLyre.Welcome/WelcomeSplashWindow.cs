@@ -1,70 +1,115 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 
 namespace ImageLyre.Welcome;
 
-/// <summary>Welcome 的极轻量原生启动画面：产品名、一行状态与失败时的退出按钮。</summary>
+/// <summary>Welcome 的极轻量原生启动画面：背景图、产品名、一行状态与失败时的退出按钮。</summary>
+/// <remarks>
+/// 不加载 AtomUI 或任何主题包，控件与样式都在构造期直接建好；背景图在构造期同步解码一次，
+/// 保证首帧就有背景，不在窗口显示后再补加载。
+/// </remarks>
 internal sealed class WelcomeSplashWindow : Window
 {
+    private static readonly Uri s_backgroundUri =
+        new("avares://ImageLyre.Welcome/Assets/welcome-background.png", UriKind.Absolute);
+
+    private static readonly Color s_fallbackBackground = Color.Parse("#15171A");
+    private static readonly Color s_statusForeground = Color.Parse("#D6D6D6");
+    private static readonly Color s_failureForeground = Color.Parse("#FF8A80");
+
     private readonly TextBlock _status;
     private readonly Button _exitButton;
 
     internal WelcomeSplashWindow()
     {
         Title = "ImageLyre";
-        Width = 360;
-        Height = 180;
+        // ponytail: 启动画面固定 640×400（行业常见 600–640×400 档），不做 DPI 或内容自适应；
+        // 若要支持多尺寸/超长本地化文案，再引入尺寸策略。
+        Width = 640;
+        Height = 400;
         CanResize = false;
         WindowDecorations = WindowDecorations.None;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = Brushes.White;
+        Background = new SolidColorBrush(s_fallbackBackground);
 
         _status = new TextBlock
         {
             Text = "正在启动…",
             TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 480,
+            Foreground = new SolidColorBrush(s_statusForeground),
         };
         _exitButton = new Button
         {
             Content = "退出",
-            HorizontalAlignment = HorizontalAlignment.Right,
+            HorizontalAlignment = HorizontalAlignment.Left,
             IsVisible = false,
+            Background = new SolidColorBrush(Color.Parse("#B315171A")),
+            BorderBrush = new SolidColorBrush(Color.Parse("#59FFFFFF")),
+            BorderThickness = new Thickness(1),
+            Foreground = Brushes.White,
+            Padding = new Thickness(14, 6),
         };
         // 本进程不加载任何主题包，按钮的默认模板也不存在；这里给一个最小边框模板，
-        // 外观按系统默认的灰底细边框处理，只为失败态提供一个可点的退出入口。
+        // 深色半透明底 + 1px 浅边，适配背景图上的失败态。
         _exitButton.Template = new FuncControlTemplate<Button>(
-            (_, _) => new Border
+            (button, _) => new Border
             {
-                Background = Brushes.LightGray,
-                BorderBrush = Brushes.Gray,
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(2),
-                Padding = new Thickness(12, 4),
-                Child = new ContentPresenter { Content = "退出" },
+                Background = button.Background,
+                BorderBrush = button.BorderBrush,
+                BorderThickness = button.BorderThickness,
+                CornerRadius = new CornerRadius(4),
+                Padding = button.Padding,
+                Child = new TextBlock
+                {
+                    Text = button.Content?.ToString() ?? string.Empty,
+                    Foreground = button.Foreground,
+                },
             });
         _exitButton.Click += (_, _) => Close();
 
-        Content = new StackPanel
+        var content = new StackPanel
         {
-            Margin = new Thickness(20),
-            Spacing = 12,
+            Margin = new Thickness(32),
+            Spacing = 10,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Bottom,
             Children =
             {
                 new TextBlock
                 {
                     Text = "ImageLyre",
-                    FontSize = 20,
+                    FontSize = 22,
                     FontWeight = FontWeight.SemiBold,
+                    Foreground = Brushes.White,
                 },
                 _status,
                 _exitButton,
             },
         };
+
+        var grid = new Grid();
+        grid.Children.Add(new Image
+        {
+            Source = TryLoadBackground(),
+            Stretch = Stretch.UniformToFill,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        });
+        grid.Children.Add(new Border
+        {
+            Background = CreateOverlayBrush(),
+            IsHitTestVisible = false,
+        });
+        grid.Children.Add(content);
+
+        Content = grid;
     }
 
     internal void SetStatus(string text)
@@ -76,10 +121,42 @@ internal sealed class WelcomeSplashWindow : Window
     internal void ShowFailure(string reason)
     {
         _status.Text = reason;
-        _status.Foreground = Brushes.Firebrick;
+        _status.Foreground = new SolidColorBrush(s_failureForeground);
         _exitButton.IsVisible = true;
         ArmSmokeCloseOnFailure();
     }
+
+    // ponytail: 资源缺失/解码异常只回退纯色，不写日志、不阻塞启动；换资源格式或需要现场诊断时再评估是否上报。
+    // 背景只在构造期解码一次，避免首帧后补加载导致闪白。
+    /// <summary>加载窗口背景；资源缺失或解码失败时返回 <see langword="null"/>，由纯色底兜底。</summary>
+    /// <returns>解码后的背景位图；失败时为 <see langword="null"/>。</returns>
+    private static Bitmap? TryLoadBackground()
+    {
+        try
+        {
+            using Stream stream = AssetLoader.Open(s_backgroundUri);
+            return new Bitmap(stream);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>底部更深的黑色渐变遮罩，保证左下角白色文字在浅色纹理上仍可读。</summary>
+    /// <returns>透明到深黑的纵向渐变画刷。</returns>
+    private static LinearGradientBrush CreateOverlayBrush() =>
+        new()
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops = new GradientStops
+            {
+                new GradientStop(Color.FromArgb(0x00, 0, 0, 0), 0),
+                new GradientStop(Color.FromArgb(0x66, 0, 0, 0), 0.55),
+                new GradientStop(Color.FromArgb(0xD9, 0, 0, 0), 1),
+            },
+        };
 
     /// <summary>只有失败态才自动关闭，正常路径必须等 READY，避免 1500ms smoke 设置提前关掉启动画面。</summary>
     private void ArmSmokeCloseOnFailure()
