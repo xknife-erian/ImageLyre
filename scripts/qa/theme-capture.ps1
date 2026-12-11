@@ -63,51 +63,22 @@ function Write-ManualSteps {
     Write-Host '主题截图必须来自本次启动，不能用旧 PNG 冒充。'
 }
 
-function Find-UiaMenuItem {
-    param([Parameter(Mandatory)][string]$Name)
-
-    $desktop = [System.Windows.Automation.AutomationElement]::RootElement
-    $all = $desktop.FindAll(
-        [System.Windows.Automation.TreeScope]::Descendants,
-        [System.Windows.Automation.Condition]::TrueCondition)
-    foreach ($element in $all) {
-        try {
-            if ($element.Current.ControlType -eq [System.Windows.Automation.ControlType]::MenuItem -and
-                $element.Current.Name -eq $Name) {
-                return $element
-            }
-        }
-        catch {
-            # UIA 元素在菜单重建时可能瞬间失效，继续找下一个。
-        }
-    }
-
-    return $null
-}
-
 function Get-MenuPopupBounds {
     param([Parameter(Mandatory)][IntPtr]$Handle)
 
     Add-Type -AssemblyName UIAutomationClient
     Add-Type -AssemblyName UIAutomationTypes
 
-    $view = $null
-    for ($findAttempt = 0; $findAttempt -lt 5; $findAttempt++) {
-        $view = Find-UiaMenuItem -Name '视图'
-        if ($null -ne $view) {
-            break
-        }
-        Start-Sleep -Milliseconds 200
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($Handle)
+    $nameCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty, '视图')
+    $view = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCondition)
+    if ($null -eq $view) {
+        $desktop = [System.Windows.Automation.AutomationElement]::RootElement
+        $view = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCondition)
     }
     if ($null -eq $view) {
         return $null
-    }
-
-    try {
-        $view.SetFocus()
-    }
-    catch {
-        # 焦点失败不影响后续 Expand 尝试。
     }
 
     try {
@@ -115,39 +86,22 @@ function Get-MenuPopupBounds {
         $expand.Expand()
     }
     catch {
-        # 菜单可能已被指针/键盘展开；继续找子项，子项缺失再重试。
+        # 菜单可能已被指针/键盘展开；只查找子项，不重复 Expand，避免把已开菜单再关掉。
     }
 
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 800
     $names = @('浅色', '深色', '跟随系统')
     $rects = @()
-    for ($attempt = 0; $attempt -lt 5; $attempt++) {
-        $rects = @()
-        foreach ($name in $names) {
-            $item = Find-UiaMenuItem -Name $name
-            if ($null -ne $item) {
-                $rects += $item.Current.BoundingRectangle
-            }
+    foreach ($name in $names) {
+        $condition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $name)
+        $item = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if ($null -eq $item) {
+            $desktop = [System.Windows.Automation.AutomationElement]::RootElement
+            $item = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
         }
-        if ($rects.Count -eq $names.Count) {
-            break
-        }
-
-
-        if ($attempt -lt 4) {
-            try {
-                $retryView = Find-UiaMenuItem -Name '视图'
-                if ($null -ne $retryView) {
-                    try { $retryView.SetFocus() } catch { }
-                    $expand = $retryView.GetCurrentPattern(
-                        [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-                    $expand.Expand()
-                }
-            }
-            catch {
-                # 下一轮继续尝试；仍失败则由调用方走人工退路。
-            }
-            Start-Sleep -Milliseconds 300
+        if ($null -ne $item) {
+            $rects += $item.Current.BoundingRectangle
         }
     }
 
@@ -235,6 +189,7 @@ public static class LyreThemeCapture
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
@@ -389,8 +344,17 @@ try {
             default { $null }
         }
 
-        # 只截 UIA 三项菜单项的外接矩形；不扩展背景，避免把主窗体内容混进菜单图。
-        $menuCaptureLeft = $menuBounds.X
+        # UIA 外接矩形不含弹出层左侧内边距；向右让 8px，使 x=0.107 落在首项文字，
+        # 同时把光标移到首项中心触发 ItemHoverBg（不点击、不关闭菜单）。
+        if (@($menuBounds.Items).Count -gt 0) {
+            $firstItem = @($menuBounds.Items)[0]
+            [void][LyreThemeCapture]::SetCursorPos(
+                [int]($firstItem.X + $firstItem.Width / 2),
+                [int]($firstItem.Y + $firstItem.Height / 2))
+            Start-Sleep -Milliseconds 300
+        }
+
+        $menuCaptureLeft = $menuBounds.X + 8
         $menuCaptureTop = $menuBounds.Y
         $menuCaptureWidth = $menuBounds.Width
         $menuCaptureHeight = $menuBounds.Height

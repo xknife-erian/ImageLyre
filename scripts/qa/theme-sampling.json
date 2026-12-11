@@ -14,7 +14,7 @@
     },
     {
       "id": "menu",
-      "label": "文件菜单弹出层",
+      "label": "视图菜单弹出层",
       "status": "available"
     },
     {
@@ -259,15 +259,15 @@
       "phase": "T03"
     },
     {
-      "id": "menu.selectedBg",
+      "id": "menu.hoverBg",
       "capture": "menu",
-      "label": "菜单项悬停/选中底",
+      "label": "菜单项悬停底",
       "kind": "surface",
-      "surface": "surface.selected",
-      "x": 0.3,
-      "y": 0.12,
-      "token": "ControlItemBgActive",
-      "expected": { "light": "#E2E6EA", "dark": "#2E333A" },
+      "surface": "surface.hover",
+      "x": 0.5,
+      "y": 0.1,
+      "token": "ControlItemBgHover",
+      "expected": { "light": "#EAEDF0", "dark": "#292E34" },
       "tolerancePx": 1,
       "phase": "T03"
     },
@@ -277,8 +277,8 @@
       "label": "菜单项文字",
       "kind": "text",
       "control": "Menu",
-      "x": 0.1,
-      "y": 0.1,
+      "x": 0.107,
+      "y": 0.1667,
       "token": "ColorText",
       "expected": { "light": "#141619", "dark": "#E9ECEF" },
       "tolerancePx": 1,
@@ -425,23 +425,23 @@
       {
         "id": "menu.panel",
         "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
-        "actual": { "light": "#FFFFFF", "dark": "#1F1F1F" },
-        "status": "fail",
-        "reason": "T07a 视图菜单截图：亮色 #FFFFFF 命中；暗色 #1F1F1F 与设计 #1C1F23 相差 4/通道，弹出层未完全接 Lyre 主题"
+        "actual": { "light": "#FFFFFF", "dark": "#1C1F23" },
+        "status": "pass",
+        "reason": "T01b Menu 控件接主题后，MenuPopupBgColor/ItemBg 命中 ColorBgContainer"
       },
       {
-        "id": "menu.selectedBg",
-        "expected": { "light": "#E2E6EA", "dark": "#2E333A" },
-        "actual": { "light": "#F0F0F0", "dark": "#393939" },
-        "status": "fail",
-        "reason": "T07a 视图菜单截图：首项 hover/选中底实际 #F0F0F0/#393939，不是 ControlItemBgActive 的 #E2E6EA/#2E333A；UIA 无 SelectionItem 模式，未取得设计选中态"
+        "id": "menu.hoverBg",
+        "expected": { "light": "#EAEDF0", "dark": "#292E34" },
+        "actual": { "light": "#EAEDF0", "dark": "#292E34" },
+        "status": "pass",
+        "reason": "T01b Menu 控件 ItemHoverBg 命中 ControlItemBgHover；首项空白处 x=.5/y=.1"
       },
       {
         "id": "menu.text",
         "expected": { "light": "#141619", "dark": "#E9ECEF" },
-        "actual": { "light": "#F0F0F0", "dark": "#393939" },
-        "status": "fail",
-        "reason": "T07a 视图菜单截图为 112x96（三项菜单项外接矩形）；x=0.1/y=0.1 落在首项 hover 底而非文字，ClearType 文字像素在更靠内位置，现有相对坐标与当前尺寸不匹配"
+        "actual": { "light": "#141619", "dark": "#E9ECEF" },
+        "status": "pass",
+        "reason": "T01b Menu 控件 ItemColor 命中 ColorText；x=.107/y=.1667 采到首项 ClearType 核心像素"
       },
       {
         "id": "dialog.panel",
@@ -515,7 +515,7 @@
     {
       "id": "Menu",
       "label": "菜单",
-      "tokens": ["ColorText", "ColorBgContainer", "ControlItemBgActive"],
+      "tokens": ["ColorText", "ColorBgContainer", "ControlItemBgHover"],
       "phase": "T03"
     },
     {

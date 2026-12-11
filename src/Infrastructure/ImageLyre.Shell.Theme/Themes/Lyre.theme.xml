@@ -78,6 +78,19 @@
         <Token Name="ToolTipShadows" Value="none" />
       </Tokens>
     </Control>
+    <!--
+      ponytail: 只写 6.3.3 实际存在的 Menu Token；ItemSelectedBg/ItemSelectedColor 不在
+      MenuToken（ThemeBuildToken 清单也没有），写进去会触发 ATOMUITOKEN002，已用
+      ItemHoverBg + 采样菜单 hover 语义替代。新增 Menu 外观时先确认 MenuToken 清单。
+    -->
+    <Control Catalog="AtomUI" Id="Menu">
+      <Tokens>
+        <Token Name="MenuPopupBgColor" Value="#FFFFFF" />
+        <Token Name="ItemBg" Value="#FFFFFF" />
+        <Token Name="ItemHoverBg" Value="#EAEDF0" />
+        <Token Name="ItemColor" Value="#141619" />
+      </Tokens>
+    </Control>
   </Controls>
 
   <When Appearance="Dark">
@@ -109,5 +122,16 @@
       <!-- §5.1 暗色选中态：比面板亮一档的中性底。 -->
       <Token Name="ControlItemBgActive" Value="#2E333A" />
     </Tokens>
+    <Controls>
+      <!-- ponytail: v2 条件段允许 Controls；暗色重复四 Token，MenuToken 无 ItemSelectedBg/Color。 -->
+      <Control Catalog="AtomUI" Id="Menu">
+        <Tokens>
+          <Token Name="MenuPopupBgColor" Value="#1C1F23" />
+          <Token Name="ItemBg" Value="#1C1F23" />
+          <Token Name="ItemHoverBg" Value="#292E34" />
+          <Token Name="ItemColor" Value="#E9ECEF" />
+        </Tokens>
+      </Control>
+    </Controls>
   </When>
 </Theme>

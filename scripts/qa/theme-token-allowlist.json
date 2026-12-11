@@ -35,7 +35,11 @@
     "InputErrorActiveShadow",
     "InputWarningActiveShadow",
     "RestingShadows",
-    "ToolTipShadows"
+    "ToolTipShadows",
+    "MenuPopupBgColor",
+    "ItemBg",
+    "ItemHoverBg",
+    "ItemColor"
   ],
   "forbiddenTokens": [
     "canvas.ink",

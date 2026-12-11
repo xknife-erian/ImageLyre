@@ -75,7 +75,7 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 
 规则文件只放阈值与对比度配对，不复制采样坐标；采样点仍以 `theme-sampling.json` 为唯一来源。
 
-T07a 的「视图」菜单截图是三项菜单项外接矩形（112×96）。当前 `theme-sampling.json` 的 3 个 menu 结果记录为 `fail`：暗色菜单底实际 `#1F1F1F`（设计 `#1C1F23`）、首项 hover/选中底实际 `#F0F0F0`/`#393939`（设计 `#E2E6EA`/`#2E333A`），文字采样坐标落在 hover 底而非 ClearType 文字。这是菜单弹出层尚未完全接 Lyre 主题的产品缺口；脚本如实报 FAIL，不改期望值、不假 pass。修菜单 ControlTheme 后重新采集并更新 actual/status，再恢复 `theme-visual` 全绿。
+T01b 已把「视图」菜单接进主题：基础段与暗色条件段各写 `Menu` 控制段，使用 6.3.3 实际存在的 `MenuPopupBgColor`/`ItemBg`/`ItemHoverBg`/`ItemColor` 四个 Token（`ItemSelectedBg`/`ItemSelectedColor` 不在 MenuToken 清单，写入会触发 `ATOMUITOKEN002`，故不写）。菜单截图仍为三项菜单项外接矩形（112×96），三个 menu 点改为面板、首项 hover 底、ClearType 文字核心像素，亮/暗均 PASS；`theme-sampling.json` 的 actual/status 已同步。
 
 ## 七类静态检查（verify-m1）
 
