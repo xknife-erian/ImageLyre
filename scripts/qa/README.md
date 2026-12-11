@@ -61,10 +61,10 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 
 `theme-capture.ps1`：
 
-- 参数：`-OutDir`（必填）、`-Appearance Light|Dark|System`（默认 `System`）、`-TimeoutSeconds`（默认 30）。
+- 参数：`-OutDir`（必填）、`-Appearance Light|Dark|System`（默认 `System`）、`-Surface Main|Menu`（默认 `Main`）、`-TimeoutSeconds`（默认 30）。
 - 在临时目录生成 `preferences.toml`（`id=LyreLab`、`appearance=<小写>`），并用 `LYRE_PLUGIN_USER_DATA`、`LYRE_LOG_DIR` 指向临时目录隔离插件数据与日志。主题存储当前不读环境变量，脚本把临时偏好暂存到 `%APPDATA%/ImageLyre/preferences.toml`，退出时恢复原文件或删除本次写入；这是脚本的 `ponytail` 妥协，存储将来支持路径覆盖时应删除暂存。
-- 启动 `ImageLyre.App.exe --dev`，等待主窗体，用 `PrintWindow(PW_RENDERFULLCONTENT)` 截整窗后裁客户区，只保存一张 `main-<appearance>.png`，同时保留 `stderr-<appearance>.log`、`stdout-<appearance>.log` 与 `capture-<appearance>.json`。首帧捕获不可靠，输出明确写 `first-frame=unavailable`，不伪造首帧。
-- 退出码：`0` 成功；`3` 非 Windows、找不到主窗体、PrintWindow 失败或全黑图，打印人工步骤（偏好 TOML、启动命令、目标路径、恢复提醒），不拿旧 PNG 冒充；`2` 缺主程序/参数前置错误；`1` 其它失败。
+- 启动 `ImageLyre.App.exe --dev`，等待主窗体。`-Surface Main` 用 `PrintWindow(PW_RENDERFULLCONTENT)` 截整窗后裁客户区，保存 `main-<appearance>.png`；`-Surface Menu` 用 UIA 展开「视图」菜单，取三项菜单项外接矩形，只保存 `menu-<appearance>.png`（不拿主窗体冒充菜单）。同时保留 `stderr[-menu]-<appearance>.log`、`stdout[-menu]-<appearance>.log` 与 `capture[-menu]-<appearance>.json`。首帧捕获不可靠，输出明确写 `first-frame=unavailable`，不伪造首帧。
+- 退出码：`0` 成功；`3` 非 Windows、找不到主窗体、菜单 UIA 无法展开/找不到三项、PrintWindow 失败或全黑图，打印人工步骤（偏好 TOML、启动命令、目标路径、恢复提醒），旧目标会先删除，不拿旧 PNG 冒充；`2` 缺主程序/参数前置错误；`1` 其它失败。
 
 `theme-visual.ps1`：
 
@@ -74,6 +74,8 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 - 18 个采样点逐行输出 `PASS`/`FAIL`/`NOT-COVERED` 与 `expected/actual`，并汇总 PASS/FAIL/NOT-COVERED；任一 FAIL 退出 `1`；全部 pass 或仅 not-covered 退出 `0`；脚本错误 `2`。旧证据目录可递归找到 `final-<...>/main-light.png`/`main-dark.png`，优先 `final-*` 于 `sample-*`。
 
 规则文件只放阈值与对比度配对，不复制采样坐标；采样点仍以 `theme-sampling.json` 为唯一来源。
+
+T07a 的「视图」菜单截图是三项菜单项外接矩形（112×96）。当前 `theme-sampling.json` 的 3 个 menu 结果记录为 `fail`：暗色菜单底实际 `#1F1F1F`（设计 `#1C1F23`）、首项 hover/选中底实际 `#F0F0F0`/`#393939`（设计 `#E2E6EA`/`#2E333A`），文字采样坐标落在 hover 底而非 ClearType 文字。这是菜单弹出层尚未完全接 Lyre 主题的产品缺口；脚本如实报 FAIL，不改期望值、不假 pass。修菜单 ControlTheme 后重新采集并更新 actual/status，再恢复 `theme-visual` 全绿。
 
 ## 七类静态检查（verify-m1）
 

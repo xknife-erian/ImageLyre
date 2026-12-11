@@ -15,7 +15,7 @@
     {
       "id": "menu",
       "label": "文件菜单弹出层",
-      "status": "expected-after-t03"
+      "status": "available"
     },
     {
       "id": "dialog",
@@ -425,23 +425,23 @@
       {
         "id": "menu.panel",
         "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
-        "actual": { "light": null, "dark": null },
-        "status": "not-yet-covered",
-        "reason": "T03 壳没有打开菜单的自动化入口；菜单弹出层未纳入主窗体 PrintWindow"
+        "actual": { "light": "#FFFFFF", "dark": "#1F1F1F" },
+        "status": "fail",
+        "reason": "T07a 视图菜单截图：亮色 #FFFFFF 命中；暗色 #1F1F1F 与设计 #1C1F23 相差 4/通道，弹出层未完全接 Lyre 主题"
       },
       {
         "id": "menu.selectedBg",
         "expected": { "light": "#E2E6EA", "dark": "#2E333A" },
-        "actual": { "light": null, "dark": null },
-        "status": "not-yet-covered",
-        "reason": "菜单弹出层未截图，悬停/选中底无法在静态主窗体上采到"
+        "actual": { "light": "#F0F0F0", "dark": "#393939" },
+        "status": "fail",
+        "reason": "T07a 视图菜单截图：首项 hover/选中底实际 #F0F0F0/#393939，不是 ControlItemBgActive 的 #E2E6EA/#2E333A；UIA 无 SelectionItem 模式，未取得设计选中态"
       },
       {
         "id": "menu.text",
         "expected": { "light": "#141619", "dark": "#E9ECEF" },
-        "actual": { "light": null, "dark": null },
-        "status": "not-yet-covered",
-        "reason": "菜单弹出层未截图；主窗体菜单栏文字已由 main.menuText 覆盖"
+        "actual": { "light": "#F0F0F0", "dark": "#393939" },
+        "status": "fail",
+        "reason": "T07a 视图菜单截图为 112x96（三项菜单项外接矩形）；x=0.1/y=0.1 落在首项 hover 底而非文字，ClearType 文字像素在更靠内位置，现有相对坐标与当前尺寸不匹配"
       },
       {
         "id": "dialog.panel",
