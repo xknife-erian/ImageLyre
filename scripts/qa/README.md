@@ -2,9 +2,9 @@
 
 ## 用途
 
-仓库内可复跑的 QA 入口：三份静态检查脚本、两份冒烟脚本与两份主题截图/采样脚本。静态脚本只读、不修改文件；冒烟脚本会启动实际宿主；`theme-capture` 会启动主程序并截一张终态图。每项结果打印 `PASS`/`FAIL`/`NOT-COVERED` 并给出原因，任一项失败时退出码为 1；`verify-theme`/`theme-visual` 的脚本自身错误为 2，`theme-capture` 的人工退路为 3。所有脚本都从 `$PSScriptRoot` 反推仓库根，不依赖当前工作目录，也不写死盘符。
+仓库内可复跑的 QA 入口：三份静态检查脚本、两份冒烟脚本、两份主题截图/采样脚本与一份系统明暗跟随脚本。静态脚本只读、不修改文件；冒烟脚本会启动实际宿主；`theme-capture` 会启动主程序并截一张终态图；`theme-follow` 会临时切换当前用户系统明暗并恢复。每项结果打印 `PASS`/`FAIL`/`NOT-COVERED` 并给出原因，任一项失败时退出码为 1；`verify-theme`/`theme-visual` 的脚本自身错误为 2，`theme-capture` 的人工退路为 3。所有脚本都从 `$PSScriptRoot` 反推仓库根，不依赖当前工作目录，也不写死盘符。
 
-## 七份脚本的分工
+## 八份脚本的分工
 
 | 脚本 | 作用 | 关键断言 / 输出 |
 | :--- | :--- | :--- |
@@ -15,6 +15,7 @@
 | `smoke-g2.ps1` | G2 治理 CLI 与受限模式 | `plugins`/`platform` JSON、`plugins --text`、治理钩子、临时移出 Platform.dll 的受限与恢复 |
 | `theme-capture.ps1` | 截取主窗体/菜单/关于/工具提示 | 按 Light/Dark/System 准备偏好，PrintWindow/屏幕裁剪输出 `main-`/`menu-`/`dialog-`/`tooltip-<appearance>.png`、stderr 与 metadata；首帧明确写 `first-frame=unavailable` |
 | `theme-visual.ps1` | 按采样 JSON 验图 | 18 点相对坐标、±通道容差/邻域、对比度阈值；输出 PASS/FAIL/NOT-COVERED 汇总 |
+| `theme-follow.ps1` | 运行时系统明暗跟随 | 临时切换 `AppsUseLightTheme` 并广播，截 before/after、比像素、查 `theme.commit`，finally 恢复注册表 |
 
 四份旧脚本保持原分工；`verify-theme` 守卫主题边界，`theme-capture`/`theme-visual` 只做截图与验图，不重复 M1/G2 检查。`verify-m1`、`verify-theme` 与 `verify-g2` 都不改文件。`smoke-m1` 与 `smoke-g2` 的桌面启动统一显式传 `--dev`，走进程内启动画面；CLI 命令保持原参数。`smoke-g2` 的受限用例是唯一会临时改名的步骤：把输出目录里的 `ImageLyre.Module.Platform.dll` 改名为 `.bak`，在 `finally` 中恢复；恢复失败同样写 `FAIL` 并以 1 退出。
 
@@ -30,6 +31,7 @@ pwsh scripts/qa/verify-theme.ps1
 pwsh scripts/qa/theme-capture.ps1 -OutDir artifacts/theme-t07 -Appearance Dark
 pwsh scripts/qa/theme-capture.ps1 -OutDir artifacts/theme-t07 -Appearance Light
 pwsh scripts/qa/theme-visual.ps1 -FramesDir artifacts/theme-t07
+pwsh scripts/qa/theme-follow.ps1 -OutDir artifacts/theme-t06
 pwsh scripts/qa/smoke-m1.ps1
 pwsh scripts/qa/verify-g2.ps1
 pwsh scripts/qa/smoke-g2.ps1
@@ -78,6 +80,16 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 
 T01b 已把「视图」菜单接进主题：基础段与暗色条件段各写 `Menu` 控制段，使用 6.3.3 实际存在的 `MenuPopupBgColor`/`ItemBg`/`ItemHoverBg`/`ItemColor` 四个 Token（`ItemSelectedBg`/`ItemSelectedColor` 不在 MenuToken 清单，写入会触发 `ATOMUITOKEN002`，故不写）。菜单截图仍为三项菜单项外接矩形（112×96），三个 menu 点改为面板、首项 hover 底、ClearType 文字核心像素，亮/暗均 PASS；`theme-sampling.json` 的 actual/status 已同步。
 
+## 系统明暗跟随（theme-follow）
+
+`theme-follow.ps1`：
+
+- 参数：`-OutDir`（必填）、`-WaitSeconds`（默认 3）。
+- 读取 `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\AppsUseLightTheme` 原值（0/1），用写回原值验证可写；临时把 `appearance=system` 偏好暂存到 `%APPDATA%/ImageLyre`，启动 App `--dev`，截 `follow-before.png`。
+- 把注册表写成相反值，`SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE, "ImmersiveColorSet")` 广播，等待后截 `follow-after.png`；比较 5 个表面点与全图网格差异，检查 `theme.commit` 仍只有初始 1 条。
+- `finally` 恢复原值并再次广播，读回验证；恢复失败退出 3。注册表不可读/不可写、广播失败、找不到主窗体打印证据后退出 3；应用未跟随或新增 `theme.commit` 退出 1；通过退出 0。
+- 只临时改当前用户系统设置，不修改产品代码/主题 XML；结果写 `follow.json`，before/after PNG 保留在 OutDir。
+
 ## 七类静态检查（verify-m1）
 
 1. **引用方向**：`src/Plugins` 下插件 csproj 不引用 `ImageLyre.Module.*`/`ImageLyre.Feature.*`；三个契约工程不引用 Avalonia、AtomUI、SkiaSharp、`Cangming.*` 或任何插件工程。
@@ -91,13 +103,13 @@ T01b 已把「视图」菜单接进主题：基础段与暗色条件段各写 `M
 ## 退出码与失败口径
 
 - 退出码 `0`：所有项 PASS。
-- 退出码 `1`：至少一项 FAIL，或旧脚本执行异常；`verify-theme` 的违规、`theme-visual` 的 FAIL 也走 1。
-- 退出码 `2`：`verify-theme`/`theme-visual` 的脚本自身错误或自测失败，或 `theme-capture` 的前置错误；不会把违规误报成脚本错误。
-- 退出码 `3`：仅 `theme-capture` 的人工退路（非 Windows、找不到窗体、PrintWindow 失败/全黑）；此时必须按打印步骤手工截图，不能拿旧 PNG 冒充。
+- 退出码 `1`：至少一项 FAIL，或旧脚本执行异常；`verify-theme` 的违规、`theme-visual` 的 FAIL、`theme-follow` 未跟随/新增 `theme.commit` 也走 1。
+- 退出码 `2`：`verify-theme`/`theme-visual` 的脚本自身错误或自测失败，或 `theme-capture`/`theme-follow` 的前置错误；不会把违规误报成脚本错误。
+- 退出码 `3`：`theme-capture` 的人工退路（非 Windows、找不到窗体、PrintWindow 失败/全黑），或 `theme-follow` 的注册表不可读/不可写/恢复失败/广播失败；此时必须按打印步骤手工处理，不能拿旧 PNG 冒充。
 - `smoke-g2` 的受限用例无论断言是否失败都先恢复 Platform.dll；恢复后额外用 `--plugins` 断言 `lyre.capability.platform` 仍可见。
 - `verify-g2` 的命令 Id 用正则近似扫描源码中的 `CommandId:`/`CommandId=` 字面量；重复或缺少 `lyre.plugins.refresh`、`lyre.help.about` 都失败。
 - `ponytail`：七类静态检查是 M1 的最小集，G2 之后已扩到治理契约与清单校验；故障样本 `ImageLyre.Module.Broken` 只进 Debug 输出是 M1 约定，G4 装包后由发行清单取代。
 
 ## 边界变化时改哪份文档
 
-先改对应计划的检查项与 `DESIGN-0001` 的检查口径；主题边界先改 `DESIGN-0003` §4.4/§5.1–§5.3/§6.5/§9 与 `PLAN-0003` T06，再改 `theme-token-allowlist.json`、`verify-theme.ps1` 头注释与检查函数；主题截图/采样先改 `PLAN-0003` T07 与 `theme-sampling.json` 的采样点/期望，再改 `theme-capture.ps1`、`theme-visual.ps1`、`theme-visual-rules.json`，最后改本文件。脚本只做验证，不在脚本里修补产品代码。不要写死仓库盘符或当前目录。
+先改对应计划的检查项与 `DESIGN-0001` 的检查口径；主题边界先改 `DESIGN-0003` §4.4/§5.1–§5.3/§6.5/§9 与 `PLAN-0003` T06，再改 `theme-token-allowlist.json`、`verify-theme.ps1` 头注释与检查函数；主题截图/采样先改 `PLAN-0003` T07 与 `theme-sampling.json` 的采样点/期望，再改 `theme-capture.ps1`、`theme-visual.ps1`、`theme-visual-rules.json`；系统跟随先改 `PLAN-0006` T04 与 `theme-follow.ps1`，最后改本文件。脚本只做验证，不在脚本里修补产品代码。不要写死仓库盘符或当前目录。

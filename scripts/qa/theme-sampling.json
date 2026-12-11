@@ -487,7 +487,18 @@
         "status": "not-yet-covered",
         "reason": "无 ToolTip 截图，无法按外沿 8px 验证；T03c Token 已加但不假 pass"
       }
-    ]
+    ],
+    "follow": {
+      "status": "pass",
+      "original": 1,
+      "opposite": 0,
+      "restored": 1,
+      "beforeColors": ["#F5F6F8", "#F5F6F8", "#E8EAED", "#FFFFFF", "#F5F6F8"],
+      "afterColors": ["#15171A", "#15171A", "#0D0F11", "#1C1F23", "#15171A"],
+      "meanDiff": 219.91,
+      "themeCommitCount": 1,
+      "reason": "T04 运行时切换 AppsUseLightTheme 后主窗体 5 个表面点全部变化，theme.commit 仍只有初始 1 条；原值已恢复"
+    }
   },
   "lineCheckSpace": "1280x800 主窗体客户区像素",
   "lineChecks": {
