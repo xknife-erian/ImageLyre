@@ -1,11 +1,12 @@
 using Avalonia;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Cangming.PicoPlugins.Avalonias.Slots;
 using Cangming.PicoPlugins.Core.Features;
 using ImageLyre.Contracts;
 using ImageLyre.Shell.Contracts;
-using ImageLyre.Shell.Theme;
+using ImageLyre.Shell.Contracts.Theming;
 using AtomTextBlock = AtomUI.Desktop.Controls.TextBlock;
 
 namespace ImageLyre.Module.Shell.Internal;
@@ -37,13 +38,22 @@ internal sealed class ViewportSlotPanel : SlotPanel
         ActualThemeVariantChanged += OnActualThemeVariantChanged;
     }
 
-    /// <summary>按当前明暗设置图像台面底色；具体色值由 <see cref="LyreCanvasPalette"/> 提供。</summary>
+    /// <summary>按当前明暗设置图像台面底色；具体色值由契约层的 <see cref="LyreCanvasPalette"/> 提供。</summary>
     /// <remarks>
-    /// <c>surface.canvas</c> 没有全局 Token，值取 <see cref="LyreCanvasPalette"/>；订阅
+    /// <c>surface.canvas</c> 没有全局 Token，值取 <see cref="LyreCanvasPalette"/> 的 ARGB 常量；订阅
     /// <see cref="StyledElement.ActualThemeVariantChanged"/> 而不是在 C# 里判断亮暗两次，切换主题后立即换成新值。
     /// </remarks>
-    private void UpdateCanvasBackground() =>
-        Background = new SolidColorBrush(LyreCanvasPalette.Canvas(ActualThemeVariant));
+    private void UpdateCanvasBackground()
+    {
+        uint argb = ActualThemeVariant == ThemeVariant.Dark
+            ? LyreCanvasPalette.CanvasDark
+            : LyreCanvasPalette.CanvasLight;
+        Background = new SolidColorBrush(Color.FromArgb(
+            (byte)(argb >> 24),
+            (byte)(argb >> 16),
+            (byte)(argb >> 8),
+            (byte)argb));
+    }
 
     private void OnActualThemeVariantChanged(object? sender, EventArgs e) => UpdateCanvasBackground();
 

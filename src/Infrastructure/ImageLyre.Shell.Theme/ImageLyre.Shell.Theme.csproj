@@ -10,6 +10,8 @@
     <PackageReference Include="AtomUI.Desktop.Controls" />
     <PackageReference Include="AtomUI.DesignLanguages.AntDesign" />
     <PackageReference Include="AtomUI.Desktop.Controls.Themes.AntDesign" />
+    <!-- 主题偏好只用一个 TOML 文件；不引通用配置框架，也不把 Tomlyn 暴露给契约层。 -->
+    <PackageReference Include="Tomlyn" />
   </ItemGroup>
 
   <ItemGroup>

@@ -67,4 +67,11 @@
     <!-- 7.2.2 是 Apache-2.0 的最后一档；8.x 起改为商业授权，与本项目的授权策略不符。 -->
     <PackageVersion Include="FluentAssertions" Version="8.11.0" />
   </ItemGroup>
+  <!--
+    主题偏好：TOML 只用于 preferences.toml，不引通用配置框架；版本集中在根文件，
+    T04 的存储实现与测试共用同一份。
+  -->
+  <ItemGroup Label="主题偏好">
+    <PackageVersion Include="Tomlyn" Version="2.11.2" />
+  </ItemGroup>
 </Project>

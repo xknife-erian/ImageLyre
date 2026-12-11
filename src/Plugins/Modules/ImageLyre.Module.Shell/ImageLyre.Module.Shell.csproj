@@ -9,8 +9,6 @@
     <ProjectReference Include="..\..\..\Infrastructure\Contracts\ImageLyre.Shell.Contracts\ImageLyre.Shell.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Infrastructure\ImageLyre.Shell.Attachments\ImageLyre.Shell.Attachments.csproj" />
     <ProjectReference Include="..\..\..\Infrastructure\Contracts\ImageLyre.Contracts\ImageLyre.Contracts.csproj" />
-    <!-- 视口台面与叠加常量来自主题工程；只读常量类，不引用主题服务或注册入口。 -->
-    <ProjectReference Include="..\..\..\Infrastructure\ImageLyre.Shell.Theme\ImageLyre.Shell.Theme.csproj" />
   </ItemGroup>
 
   <ItemGroup>
