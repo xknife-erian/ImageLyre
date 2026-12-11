@@ -495,7 +495,7 @@
       "restored": 1,
       "beforeColors": ["#F5F6F8", "#F5F6F8", "#E8EAED", "#FFFFFF", "#F5F6F8"],
       "afterColors": ["#15171A", "#15171A", "#0D0F11", "#1C1F23", "#15171A"],
-      "meanDiff": 219.91,
+      "meanDiff": 219.98,
       "themeCommitCount": 1,
       "reason": "T04 运行时切换 AppsUseLightTheme 后主窗体 5 个表面点全部变化，theme.commit 仍只有初始 1 条；原值已恢复"
     }
