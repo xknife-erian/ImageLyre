@@ -1,0 +1,20 @@
+{
+  "channelTolerance": 3,
+  "contrast": {
+    "bodyMin": 4.5,
+    "largeMin": 3.0,
+    "largeTextPx": 20,
+    "pairs": [
+      {
+        "sample": "main.menuText",
+        "background": "ColorBgLayout",
+        "kind": "body"
+      },
+      {
+        "sample": "main.statusText",
+        "background": "ColorBgLayout",
+        "kind": "body"
+      }
+    ]
+  }
+}

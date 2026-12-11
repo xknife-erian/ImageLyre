@@ -2,29 +2,34 @@
 
 ## 用途
 
-仓库内可复跑的 QA 入口：三份静态检查脚本与两份冒烟脚本。静态脚本只读、不修改文件；冒烟脚本会启动实际宿主。每项结果打印 `PASS`/`FAIL` 并给出原因，任一项失败时退出码为 1；`verify-theme` 的脚本自身错误或自测失败为 2。所有脚本都从 `$PSScriptRoot` 反推仓库根，不依赖当前工作目录，也不写死盘符。
+仓库内可复跑的 QA 入口：三份静态检查脚本、两份冒烟脚本与两份主题截图/采样脚本。静态脚本只读、不修改文件；冒烟脚本会启动实际宿主；`theme-capture` 会启动主程序并截一张终态图。每项结果打印 `PASS`/`FAIL`/`NOT-COVERED` 并给出原因，任一项失败时退出码为 1；`verify-theme`/`theme-visual` 的脚本自身错误为 2，`theme-capture` 的人工退路为 3。所有脚本都从 `$PSScriptRoot` 反推仓库根，不依赖当前工作目录，也不写死盘符。
 
-## 五份脚本的分工
+## 七份脚本的分工
 
-| 脚本 | 作用 | 关键断言 |
+| 脚本 | 作用 | 关键断言 / 输出 |
 | :--- | :--- | :--- |
 | `verify-m1.ps1` | M1 七类静态检查 | 引用方向、机制层词表、通配引用计数、工程 README、平台专属符号、壳契约纯度、Bootstrap 无 UI 引用 |
 | `verify-theme.ps1` | Lyre Lab 主题边界静态检查 | 主题 Token 白名单、壳颜色字面量、非壳插件主题切换 API；`-SelfTest` 验证误报/漏报 |
 | `smoke-m1.ps1` | M1 回归与 Feature 注册 | 无界面 `--plugins` 的 Feature 0、About 与 Plugins 注册、桌面 2 个 Feature；菜单展开与中英切换由 `tests/UnitTest.ImageLyre.UI.Headless` 的 headless 测试覆盖 |
 | `verify-g2.ps1` | G2 治理静态检查 | 治理契约纯度、治理工程依赖、三份 schema、发行清单与分发项、命令 Id 唯一、面板工程 README/边界 |
 | `smoke-g2.ps1` | G2 治理 CLI 与受限模式 | `plugins`/`platform` JSON、`plugins --text`、治理钩子、临时移出 Platform.dll 的受限与恢复 |
+| `theme-capture.ps1` | 截取主窗体终态 | 按 Light/Dark/System 准备偏好，PrintWindow 截整窗并裁客户区，输出 `main-<appearance>.png`、stderr 与 `capture-<appearance>.json`；首帧明确写 `first-frame=unavailable` |
+| `theme-visual.ps1` | 按采样 JSON 验图 | 18 点相对坐标、±通道容差/邻域、对比度阈值；输出 PASS/FAIL/NOT-COVERED 汇总 |
 
-四份旧脚本保持原分工；新增的 `verify-theme` 只守卫主题边界，不重复 M1/G2 检查。`verify-m1`、`verify-theme` 与 `verify-g2` 都不改文件。`smoke-m1` 与 `smoke-g2` 的桌面启动统一显式传 `--dev`，走进程内启动画面；CLI 命令保持原参数。`smoke-g2` 的受限用例是唯一会临时改名的步骤：把输出目录里的 `ImageLyre.Module.Platform.dll` 改名为 `.bak`，在 `finally` 中恢复；恢复失败同样写 `FAIL` 并以 1 退出。
+四份旧脚本保持原分工；`verify-theme` 守卫主题边界，`theme-capture`/`theme-visual` 只做截图与验图，不重复 M1/G2 检查。`verify-m1`、`verify-theme` 与 `verify-g2` 都不改文件。`smoke-m1` 与 `smoke-g2` 的桌面启动统一显式传 `--dev`，走进程内启动画面；CLI 命令保持原参数。`smoke-g2` 的受限用例是唯一会临时改名的步骤：把输出目录里的 `ImageLyre.Module.Platform.dll` 改名为 `.bak`，在 `finally` 中恢复；恢复失败同样写 `FAIL` 并以 1 退出。
 
 ## 运行顺序与前置
 
-先构建统一入口，再依次跑静态检查、冒烟，避免冒烟读到旧输出：
+先构建统一入口，再依次跑静态检查、主题截图/验图、冒烟，避免冒烟读到旧输出：
 
 ```powershell
 dotnet build src/ImageLyre.slnx --nologo
 
 pwsh scripts/qa/verify-m1.ps1
 pwsh scripts/qa/verify-theme.ps1
+pwsh scripts/qa/theme-capture.ps1 -OutDir artifacts/theme-t07 -Appearance Dark
+pwsh scripts/qa/theme-capture.ps1 -OutDir artifacts/theme-t07 -Appearance Light
+pwsh scripts/qa/theme-visual.ps1 -FramesDir artifacts/theme-t07
 pwsh scripts/qa/smoke-m1.ps1
 pwsh scripts/qa/verify-g2.ps1
 pwsh scripts/qa/smoke-g2.ps1
@@ -52,6 +57,24 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 
 `-SelfTest` 在系统临时目录构造最小文件，对三条检查各放一个违规与一个合法样例，断言违规被报、合法不报；自测失败退出 2，不触碰仓库文件。
 
+## 主题截图与采样（theme-capture / theme-visual）
+
+`theme-capture.ps1`：
+
+- 参数：`-OutDir`（必填）、`-Appearance Light|Dark|System`（默认 `System`）、`-TimeoutSeconds`（默认 30）。
+- 在临时目录生成 `preferences.toml`（`id=LyreLab`、`appearance=<小写>`），并用 `LYRE_PLUGIN_USER_DATA`、`LYRE_LOG_DIR` 指向临时目录隔离插件数据与日志。主题存储当前不读环境变量，脚本把临时偏好暂存到 `%APPDATA%/ImageLyre/preferences.toml`，退出时恢复原文件或删除本次写入；这是脚本的 `ponytail` 妥协，存储将来支持路径覆盖时应删除暂存。
+- 启动 `ImageLyre.App.exe --dev`，等待主窗体，用 `PrintWindow(PW_RENDERFULLCONTENT)` 截整窗后裁客户区，只保存一张 `main-<appearance>.png`，同时保留 `stderr-<appearance>.log`、`stdout-<appearance>.log` 与 `capture-<appearance>.json`。首帧捕获不可靠，输出明确写 `first-frame=unavailable`，不伪造首帧。
+- 退出码：`0` 成功；`3` 非 Windows、找不到主窗体、PrintWindow 失败或全黑图，打印人工步骤（偏好 TOML、启动命令、目标路径、恢复提醒），不拿旧 PNG 冒充；`2` 缺主程序/参数前置错误；`1` 其它失败。
+
+`theme-visual.ps1`：
+
+- 参数：`-FramesDir`（必填）、`-Sampling`（默认 `scripts/qa/theme-sampling.json`）、`-Rules`（默认 `scripts/qa/theme-visual-rules.json`）。
+- 只消费 PNG，不调用截屏工具。按采样 `appearances` 与相对坐标取像素；允许 `channelTolerance`（默认 ±3/通道）与每点 `tolerancePx` 邻域。采样 `results` 中 `not-yet-covered` 的点保持 `NOT-COVERED`；缺失 PNG/expected/坐标越界也标 `NOT-COVERED`；坏 PNG、缺采样/规则、缺目录退出 `2`。
+- 对比度按规则文件的 `pairs` 用 sampling 的 token 期望值计算：正文 `bodyMin=4.5`，弱化/大字 `largeMin=3.0`；缺失像素/文件时对比度也标 `NOT-COVERED`。
+- 18 个采样点逐行输出 `PASS`/`FAIL`/`NOT-COVERED` 与 `expected/actual`，并汇总 PASS/FAIL/NOT-COVERED；任一 FAIL 退出 `1`；全部 pass 或仅 not-covered 退出 `0`；脚本错误 `2`。旧证据目录可递归找到 `final-<...>/main-light.png`/`main-dark.png`，优先 `final-*` 于 `sample-*`。
+
+规则文件只放阈值与对比度配对，不复制采样坐标；采样点仍以 `theme-sampling.json` 为唯一来源。
+
 ## 七类静态检查（verify-m1）
 
 1. **引用方向**：`src/Plugins` 下插件 csproj 不引用 `ImageLyre.Module.*`/`ImageLyre.Feature.*`；三个契约工程不引用 Avalonia、AtomUI、SkiaSharp、`Cangming.*` 或任何插件工程。
@@ -65,12 +88,13 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 ## 退出码与失败口径
 
 - 退出码 `0`：所有项 PASS。
-- 退出码 `1`：至少一项 FAIL，或旧脚本执行异常；`verify-theme` 的违规也走 1。
-- 退出码 `2`：仅 `verify-theme` 的脚本自身错误（缺主题文件/白名单等）或 `-SelfTest` 失败；不会把违规误报成脚本错误。
+- 退出码 `1`：至少一项 FAIL，或旧脚本执行异常；`verify-theme` 的违规、`theme-visual` 的 FAIL 也走 1。
+- 退出码 `2`：`verify-theme`/`theme-visual` 的脚本自身错误或自测失败，或 `theme-capture` 的前置错误；不会把违规误报成脚本错误。
+- 退出码 `3`：仅 `theme-capture` 的人工退路（非 Windows、找不到窗体、PrintWindow 失败/全黑）；此时必须按打印步骤手工截图，不能拿旧 PNG 冒充。
 - `smoke-g2` 的受限用例无论断言是否失败都先恢复 Platform.dll；恢复后额外用 `--plugins` 断言 `lyre.capability.platform` 仍可见。
 - `verify-g2` 的命令 Id 用正则近似扫描源码中的 `CommandId:`/`CommandId=` 字面量；重复或缺少 `lyre.plugins.refresh`、`lyre.help.about` 都失败。
 - `ponytail`：七类静态检查是 M1 的最小集，G2 之后已扩到治理契约与清单校验；故障样本 `ImageLyre.Module.Broken` 只进 Debug 输出是 M1 约定，G4 装包后由发行清单取代。
 
 ## 边界变化时改哪份文档
 
-先改对应计划的检查项与 `DESIGN-0001` 的检查口径；主题边界先改 `DESIGN-0003` §4.4/§5.1–§5.3/§6.5/§9 与 `PLAN-0003` T06，再改 `theme-token-allowlist.json`、`verify-theme.ps1` 头注释与检查函数，最后改本文件。脚本只做验证，不在脚本里修补产品代码。不要写死仓库盘符或当前目录。
+先改对应计划的检查项与 `DESIGN-0001` 的检查口径；主题边界先改 `DESIGN-0003` §4.4/§5.1–§5.3/§6.5/§9 与 `PLAN-0003` T06，再改 `theme-token-allowlist.json`、`verify-theme.ps1` 头注释与检查函数；主题截图/采样先改 `PLAN-0003` T07 与 `theme-sampling.json` 的采样点/期望，再改 `theme-capture.ps1`、`theme-visual.ps1`、`theme-visual-rules.json`，最后改本文件。脚本只做验证，不在脚本里修补产品代码。不要写死仓库盘符或当前目录。
