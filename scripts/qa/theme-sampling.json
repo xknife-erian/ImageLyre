@@ -27,7 +27,7 @@
       "id": "tooltip",
       "label": "工具提示",
       "status": "not-covered",
-      "reason": "T02/T03 当前会话 UIA 悬停刷新按钮未产生 ToolTip 顶层，无 tooltip PNG；不用主窗体冒充"
+      "reason": "Win32 光标悬停仅 Light 单次截到 94x34 ToolTip（Dark 多次无顶层）；截图中心文字 #7A8285 未命中 ColorText，不能判 PASS；两点保持 not-covered"
     }
   ],
   "surfaces": [
@@ -478,14 +478,14 @@
         "expected": { "light": "#141619", "dark": "#E9ECEF" },
         "actual": { "light": null, "dark": null },
         "status": "not-yet-covered",
-        "reason": "T02/T03 当前会话刷新按钮悬停未出现 ToolTip 顶层，无 tooltip PNG；不拿主窗体冒充"
+        "reason": "Win32 光标悬停仅 Light 单次出现 ToolTip，Dark 多次无顶层；Light 图中心文字 #7A8285，未命中 ColorText，保持 not-covered"
       },
       {
         "id": "tooltip.noShadow",
         "expected": { "light": "none", "dark": "none" },
         "actual": { "light": null, "dark": null },
         "status": "not-yet-covered",
-        "reason": "ToolTip 未出现，无外沿 8px 截图可验；不假 pass"
+        "reason": "无稳定 ToolTip 截图（Light 单次/ Dark 无），无法按外沿 8px 验证；不假 pass"
       }
     ]
   },
