@@ -1,8 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Threading;
+using AtomUI.Theme.Resources;
 using Cangming.Logs;
 using Cangming.PicoPlugins.Avalonias.Slots;
 using Cangming.PicoPlugins.Core.Features;
@@ -94,10 +97,27 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         _viewportPanel = new ViewportSlotPanel(_slotManager, _localization);
         _panel = new DockPaneSlotPanel(_slotManager, _localization);
 
+        BindWindowBackgrounds();
         BuildMenu();
         Content = BuildLayout();
         _localization.LanguageChanged += OnLanguageChanged;
         _menuRegistry.Changed += OnMenuRegistryChanged;
+    }
+
+    /// <summary>把窗口、标题栏与内容框的底绑到 <c>ColorBgLayout</c>，随明暗自动更新。</summary>
+    /// <remarks>
+    /// AtomUI 的 Window 模板默认用 <c>ColorBgContainer</c> 铺满内容区，壳要在标题栏、菜单栏与状态栏露出
+    /// <c>surface.window</c>，因此显式绑这三个背景；右侧面板再单独用 <c>ColorBgContainer</c> 盖回面板底。
+    /// 用动态资源而不是读一次颜色，主题切换时由资源系统刷新，不在 C# 里写亮暗两套分支。
+    /// </remarks>
+    private void BindWindowBackgrounds()
+    {
+        this.Bind(AtomUIWindow.ContentFrameBackgroundProperty,
+            new DynamicResourceExtension(SharedTokenKind.ColorBgLayout));
+        this.Bind(AtomUIWindow.TitleBarFrameBackgroundProperty,
+            new DynamicResourceExtension(SharedTokenKind.ColorBgLayout));
+        this.Bind(TemplatedControl.BackgroundProperty,
+            new DynamicResourceExtension(SharedTokenKind.ColorBgLayout));
     }
 
     /// <summary>退订槽位事件与本地化事件，释放对槽位管理器和本地化服务的引用。</summary>
@@ -216,8 +236,10 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
             Child = _toolbarPanel,
             Padding = new Thickness(8, 4),
             BorderThickness = new Thickness(0, 0, 0, 1),
-            BorderBrush = Brushes.LightGray,
         };
+        // 同级分隔用 line.divider；面板与视口之间是跨级边界，用 line.border。
+        toolbar.Bind(Border.BorderBrushProperty,
+            new DynamicResourceExtension(SharedTokenKind.ColorBorderSecondary));
 
         var viewport = new Border
         {
@@ -229,8 +251,11 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
             Child = _panel,
             MinWidth = 320,
             BorderThickness = new Thickness(1, 0, 0, 0),
-            BorderBrush = Brushes.LightGray,
         };
+        panel.Bind(Border.BorderBrushProperty,
+            new DynamicResourceExtension(SharedTokenKind.ColorBorder));
+        panel.Bind(Border.BackgroundProperty,
+            new DynamicResourceExtension(SharedTokenKind.ColorBgContainer));
 
         Grid.SetColumn(panel, 1);
 
@@ -264,6 +289,9 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     private void BuildMenu()
     {
         _menu = new AtomMenu();
+        // 菜单栏属于 surface.window；菜单模板默认也可能铺面板色，显式绑回窗口底。
+        _menu.Bind(TemplatedControl.BackgroundProperty,
+            new DynamicResourceExtension(SharedTokenKind.ColorBgLayout));
 
         // ponytail: 语言菜单项是壳自有的最小实现；更多语言或正式语言菜单归后续任务。
         _fileMenu = new AtomMenuItem
@@ -420,10 +448,11 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         _readyText = new AtomTextBlock
         {
             Text = _localization.Get(ShellStringKeys.StatusReady),
-            Opacity = 0.7,
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
         };
+        _readyText.Bind(AtomTextBlock.ForegroundProperty,
+            new DynamicResourceExtension(SharedTokenKind.ColorTextSecondary));
 
         var grid = new Grid
         {
@@ -436,25 +465,32 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         Grid.SetColumn(_readyText, 2);
         grid.Children.Add(_readyText);
 
-        return new Border
+        var status = new Border
         {
             Child = grid,
             Padding = new Thickness(12, 4),
             BorderThickness = new Thickness(0, 1, 0, 0),
-            BorderBrush = Brushes.LightGray,
         };
+        status.Bind(Border.BorderBrushProperty,
+            new DynamicResourceExtension(SharedTokenKind.ColorBorderSecondary));
+        return status;
     }
 
     /// <summary>创建一个状态栏段的文本控件。</summary>
     /// <param name="labelKey">标签资源键。</param>
     /// <returns>键与该文本控件的配对，供语言切换时原地改 <c>Text</c>。</returns>
-    private (string Key, AtomTextBlock Block) CreateStatusSegment(string labelKey) =>
-        (labelKey, new AtomTextBlock
+    private (string Key, AtomTextBlock Block) CreateStatusSegment(string labelKey)
+    {
+        var block = new AtomTextBlock
         {
             Text = FormatStatus(labelKey),
-            Opacity = 0.7,
             VerticalAlignment = VerticalAlignment.Center,
-        });
+        };
+        // 状态栏文字按设计用 T2，不再用透明度模拟弱化，避免与 token 色层错位。
+        block.Bind(AtomTextBlock.ForegroundProperty,
+            new DynamicResourceExtension(SharedTokenKind.ColorTextSecondary));
+        return (labelKey, block);
+    }
 
     /// <summary>把状态栏标签与占位值拼成显示文本。</summary>
     /// <param name="labelKey">标签资源键。</param>

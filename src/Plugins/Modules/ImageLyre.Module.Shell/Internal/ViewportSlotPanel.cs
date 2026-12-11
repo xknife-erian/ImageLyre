@@ -1,8 +1,11 @@
+using Avalonia;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Cangming.PicoPlugins.Avalonias.Slots;
 using Cangming.PicoPlugins.Core.Features;
 using ImageLyre.Contracts;
 using ImageLyre.Shell.Contracts;
+using ImageLyre.Shell.Theme;
 using AtomTextBlock = AtomUI.Desktop.Controls.TextBlock;
 
 namespace ImageLyre.Module.Shell.Internal;
@@ -29,7 +32,20 @@ internal sealed class ViewportSlotPanel : SlotPanel
         _localization = localization;
         SlotName = ShellSlots.Viewport;
         SlotManager = slotManager;
+
+        UpdateCanvasBackground();
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
     }
+
+    /// <summary>按当前明暗设置图像台面底色；具体色值由 <see cref="LyreCanvasPalette"/> 提供。</summary>
+    /// <remarks>
+    /// <c>surface.canvas</c> 没有全局 Token，值取 <see cref="LyreCanvasPalette"/>；订阅
+    /// <see cref="StyledElement.ActualThemeVariantChanged"/> 而不是在 C# 里判断亮暗两次，切换主题后立即换成新值。
+    /// </remarks>
+    private void UpdateCanvasBackground() =>
+        Background = new SolidColorBrush(LyreCanvasPalette.Canvas(ActualThemeVariant));
+
+    private void OnActualThemeVariantChanged(object? sender, EventArgs e) => UpdateCanvasBackground();
 
     /// <summary>按当前语言刷新视口空态文本；有真实内容时不改内容控件。</summary>
     /// <remarks>只改已有空态文本，不重建控件树；语言切换由 <see cref="ShellWindow"/> 统一调度。</remarks>

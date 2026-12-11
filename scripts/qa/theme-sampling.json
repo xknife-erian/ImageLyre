@@ -237,8 +237,8 @@
       "label": "状态栏坐标标签文字",
       "kind": "text",
       "control": "StatusBar",
-      "x": 0.02,
-      "y": 0.985,
+      "x": 0.02421875,
+      "y": 0.97625,
       "token": "ColorTextSecondary",
       "expected": { "light": "#4C5259", "dark": "#B5BBC2" },
       "tolerancePx": 1,
@@ -364,6 +364,153 @@
       "phase": "T03"
     }
   ],
+  "results": {
+    "verifiedAt": "2026-12-11",
+    "method": "PrintWindow 窗口截图 + 1280x800 客户端屏幕采样，亮/暗各一轮；主窗体 9 点全部命中",
+    "points": [
+      {
+        "id": "main.titlebar",
+        "expected": { "light": "#F5F6F8", "dark": "#15171A" },
+        "actual": { "light": "#F5F6F8", "dark": "#15171A" },
+        "status": "pass"
+      },
+      {
+        "id": "main.menubar",
+        "expected": { "light": "#F5F6F8", "dark": "#15171A" },
+        "actual": { "light": "#F5F6F8", "dark": "#15171A" },
+        "status": "pass"
+      },
+      {
+        "id": "main.toolbar",
+        "expected": { "light": "#F5F6F8", "dark": "#15171A" },
+        "actual": { "light": "#F5F6F8", "dark": "#15171A" },
+        "status": "pass"
+      },
+      {
+        "id": "main.viewport",
+        "expected": { "light": "#E8EAED", "dark": "#0D0F11" },
+        "actual": { "light": "#E8EAED", "dark": "#0D0F11" },
+        "status": "pass"
+      },
+      {
+        "id": "main.panel",
+        "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
+        "actual": { "light": "#FFFFFF", "dark": "#1C1F23" },
+        "status": "pass"
+      },
+      {
+        "id": "main.statusbar",
+        "expected": { "light": "#F5F6F8", "dark": "#15171A" },
+        "actual": { "light": "#F5F6F8", "dark": "#15171A" },
+        "status": "pass"
+      },
+      {
+        "id": "main.divider",
+        "expected": { "light": "#C2C7CD", "dark": "#3C4249" },
+        "actual": { "light": "#C2C7CD", "dark": "#3C4249" },
+        "status": "pass"
+      },
+      {
+        "id": "main.menuText",
+        "expected": { "light": "#141619", "dark": "#E9ECEF" },
+        "actual": { "light": "#141619", "dark": "#E9ECEF" },
+        "status": "pass"
+      },
+      {
+        "id": "main.statusText",
+        "expected": { "light": "#4C5259", "dark": "#B5BBC2" },
+        "actual": { "light": "#4C5259", "dark": "#B5BBC2" },
+        "status": "pass"
+      },
+      {
+        "id": "menu.panel",
+        "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
+        "actual": { "light": null, "dark": null },
+        "status": "not-yet-covered",
+        "reason": "T03 壳没有打开菜单的自动化入口；菜单弹出层未纳入主窗体 PrintWindow"
+      },
+      {
+        "id": "menu.selectedBg",
+        "expected": { "light": "#E2E6EA", "dark": "#2E333A" },
+        "actual": { "light": null, "dark": null },
+        "status": "not-yet-covered",
+        "reason": "菜单弹出层未截图，悬停/选中底无法在静态主窗体上采到"
+      },
+      {
+        "id": "menu.text",
+        "expected": { "light": "#141619", "dark": "#E9ECEF" },
+        "actual": { "light": null, "dark": null },
+        "status": "not-yet-covered",
+        "reason": "菜单弹出层未截图；主窗体菜单栏文字已由 main.menuText 覆盖"
+      },
+      {
+        "id": "dialog.panel",
+        "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
+        "actual": { "light": null, "dark": null },
+        "status": "not-yet-covered",
+        "reason": "T03 壳没有对话框实例；对话框属于 T03 之后的壳控件接入"
+      },
+      {
+        "id": "dialog.input",
+        "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
+        "actual": { "light": null, "dark": null },
+        "status": "not-yet-covered",
+        "reason": "T03 壳没有输入框实例；暗色输入底第一期与面板同色，待输入类控件接入"
+      },
+      {
+        "id": "dialog.inputBorder",
+        "expected": { "light": "#C2C7CD", "dark": "#3C4249" },
+        "actual": { "light": null, "dark": null },
+        "status": "not-yet-covered",
+        "reason": "T03 壳没有输入框实例，边框无采样点"
+      },
+      {
+        "id": "dialog.primaryButton",
+        "expected": { "light": "#B83A24", "dark": "#D89A4A" },
+        "actual": { "light": null, "dark": null },
+        "status": "not-yet-covered",
+        "reason": "T03 壳没有主按钮实例；暗色 ColorPrimary 的运行时推导值 #926B36 另见 T02b 记录"
+      },
+      {
+        "id": "tooltip.text",
+        "expected": { "light": "#141619", "dark": "#E9ECEF" },
+        "actual": { "light": null, "dark": null },
+        "status": "not-yet-covered",
+        "reason": "T03 没有工具提示实例；工具提示属弹出层，未纳入主窗体截图"
+      },
+      {
+        "id": "tooltip.noShadow",
+        "expected": { "light": "none", "dark": "none" },
+        "actual": { "light": null, "dark": null },
+        "status": "not-yet-covered",
+        "reason": "无投影需要工具提示与其下方表面的成对截图，T03 未建实例"
+      }
+    ]
+  },
+  "lineCheckSpace": "1280x800 主窗体客户区像素",
+  "lineChecks": {
+    "toolbarBottom": {
+      "at": { "x": 640, "y": 117 },
+      "token": "ColorBorderSecondary",
+      "expected": { "light": "#DFE2E6", "dark": "#2A2E33" },
+      "actual": { "light": "#DFE2E6", "dark": "#2A2E33" },
+      "status": "pass"
+    },
+    "panelLeft": {
+      "at": { "x": 960, "y": 400 },
+      "token": "ColorBorder",
+      "expected": { "light": "#C2C7CD", "dark": "#3C4249" },
+      "actual": { "light": "#C2C7CD", "dark": "#3C4249" },
+      "status": "pass"
+    },
+    "statusTop": {
+      "at": { "x": 640, "y": 773 },
+      "token": "ColorBorderSecondary",
+      "expected": { "light": "#DFE2E6", "dark": "#2A2E33" },
+      "actual": { "light": "#DFE2E6", "dark": "#2A2E33" },
+      "status": "pass"
+    }
+  },
   "controls": [
     {
       "id": "Menu",
@@ -397,3 +544,4 @@
     }
   ]
 }
+

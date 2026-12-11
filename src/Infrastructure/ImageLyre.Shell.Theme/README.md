@@ -24,7 +24,7 @@
 
 ## 后续任务
 
-- T03 为窗口标题栏、菜单、页签、分栏、按钮、复选框、工具提示、列表与树补 `Controls[…]`，把 `LyreCanvasPalette` 接进图像视口，差异逐条登记到 `DESIGN-0003` §7。
+- T03 已把壳的标题栏、菜单栏、工具条与状态栏绑到 `ColorBgLayout`，右侧面板绑 `ColorBgContainer`，图像视口接 `LyreCanvasPalette.Canvas(ActualThemeVariant)`；分隔线用 `ColorBorderSecondary`/`ColorBorder`，工具条图标改用 `ColorText`，未新增 `ControlTheme`。菜单弹出层、对话框与工具提示的采样仍待后续壳控件接入。
 - T04 在 `ImageLyre.Shell.Contracts/Theming` 落 `IThemeService` 等契约，并在本工程实现 `AtomThemeService` 与 `FileThemePreferenceStore`；T05 把契约注册进 App 容器并接「视图 → 主题」。
 - T01 的 `LYRE_THEME_APPEARANCE` 环境变量覆盖只服务首帧验收，T04 的偏好文件落地后由偏好取代，不得在 T05 之后继续作为产品开关。
 
