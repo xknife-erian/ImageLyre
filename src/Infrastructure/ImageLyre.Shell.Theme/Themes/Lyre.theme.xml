@@ -76,6 +76,10 @@
     <Control Catalog="AtomUI" Id="ToolTip">
       <Tokens>
         <Token Name="ToolTipShadows" Value="none" />
+        <Token Name="ToolTipBackground" Value="#FFFFFF" />
+        <Token Name="ToolTipColor" Value="#141619" />
+        <Token Name="ToolTipFontSize" Value="13" />
+        <Token Name="ToolTipCornerRadius" Value="0" />
       </Tokens>
     </Control>
     <!--
@@ -130,6 +134,15 @@
           <Token Name="ItemBg" Value="#1C1F23" />
           <Token Name="ItemHoverBg" Value="#292E34" />
           <Token Name="ItemColor" Value="#E9ECEF" />
+        </Tokens>
+      </Control>
+      <Control Catalog="AtomUI" Id="ToolTip">
+        <Tokens>
+          <Token Name="ToolTipShadows" Value="none" />
+          <Token Name="ToolTipBackground" Value="#1C1F23" />
+          <Token Name="ToolTipColor" Value="#E9ECEF" />
+          <Token Name="ToolTipFontSize" Value="13" />
+          <Token Name="ToolTipCornerRadius" Value="0" />
         </Tokens>
       </Control>
     </Controls>

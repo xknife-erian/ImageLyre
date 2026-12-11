@@ -64,7 +64,7 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 - 参数：`-OutDir`（必填）、`-Appearance Light|Dark|System`（默认 `System`）、`-Surface Main|Menu|About|Tooltip`（默认 `Main`）、`-TimeoutSeconds`（默认 30）。
 - 在临时目录生成 `preferences.toml`（`id=LyreLab`、`appearance=<小写>`），并用 `LYRE_PLUGIN_USER_DATA`、`LYRE_LOG_DIR` 指向临时目录隔离插件数据与日志。主题存储当前不读环境变量，脚本把临时偏好暂存到 `%APPDATA%/ImageLyre/preferences.toml`，退出时恢复原文件或删除本次写入；这是脚本的 `ponytail` 妥协，存储将来支持路径覆盖时应删除暂存。
 - 启动 `ImageLyre.App.exe --dev`，等待主窗体。`-Surface Main` 用 `PrintWindow(PW_RENDERFULLCONTENT)` 截整窗后裁客户区，保存 `main-<appearance>.png`；`-Surface Menu` 用 UIA 展开「视图」菜单，取三项菜单项外接矩形，只保存 `menu-<appearance>.png`（不拿主窗体冒充菜单）；`-Surface About` 用 UIA「帮助 → 关于」打开关于窗口（Help 展开失败时用工具条「关于」同一入口兜底），只截关于窗口（含标题栏），保存 `dialog-<appearance>.png`；`-Surface Tooltip` 找刷新按钮并悬停，截 ToolTip 顶层 + 外沿 8px，保存 `tooltip-<appearance>.png`。同时保留 `stderr[-surface]-<appearance>.log`、`stdout[-surface]-<appearance>.log` 与 `capture[-surface]-<appearance>.json`。首帧捕获不可靠，输出明确写 `first-frame=unavailable`，不伪造首帧。
-- 当前会话 Win32 光标实测：刷新按钮 HelpText=`刷新插件状态`，Light 单次截到 94×34 ToolTip，但中心文字 #7A8285 未命中 ColorText；Dark 多次无 ToolTip 顶层，随后复制/外部桌面操作还会移动光标或最小化主窗体。因此 tooltip 两点保持 not-covered，不假 pass；脚本删除旧目标、打印人工步骤并退出 3，诊断含按钮矩形、光标、HelpText 与全部顶层窗口。
+- 当前会话 Win32 光标实测：刷新按钮 HelpText=`刷新插件状态`，但外部桌面持续移动光标/抢前台，T03c 接入 ToolTip Token 后仍无法稳定出现 ToolTip 顶层，未取得 `tooltip-<appearance>.png`；tooltip 两点保持 not-covered，不假 pass。脚本删除旧目标、打印人工步骤并退出 3，诊断含按钮矩形、光标、HelpText、前台窗口与全部顶层窗口。
 - 退出码：`0` 成功；`3` 非 Windows、找不到主窗体、菜单/关于 UIA 失败、ToolTip 未出现、PrintWindow 失败或全黑图，打印人工步骤（偏好 TOML、启动命令、目标路径、恢复提醒），旧目标会先删除，不拿旧 PNG 冒充；`2` 缺主程序/参数前置错误；`1` 其它失败。
 
 `theme-visual.ps1`：

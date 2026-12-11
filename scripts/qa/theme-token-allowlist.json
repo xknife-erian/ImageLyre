@@ -39,7 +39,11 @@
     "MenuPopupBgColor",
     "ItemBg",
     "ItemHoverBg",
-    "ItemColor"
+    "ItemColor",
+    "ToolTipBackground",
+    "ToolTipColor",
+    "ToolTipFontSize",
+    "ToolTipCornerRadius"
   ],
   "forbiddenTokens": [
     "canvas.ink",

@@ -27,7 +27,7 @@
       "id": "tooltip",
       "label": "工具提示",
       "status": "not-covered",
-      "reason": "Win32 光标悬停仅 Light 单次截到 94x34 ToolTip（Dark 多次无顶层）；截图中心文字 #7A8285 未命中 ColorText，不能判 PASS；两点保持 not-covered"
+      "reason": "T03c ToolTip 控件 Token 已加且构建通过，但 Win32 光标悬停仍无法稳定出现 ToolTip 顶层（外部桌面持续移动光标/抢前台），无 tooltip PNG；两点保持 not-covered"
     }
   ],
   "surfaces": [
@@ -478,14 +478,14 @@
         "expected": { "light": "#141619", "dark": "#E9ECEF" },
         "actual": { "light": null, "dark": null },
         "status": "not-yet-covered",
-        "reason": "Win32 光标悬停仅 Light 单次出现 ToolTip，Dark 多次无顶层；Light 图中心文字 #7A8285，未命中 ColorText，保持 not-covered"
+        "reason": "T03c ToolTip Token 已接；Win32 悬停仍无稳定 ToolTip 顶层（外部光标/前台干扰），未取得 PNG，保持 not-covered"
       },
       {
         "id": "tooltip.noShadow",
         "expected": { "light": "none", "dark": "none" },
         "actual": { "light": null, "dark": null },
         "status": "not-yet-covered",
-        "reason": "无稳定 ToolTip 截图（Light 单次/ Dark 无），无法按外沿 8px 验证；不假 pass"
+        "reason": "无 ToolTip 截图，无法按外沿 8px 验证；T03c Token 已加但不假 pass"
       }
     ]
   },

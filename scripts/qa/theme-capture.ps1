@@ -404,6 +404,9 @@ public static class LyreThemeCapture
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int command);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
@@ -432,6 +435,22 @@ public static class LyreThemeCapture
 
     public static void Raise(IntPtr hWnd) { SetWindowPos(hWnd, new IntPtr(-1), 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0040); }
     public static void Drop(IntPtr hWnd) { SetWindowPos(hWnd, new IntPtr(-2), 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0040); }
+
+    public static bool ForceForeground(IntPtr hWnd)
+    {
+        IntPtr foreground = GetForegroundWindow();
+        uint foregroundThread = GetWindowThreadProcessId(foreground, out _);
+        uint currentThread = GetCurrentThreadId();
+        bool attached = AttachThreadInput(currentThread, foregroundThread, true);
+        try
+        {
+            return SetForegroundWindow(hWnd);
+        }
+        finally
+        {
+            if (attached) AttachThreadInput(currentThread, foregroundThread, false);
+        }
+    }
 
     public static IntPtr FindSmallPopupWindow(uint processId, IntPtr exclude)
     {
@@ -624,9 +643,15 @@ try {
     if ($Surface -eq 'Tooltip') {
         Add-Type -AssemblyName UIAutomationClient
         Add-Type -AssemblyName UIAutomationTypes
-        # 外部桌面操作可能把主窗体最小化到 -32000；先恢复，再重新取 UIA 矩形。
+        # 外部桌面操作可能把主窗体最小化到 -32000；先恢复并置顶，再点空白客户区激活。
         [void][LyreThemeCapture]::ShowWindow($handle, 9)
+        [LyreThemeCapture]::Raise($handle)
         Start-Sleep -Milliseconds 300
+        [void][LyreThemeCapture]::SetCursorPos($clientOrigin.X + 500, $clientOrigin.Y + 400)
+        [LyreThemeCapture]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+        [LyreThemeCapture]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 300
+        [void][LyreThemeCapture]::ForceForeground($handle)
         $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
         $refreshButton = Find-UiaButtonByHelpText -Root $root -HelpText '刷新插件状态'
         if ($null -ne $refreshButton) {
@@ -644,11 +669,15 @@ try {
 
         $targetX = [int]($refreshBounds.X + $refreshBounds.Width / 2)
         $targetY = [int]($refreshBounds.Y + $refreshBounds.Height / 2)
-        [void][LyreThemeCapture]::SetForegroundWindow($handle)
+        [void][LyreThemeCapture]::ForceForeground($handle)
+        for ($moveStep = 1; $moveStep -le 12; $moveStep++) {
+            [void][LyreThemeCapture]::SetCursorPos(
+                $targetX - 36 + ($moveStep * 3), $targetY)
+            Start-Sleep -Milliseconds 25
+        }
         [void][LyreThemeCapture]::SetCursorPos($targetX, $targetY)
-        [LyreThemeCapture]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
-        [LyreThemeCapture]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
-        Start-Sleep -Milliseconds 300
+        [LyreThemeCapture]::mouse_event(0x0001, 0, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 1200
         $tooltipHandle = [IntPtr]::Zero
         for ($hoverAttempt = 0; $hoverAttempt -lt 20; $hoverAttempt++) {
             [void][LyreThemeCapture]::SetCursorPos($targetX, $targetY)
@@ -667,7 +696,7 @@ try {
         $cursor = [LyreThemeCapture+POINT]::new()
         [void][LyreThemeCapture]::GetCursorPos([ref]$cursor)
         $helpText = if ($null -ne $refreshButton) { $refreshButton.Current.HelpText } else { '<UIA button unavailable>' }
-        Write-Host "TOOLTIP DIAG button=($($refreshBounds.X),$($refreshBounds.Y),$($refreshBounds.Width)x$($refreshBounds.Height)) help=[$helpText] cursor=($($cursor.X),$($cursor.Y))"
+        Write-Host "TOOLTIP DIAG button=($($refreshBounds.X),$($refreshBounds.Y),$($refreshBounds.Width)x$($refreshBounds.Height)) help=[$helpText] cursor=($($cursor.X),$($cursor.Y)) foreground=$([LyreThemeCapture]::GetForegroundWindow()) main=$handle"
         $topLevelWindows = [LyreThemeCapture]::ListTopLevelWindows([uint32]$process.Id)
         foreach ($windowInfo in $topLevelWindows) {
             Write-Host "TOOLTIP WINDOW $windowInfo"
