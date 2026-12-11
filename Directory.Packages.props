@@ -4,7 +4,7 @@
   </PropertyGroup>
   <!--
     UI 路线：AtomUI 与 Avalonia 成对锁定（基线 §3.1），任一侧升级都要整组回归。
-    AtomUI 6.3.0 编译于 Avalonia 12.2.0；6.3 起设计语言必须显式启用，App 另引
+    AtomUI 6.3.4 编译于 Avalonia 12.2.1；6.3 起设计语言必须显式启用，App 另引
     AtomUI.DesignLanguages.AntDesign 与 AtomUI.Desktop.Controls.Themes.AntDesign，
     启动时调用 UseAntDesign(...) 与 UseDesktopControls() 并列。
   -->
@@ -18,9 +18,9 @@
     <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.4" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.4" />
-    <PackageVersion Include="AtomUI.Desktop.Controls" Version="6.3.3" />
-    <PackageVersion Include="AtomUI.DesignLanguages.AntDesign" Version="6.3.3" />
-    <PackageVersion Include="AtomUI.Desktop.Controls.Themes.AntDesign" Version="6.3.3" />
+    <PackageVersion Include="AtomUI.Desktop.Controls" Version="6.3.4" />
+    <PackageVersion Include="AtomUI.DesignLanguages.AntDesign" Version="6.3.4" />
+    <PackageVersion Include="AtomUI.Desktop.Controls.Themes.AntDesign" Version="6.3.4" />
     <PackageVersion Include="ReactiveUI" Version="26.0.1" />
     <PackageVersion Include="ReactiveUI.Avalonia" Version="12.1.6" />
     <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
