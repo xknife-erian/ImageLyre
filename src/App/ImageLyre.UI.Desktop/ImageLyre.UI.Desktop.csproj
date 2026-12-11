@@ -26,6 +26,8 @@
     <ProjectReference Include="..\..\Infrastructure\Contracts\ImageLyre.Shell.Contracts\ImageLyre.Shell.Contracts.csproj" />
     <ProjectReference Include="..\..\Infrastructure\ImageLyre.Shell.Menus\ImageLyre.Shell.Menus.csproj" />
     <ProjectReference Include="..\..\Infrastructure\ImageLyre.Governance\ImageLyre.Governance.csproj" />
+    <!-- 桌面启动把 TOML 偏好与 AtomUI 端口组合成 IThemeService；主题实现不在 App 里复制。 -->
+    <ProjectReference Include="..\..\Infrastructure\ImageLyre.Shell.Theme\ImageLyre.Shell.Theme.csproj" />
   </ItemGroup>
 
   <ItemGroup>

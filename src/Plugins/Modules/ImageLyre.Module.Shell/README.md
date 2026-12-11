@@ -8,7 +8,7 @@ M1 的壳插件：以 `BasePicoModule<IWorkbenchShell>` 的 `Build()` 产出 `Sh
 
 - 不放 App 编排：不创建桌面生命周期、不注册本地化服务、不驱动 Bootstrap、不执行 `RegisterFeatureAttachments`，这些属于 `ImageLyre.App` 与 T12；壳只回答“窗口长什么样、槽位在哪里”。
 - 不放 Feature 内容：工具栏、辅助面板与状态栏中段的真实附着物由 Feature 贡献，壳只提供容器、空态和排序渲染；面板空态“尚无测量”与视口空态“无图像”是壳的静态内容，状态栏五段是 M1 的规格占位。
-- 不放真实菜单：菜单条只保留一个「文件」顶层，下面是壳自有的中文/English 语言切换与一个置灰占位项；其余菜单项将来由命令注册表平台插件与各 Feature 贡献（G2）。M1 不在壳里预置八个顶层，除语言项外不给菜单项挂点击命令。
+- 不放真实菜单：菜单条保留「文件」与壳自有的「视图」；「视图」下浅色/深色/跟随系统三项调用 `IThemeService`，其余顶层菜单与菜单项由命令注册表平台插件与各 Feature 贡献（G2）。M1 不在壳里预置八个顶层，也不硬编码插件菜单。
 - 不放 Bootstrap 与插件扫描：不解析启动参数、不初始化日志、不调用 `PicoPluginSystem`，这些在 `ImageLyre.Bootstrap` 与 App 入口。
 - 壳文案资源化：实现 `ILocalizationSource`，提供 `lyre.shell.*` 的 zh-CN/en-US 文案；菜单、状态栏、视口/面板空态、窗口标题与语言菜单项都经 `ILocalizationService.Get` 取文本，语言切换只刷新已有控件的文本，不重建窗口。M1 只有中英两套，更多语言归后续任务。
 - 不放产品能力：没有图像、ROI、测量、文档、设置代码，视口只是槽位容器。

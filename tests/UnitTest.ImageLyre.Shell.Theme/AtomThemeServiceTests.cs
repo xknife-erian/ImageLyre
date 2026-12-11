@@ -246,6 +246,35 @@ public sealed class AtomThemeServiceTests
         _changed.Should().ContainSingle();
     }
 
+    [Fact(DisplayName = "13.Changed 通过 dispatch 派发，事件在派发器内触发")]
+    public async Task Test013()
+    {
+        int dispatchCount = 0;
+        bool insideDispatch = false;
+        bool eventInsideDispatch = false;
+        var service = new AtomThemeService(
+            _store,
+            _port,
+            Themes,
+            new ThemeChoice("LyreLab", ThemePreference.System),
+            action =>
+            {
+                dispatchCount++;
+                insideDispatch = true;
+                action();
+                insideDispatch = false;
+            });
+        service.Changed += (_, _) => eventInsideDispatch = insideDispatch;
+        _port.Handler = _ => Task.FromResult(ThemeChangeOutcome.Committed);
+
+        ThemeChangeOutcome outcome = await service.ApplyAsync(
+            new ThemeChoice("LyreLab", ThemePreference.Dark), CancellationToken.None);
+
+        outcome.Should().Be(ThemeChangeOutcome.Committed);
+        dispatchCount.Should().Be(1);
+        eventInsideDispatch.Should().BeTrue();
+    }
+
     private sealed class FakeThemeApplyPort : IThemeApplyPort
     {
         private readonly object _sync = new();

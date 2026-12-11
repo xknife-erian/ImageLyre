@@ -28,8 +28,12 @@ public sealed class HeadlessShellWindowTests : HeadlessUiTestBase
             harness.Shell.Should().BeOfType<ShellWindow>($"{nameof(ShellModule.Build)} 必须交出真实壳窗口");
             window.Title.Should().Be("ImageLyre 工作台");
 
-            AtomMenu menu = window.GetVisualDescendants().OfType<AtomMenu>().Single();
-            menu.Items.OfType<AtomMenuItem>().Single().Header?.ToString().Should().Be("文件");
+            AtomMenu menu = FindRootMenu(window);
+            string?[] headers = menu.Items.OfType<AtomMenuItem>()
+                .Select(item => item.Header?.ToString())
+                .ToArray();
+            headers.Should().Contain("文件");
+            headers.Should().Contain("视图");
 
             window.Close();
             Dispatcher.UIThread.RunJobs();
@@ -123,13 +127,52 @@ public sealed class HeadlessShellWindowTests : HeadlessUiTestBase
         });
     }
 
-    private static AtomMenuItem FindFileMenu(ShellWindow window) =>
+    [Fact(DisplayName = "5.视图菜单展开后三个主题项可见")]
+    public async Task Test005()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            using var harness = ShellWindowHarness.Create();
+            ShellWindow window = harness.Window;
+
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            AtomMenuItem view = FindViewMenu(window);
+            AtomPopup? popup = OpenSubMenu(view);
+
+            popup.Should().NotBeNull("视图菜单应有 PART_Popup");
+            popup!.Child.Should().NotBeNull();
+            string[] texts = popup.Child!.GetVisualDescendants()
+                .OfType<AvaloniaTextBlock>()
+                .Select(block => block.Text ?? string.Empty)
+                .Where(text => !string.IsNullOrWhiteSpace(text))
+                .ToArray();
+
+            texts.Should().Contain("浅色");
+            texts.Should().Contain("深色");
+            texts.Should().Contain("跟随系统");
+
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        });
+    }
+
+    private static AtomMenu FindRootMenu(ShellWindow window) =>
         window.GetVisualDescendants()
             .OfType<AtomMenu>()
-            .Single()
-            .Items
+            .Single(menu => menu.Items.OfType<AtomMenuItem>()
+                .Any(item => item.Header?.ToString() is "文件" or "File"));
+
+    private static AtomMenuItem FindFileMenu(ShellWindow window) =>
+        window.GetVisualDescendants()
             .OfType<AtomMenuItem>()
-            .Single();
+            .Single(item => item.Header?.ToString() is "文件" or "File");
+
+    private static AtomMenuItem FindViewMenu(ShellWindow window) =>
+        window.GetVisualDescendants()
+            .OfType<AtomMenuItem>()
+            .Single(item => item.Header?.ToString() is "视图" or "View");
 
     /// <summary>打开子菜单并读 AtomUI <c>MenuItem</c> 的 <c>PART_Popup</c>；Popup 是私有字段，测试用反射读取。</summary>
     /// <remarks>

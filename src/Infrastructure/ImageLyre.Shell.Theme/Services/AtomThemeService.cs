@@ -21,6 +21,7 @@ public sealed class AtomThemeService : IThemeService
     private readonly IThemePreferenceStore _store;
     private readonly IThemeApplyPort _port;
     private readonly IReadOnlyList<ThemeOption> _themes;
+    private readonly Action<Action> _dispatch;
     private readonly List<Waiter> _waiters = [];
 
     private Waiter? _pending;
@@ -32,12 +33,14 @@ public sealed class AtomThemeService : IThemeService
     /// <param name="port">真实主题应用端口；T05b 的适配器实现。</param>
     /// <param name="themes">主题目录的只读快照，用于校验目标 Id。</param>
     /// <param name="initial">初始选择，由 T05b 从偏好存储读出后传入。</param>
-    /// <exception cref="ArgumentNullException">任一引用参数为 <see langword="null"/>。</exception>
+    /// <param name="dispatch">事件派发器；默认同步执行，T05b 传 <c>Dispatcher.UIThread.Post</c>。</param>
+    /// <exception cref="ArgumentNullException">任一必需引用参数为 <see langword="null"/>。</exception>
     public AtomThemeService(
         IThemePreferenceStore store,
         IThemeApplyPort port,
         IReadOnlyList<ThemeOption> themes,
-        ThemeChoice initial)
+        ThemeChoice initial,
+        Action<Action>? dispatch = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(port);
@@ -46,6 +49,7 @@ public sealed class AtomThemeService : IThemeService
         _store = store;
         _port = port;
         _themes = Array.AsReadOnly([.. themes]);
+        _dispatch = dispatch ?? (action => action());
         _current = Normalize(initial);
     }
 
@@ -188,7 +192,7 @@ public sealed class AtomThemeService : IThemeService
                 if (committed)
                 {
                     Persist(next.Choice);
-                    RaiseChanged(next.Choice);
+                    DispatchChanged(next.Choice);
                 }
 
                 Complete(batch, outcome);
@@ -230,6 +234,18 @@ public sealed class AtomThemeService : IThemeService
         catch (Exception ex)
         {
             Trace.TraceWarning("主题偏好写入异常，视觉切换保持提交状态：{0}：{1}", ex.GetType().Name, ex.Message);
+        }
+    }
+
+    private void DispatchChanged(ThemeChoice choice)
+    {
+        try
+        {
+            _dispatch(() => RaiseChanged(choice));
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning("主题 Changed 派发失败：{0}：{1}", ex.GetType().Name, ex.Message);
         }
     }
 

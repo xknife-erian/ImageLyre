@@ -17,7 +17,7 @@
 - 不按名字登记插件：插件只经 `ImageLyre.App.csproj` 的通配 `ProjectReference` 被发现，新增插件不改本工程文件；按名字的插件引用一律禁止，验收 E 检查按名引用数为 0。
 - 不放本地化实现与资源聚合：`LocalizationService` 在 `ImageLyre.Localization`，启动画面文案源与资源键在 `ImageLyre.UI.Desktop.Localization`；本工程只创建服务实例并把它交给 Presentation。
 - 不放第四条命令与业务命令：`Cli/CliHost.cs` 只有 `--version`、`--plugins`、`--help` 三条命令，业务命令按 `ADR-0001` §2.5 归 G2；CLI 文本是机器可读接口，不经过 `ILocalizationService`，也不做本地化。
-- 不放产品能力与主界面布局：没有图像、ROI、测量、文档、设置代码，也没有菜单、状态栏、面板容器或主题配置。
+- 不放产品能力与主界面布局：没有图像、ROI、测量、文档、设置代码，也没有菜单、状态栏、面板容器；主题首帧选择由 `Program` 在 `AppBuilder` 前同步读 `preferences.toml` 并交给 `WithInitialTheme`，App 不实现主题服务、切换菜单或偏好存储。
 - 不保留旧的编排门闩：`CompositionGate` 与 `BootstrapHost` 已随 T08/T09 删除，关停语义由 Bootstrap 的 `ExitArbiter` 与 Presentation 的 `DesktopStopPlan` 承接；App 内不再有生产死代码。
 
 ## 调试启动

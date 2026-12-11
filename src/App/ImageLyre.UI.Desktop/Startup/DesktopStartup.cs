@@ -1,7 +1,11 @@
 using System.Diagnostics;
 using System.Globalization;
+using AtomUI;
+using AtomUI.Theme;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
 using Cangming.PicoPlugins.Core;
 using ImageLyre.Bootstrap;
 using ImageLyre.Bootstrap.Startup;
@@ -10,7 +14,11 @@ using ImageLyre.Contracts;
 using ImageLyre.Contracts.Governance;
 using ImageLyre.Governance;
 using ImageLyre.Shell.Contracts.Menus;
+using ImageLyre.Shell.Contracts.Theming;
 using ImageLyre.Shell.Menus;
+using ImageLyre.Shell.Theme;
+using ImageLyre.Shell.Theme.Preferences;
+using ImageLyre.Shell.Theme.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -133,6 +141,7 @@ public static class DesktopStartup
                     services.AddSingleton<ILocalizationService>(localization);
                     services.AddSingleton<IMenuRegistry>(new MenuRegistry());
                     services.AddSingleton<IGovernanceDiagnosticSink>(governanceSink);
+                    services.AddSingleton<IThemeService>(CreateThemeService());
                     services.AddSingleton(manifest);
                     services.AddSingleton<IPluginGovernance>(provider => new PluginGovernance(
                         provider.GetRequiredService<IPluginManager>(),
@@ -249,6 +258,34 @@ public static class DesktopStartup
                 desktop.Shutdown(exitCode);
             }
         }
+    }
+
+    /// <summary>用 AtomUI 当前主题目录与 TOML 偏好创建主题服务单例。</summary>
+    /// <returns>已绑定存储、AtomUI 端口、目录快照与初始选择的主题服务。</returns>
+    /// <remarks>
+    /// 主题管理器在 Avalonia 初始化后、本方法执行前已可用，因此这里投影 <c>IThemeManager.Themes</c> 并读取一次偏好；
+    /// 事件派发走 <see cref="Dispatcher.UIThread.Post(Action, DispatcherPriority)"/>，服务本身不引用 Avalonia。
+    /// </remarks>
+    private static IThemeService CreateThemeService()
+    {
+        IThemeManager manager = Application.Current?.GetThemeManager()
+            ?? throw new InvalidOperationException("AtomUI 主题管理器尚未初始化，无法注册 IThemeService。");
+
+        var store = TomlThemePreferenceStore.CreateDefault();
+        ThemePreferenceState preference = store.Load();
+        ThemeOption[] themes = manager.Themes
+            .Select(info => new ThemeOption(
+                info.Id,
+                info.Name,
+                string.Equals(info.Id, LyreThemeCatalog.ThemeId, StringComparison.Ordinal)))
+            .ToArray();
+
+        return new AtomThemeService(
+            store,
+            new AtomUiThemeApplyPort(),
+            themes,
+            new ThemeChoice(preference.ThemeId, preference.Appearance),
+            action => Dispatcher.UIThread.Post(action));
     }
 
     /// <summary>等待唯一一次关停，并把失败收敛为日志；供失败路径与兜底事件共用。</summary>

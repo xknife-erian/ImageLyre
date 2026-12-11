@@ -5,6 +5,10 @@ namespace ImageLyre.Module.Shell;
 internal static class ShellStringKeys
 {
     internal static string MenuFile => "lyre.shell.menu.file";
+    internal static string MenuView => "lyre.shell.menu.view";
+    internal static string MenuThemeLight => "lyre.shell.menu.theme.light";
+    internal static string MenuThemeDark => "lyre.shell.menu.theme.dark";
+    internal static string MenuThemeSystem => "lyre.shell.menu.theme.system";
     internal static string MenuLanguageZh => "lyre.shell.menu.languageZh";
     internal static string MenuLanguageEn => "lyre.shell.menu.languageEn";
     internal static string MenuPlaceholderItem => "lyre.shell.menu.placeholderItem";
@@ -21,6 +25,10 @@ internal static class ShellStringKeys
     internal static IReadOnlyList<string> All =>
     [
         MenuFile,
+        MenuView,
+        MenuThemeLight,
+        MenuThemeDark,
+        MenuThemeSystem,
         MenuLanguageZh,
         MenuLanguageEn,
         MenuPlaceholderItem,

@@ -8,8 +8,8 @@
 
 ## 边界
 
-- 测 `ThemePreferenceState`、`IThemePreferenceStore` 与 `TomlThemePreferenceStore` 的文件行为，以及 `AtomThemeService` 在 Fake `IThemeApplyPort`/`IThemePreferenceStore` 下的服务语义。
-- 不测 AtomUI 适配器、App 接线、壳菜单、切换入口与全局首选项；这些属于 T05b 或后续全局设置任务。
+- 测 `ThemePreferenceState`、`IThemePreferenceStore` 与 `TomlThemePreferenceStore` 的文件行为，`AtomThemeService` 在 Fake `IThemeApplyPort`/`IThemePreferenceStore` 下的服务语义，以及 `AtomUiThemeApplyPort` 在 Fake `IThemeManager` 下的选择拼装与状态映射；端口测试不启动 Avalonia。
+- 不测 AtomUI 真实管理器、App 接线、壳菜单、切换入口与全局首选项；这些属于 T05b 的桌面集成或后续全局设置任务。
 - 所有读写落在测试临时目录，测试结束删除；不写仓库内 `preferences.toml`，不读环境变量。
 
 ## 依赖方向

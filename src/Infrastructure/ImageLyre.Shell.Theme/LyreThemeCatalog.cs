@@ -3,6 +3,8 @@ using AtomUI;
 using AtomUI.DesignLanguages.AntDesign;
 using AtomUI.Generated.ImageLyreShellTheme;
 using AtomUI.Theme;
+using ImageLyre.Shell.Theme.Preferences;
+using LyreThemePreference = ImageLyre.Shell.Contracts.Theming.ThemePreference;
 
 namespace ImageLyre.Shell.Theme;
 
@@ -31,46 +33,36 @@ public static class LyreThemeCatalog
     /// <summary>启动日志中主题提交时间戳的固定字段名，T05 的 <c>first.frame</c> 与 B 判据按它消费。</summary>
     public const string CommitLogField = "theme.commit";
 
-    /// <summary>首帧明暗的临时环境变量名，仅用于 T01 的暗色验收。</summary>
-    /// <remarks><c>Dark</c> 或 <c>Light</c> 覆盖系统解析；缺省、空值与无法识别的值都回落到跟随系统。</remarks>
-    public const string AppearanceVariable = "LYRE_THEME_APPEARANCE";
-
     #region 首帧选择
 
-    /// <summary>构造默认首帧选择：Lyre Lab 主题、明暗开放并跟随系统。</summary>
-    /// <returns>尚未提交的 <see cref="ThemeSelection"/>；明暗由主题管理器在首帧前同步解析。</returns>
-    /// <remarks>
-    /// 跟随系统必须走 <c>FollowSystemAppearance()</c>，由主题管理器解析当前系统明暗并保留后续跟随能力；
-    /// 自行读一次系统配色再拼 <c>WithAppearance</c> 会在系统切换后失去自动跟随，属于设计禁止的替代实现。
-    /// </remarks>
-    public static ThemeSelection CreateDefaultSelection() =>
-        ThemeSelection.Of<AntDesignLanguage>()
-            .WithTheme(ThemeId)
-            .FollowSystemAppearance();
-
-    /// <summary>构造首帧选择，并在设置了 <see cref="AppearanceVariable"/> 时用环境变量临时覆盖明暗。</summary>
+    /// <summary>把持久化的主题偏好拼成首帧选择；缺失或损坏由存储层回落默认。</summary>
+    /// <param name="state">从 <c>preferences.toml</c> 读出的主题与明暗意愿。</param>
     /// <returns>用于 <c>WithInitialTheme</c> 的 <see cref="ThemeSelection"/>。</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="state"/> 为 <see langword="null"/>。</exception>
     /// <remarks>
     /// <para>
-    /// 覆盖在构造选择时生效，早于首帧编译，因此暗色验收看到的是第一帧而不是启动后的补切；
-    /// 环境变量缺省、为空或无法识别时保持 <see cref="CreateDefaultSelection"/> 的跟随系统语义。
+    /// 主题 Id 非空时用 <c>WithTheme</c> 选中具名主题；空 Id 用 <c>WithoutTheme</c> 表示语言默认。
+    /// <c>System</c> 必须走 <c>FollowSystemAppearance()</c>，由主题管理器在首帧前解析系统明暗并保留后续跟随能力；
+    /// 自行读一次系统配色再拼 <c>WithAppearance</c> 会在系统变化后失去跟随，属于设计禁止的替代实现。
     /// </para>
     /// <para>
-    /// 这是 T01 的验收开关，不是产品能力：T04 的偏好存储落地后，由 <c>ThemeChoice</c> 的明暗意愿取代它，
-    /// 届时删除本方法与常量，并在 T05 的启动链里改读偏好。
+    /// 选择在 <c>UseAtomUI</c> 回调里、<c>StartWithClassicDesktopLifetime</c> 之前构造并提交，
+    /// 因此不存在“先显示默认主题再补切”的中间帧。
     /// </para>
     /// </remarks>
-    public static ThemeSelection CreateInitialSelection()
+    public static ThemeSelection CreateSelection(ThemePreferenceState state)
     {
-        ThemeSelection selection = CreateDefaultSelection();
+        ArgumentNullException.ThrowIfNull(state);
 
-        // ponytail: T04 的 FileThemePreferenceStore 接管后删除环境变量覆盖，改为按 ThemeChoice 的明暗意愿构造。
-        string? requested = Environment.GetEnvironmentVariable(AppearanceVariable);
-        return requested?.Trim().ToUpperInvariant() switch
+        ThemeSelection selection = string.IsNullOrWhiteSpace(state.ThemeId)
+            ? ThemeSelection.Of<AntDesignLanguage>().WithoutTheme()
+            : ThemeSelection.Of<AntDesignLanguage>().WithTheme(state.ThemeId);
+
+        return state.Appearance switch
         {
-            "DARK" => selection.WithAppearance(ThemeAppearance.Dark),
-            "LIGHT" => selection.WithAppearance(ThemeAppearance.Light),
-            _ => selection,
+            LyreThemePreference.Light => selection.WithAppearance(ThemeAppearance.Light),
+            LyreThemePreference.Dark => selection.WithAppearance(ThemeAppearance.Dark),
+            _ => selection.FollowSystemAppearance(),
         };
     }
 

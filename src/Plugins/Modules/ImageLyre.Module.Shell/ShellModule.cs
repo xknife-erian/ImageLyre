@@ -5,6 +5,8 @@ using Cangming.PicoPlugins.Core.Features;
 using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
 using ImageLyre.Shell.Contracts;
+using ImageLyre.Shell.Contracts.Menus;
+using ImageLyre.Shell.Contracts.Theming;
 using Microsoft.Extensions.Logging;
 
 namespace ImageLyre.Module.Shell;
@@ -35,6 +37,7 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
 
     private readonly ShellModuleContext _context;
     private readonly ShellStringSource _stringSource = new();
+    private Lazy<IIoCManager>? _ioc;
     private Lazy<IWorkbenchShell>? _shell;
 
     /// <summary>创建一个只完成上下文装配的壳插件。</summary>
@@ -74,6 +77,7 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
     public Task<IPicoPlugin> InjectAsync(Lazy<IIoCManager> iocLazy)
     {
         ArgumentNullException.ThrowIfNull(iocLazy);
+        _ioc = iocLazy;
         _context.SetIoC(iocLazy);
 
         return Task.FromResult<IPicoPlugin>(this);
@@ -108,7 +112,89 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
     protected override Task<bool> OnStartAsync()
     {
         _context.Localization.AddSource(_stringSource);
+        RegisterThemeMenu();
         s_logger.LogInformation("壳插件已启动，文案源已注册。");
         return Task.FromResult(true);
+    }
+
+    /// <summary>注册「视图」顶层菜单与浅色/深色/跟随系统三项主题命令。</summary>
+    /// <remarks>
+    /// 注册发生在 <see cref="Build"/> 构造窗口之前，因此窗口第一次渲染就能看到三项；点击只调
+    /// <see cref="IThemeService.ApplyAsync"/>，失败写日志，不弹窗、不改窗口。
+    /// </remarks>
+    private void RegisterThemeMenu()
+    {
+        try
+        {
+            IMenuRegistry menus = _context.Menus;
+            menus.RegisterMenu(new MenuDefinition("view", ShellStringKeys.MenuView, 20));
+            RegisterThemeItem(menus, "light", ShellStringKeys.MenuThemeLight, 10, ThemePreference.Light);
+            RegisterThemeItem(menus, "dark", ShellStringKeys.MenuThemeDark, 20, ThemePreference.Dark);
+            RegisterThemeItem(menus, "system", ShellStringKeys.MenuThemeSystem, 30, ThemePreference.System);
+            s_logger.LogInformation("视图菜单已注册：浅色/深色/跟随系统。");
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogError(ex, "视图菜单注册失败，主题切换入口不可用。");
+        }
+    }
+
+    private void RegisterThemeItem(
+        IMenuRegistry menus,
+        string id,
+        string titleKey,
+        int order,
+        ThemePreference preference)
+    {
+        menus.RegisterItem(new MenuItemDefinition(
+            "view",
+            $"lyre.shell.theme.{id}",
+            titleKey,
+            order,
+            () => ApplyThemeAsync(preference),
+            $"lyre.theme.{id}"));
+    }
+
+    /// <summary>把菜单点击转成主题服务的一次意图；失败只记日志。</summary>
+    private async Task ApplyThemeAsync(ThemePreference preference)
+    {
+        IThemeService? service = ResolveThemeService();
+        if (service is null)
+        {
+            s_logger.LogWarning("主题服务未注册，忽略视图菜单的主题切换。");
+            return;
+        }
+
+        try
+        {
+            ThemeChoice current = service.Current;
+            ThemeChangeOutcome outcome = await service.ApplyAsync(
+                new ThemeChoice(current.ThemeId, preference), CancellationToken.None);
+            if (outcome == ThemeChangeOutcome.Failed)
+            {
+                s_logger.LogWarning("主题切换失败：{Preference}", preference);
+            }
+            else
+            {
+                s_logger.LogInformation("主题切换已提交：{Preference}（{Outcome}）", preference, outcome);
+            }
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogError(ex, "主题切换抛出异常：{Preference}", preference);
+        }
+    }
+
+    private IThemeService? ResolveThemeService()
+    {
+        try
+        {
+            return _ioc?.Value.Resolve<IThemeService>();
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogWarning(ex, "主题服务解析失败。");
+            return null;
+        }
     }
 }

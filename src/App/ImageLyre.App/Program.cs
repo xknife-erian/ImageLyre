@@ -10,6 +10,7 @@ using ImageLyre.Bootstrap.Startup;
 using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Localization;
 using ImageLyre.Shell.Theme;
+using ImageLyre.Shell.Theme.Preferences;
 using ImageLyre.UI.Desktop;
 using ImageLyre.UI.Desktop.Localization;
 using Microsoft.Extensions.Logging;
@@ -142,6 +143,10 @@ public static class Program
             localization.AddSource(new AppStringSource());
             StartupTiming.Mark("本地化与日志工厂已就绪");
 
+            // ponytail: 单文件同步读，缺失/损坏由存储层回落默认；读偏好必须早于 AppBuilder，不能等宿主启动后补切。
+            ThemePreferenceState preference = TomlThemePreferenceStore.CreateDefault().Load();
+            StartupTiming.Mark("主题偏好已读取");
+
             AppBuilder builder = AppBuilder.Configure<App>(() => new App(localization, loggerFactory, welcome))
                 .UseAtomUIPlatformDetect(AtomUIWindowingPlatform.Auto)
                 .UseAtomUI(atomUI =>
@@ -149,7 +154,7 @@ public static class Program
                     DesktopEntry.ConfigureAtomUI(atomUI);
                     // 主题包先注册，WithInitialTheme 才能按 Id 解析；选择在首帧前编译，不先挂默认主题再补切。
                     LyreThemeCatalog.Register(atomUI);
-                    atomUI.WithInitialTheme(LyreThemeCatalog.CreateInitialSelection());
+                    atomUI.WithInitialTheme(LyreThemeCatalog.CreateSelection(preference));
                     LyreThemeCatalog.LogCommitOnStartup(atomUI);
                 });
             StartupTiming.Mark("AppBuilder 已配置");

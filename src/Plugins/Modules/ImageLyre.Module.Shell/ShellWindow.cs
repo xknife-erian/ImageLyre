@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -67,6 +68,7 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     private AtomMenuItem _placeholderItem = null!;
     private (string Key, AtomTextBlock Block)[] _statusSegments = [];
     private AtomTextBlock _readyText = null!;
+    private bool _firstFrameLogged;
     private bool _disposed;
 
     /// <summary>按已注入的上下文构造壳窗口并贡献四个一级槽位。</summary>
@@ -100,8 +102,43 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         BindWindowBackgrounds();
         BuildMenu();
         Content = BuildLayout();
+        Opened += OnFirstFrameOpened;
         _localization.LanguageChanged += OnLanguageChanged;
         _menuRegistry.Changed += OnMenuRegistryChanged;
+    }
+
+    /// <summary>首个可见帧之后写一次 <c>first.frame</c> 时间戳，退出每帧路径。</summary>
+    /// <param name="sender">窗口，本方法不使用。</param>
+    /// <param name="e">事件参数，本方法不使用。</param>
+    /// <remarks>
+    /// <see cref="TopLevel.Opened"/> 在窗口显示时触发；把写日志排到 <see cref="DispatcherPriority.Background"/>，
+    /// 让首帧的布局与合成先完成。只由 <c>_firstFrameLogged</c> 放行一次，不订阅渲染循环。
+    /// </remarks>
+    private void OnFirstFrameOpened(object? sender, EventArgs e)
+    {
+        if (_firstFrameLogged)
+            return;
+
+        _firstFrameLogged = true;
+        Dispatcher.UIThread.Post(WriteFirstFrameLog, DispatcherPriority.Background);
+    }
+
+    private static void WriteFirstFrameLog()
+    {
+        string timestamp = DateTimeOffset.UtcNow.ToString(
+            "yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", CultureInfo.InvariantCulture);
+        try
+        {
+            Console.Error.WriteLine($"first.frame={timestamp}");
+        }
+        catch (IOException)
+        {
+            // stderr 不可用不影响首帧显示。
+        }
+        catch (ObjectDisposedException)
+        {
+            // 输出流已关闭，同上。
+        }
     }
 
     /// <summary>把窗口、标题栏与内容框的底绑到 <c>ColorBgLayout</c>，随明暗自动更新。</summary>

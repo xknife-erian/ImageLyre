@@ -27,7 +27,7 @@
 - T03 已把壳的标题栏、菜单栏、工具条与状态栏绑到 `ColorBgLayout`，右侧面板绑 `ColorBgContainer`，图像视口按 `ActualThemeVariant` 取 `LyreCanvasPalette`（现位于 `Shell.Contracts/Theming`）的 `CanvasLight`/`CanvasDark`；分隔线用 `ColorBorderSecondary`/`ColorBorder`，工具条图标改用 `ColorText`，未新增 `ControlTheme`。菜单弹出层、对话框与工具提示的采样仍待后续壳控件接入。
 - T04 已在 `ImageLyre.Shell.Contracts/Theming` 落 `IThemeService` 等契约，并在本工程实现主题专用的 `IThemePreferenceStore`/`TomlThemePreferenceStore`（`preferences.toml`，原子写、损坏留档、版本回落）。
 - T05a 已实现 `AtomThemeService`：串行提交、最后一次意图获胜、`NoOp`/`Failed`/`Committed`、提交后持久化与 `Changed` 事件；真实 UI 应用经 `IThemeApplyPort` 注入，T05b 提供 AtomUI 适配器并接 App/菜单。
-- T01 的 `LYRE_THEME_APPEARANCE` 环境变量覆盖只服务首帧验收；T04 的偏好文件已可读写，但尚未接进启动链，T05b 用偏好取代该临时开关。
+- T05b 已把 `preferences.toml` 接进启动链并删除 T01 的临时环境变量覆盖；`Program` 在 `WithInitialTheme` 前同步读偏好，`DesktopStartup` 注册 `IThemeService` 单例，`AtomUiThemeApplyPort` 在调用时取主题管理器，壳「视图」提供浅色/深色/跟随系统，`first.frame` 由壳窗口写一次。
 
 ## 取值与字重
 

@@ -24,6 +24,10 @@ internal sealed class ShellStringSource : ILocalizationSource
             ["zh-CN"] = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [ShellStringKeys.MenuFile] = "文件",
+                [ShellStringKeys.MenuView] = "视图",
+                [ShellStringKeys.MenuThemeLight] = "浅色",
+                [ShellStringKeys.MenuThemeDark] = "深色",
+                [ShellStringKeys.MenuThemeSystem] = "跟随系统",
                 [ShellStringKeys.MenuLanguageZh] = "中文",
                 [ShellStringKeys.MenuLanguageEn] = "English",
                 [ShellStringKeys.MenuPlaceholderItem] = "（菜单项由插件提供）",
@@ -40,6 +44,10 @@ internal sealed class ShellStringSource : ILocalizationSource
             ["en-US"] = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 [ShellStringKeys.MenuFile] = "File",
+                [ShellStringKeys.MenuView] = "View",
+                [ShellStringKeys.MenuThemeLight] = "Light",
+                [ShellStringKeys.MenuThemeDark] = "Dark",
+                [ShellStringKeys.MenuThemeSystem] = "Follow system",
                 [ShellStringKeys.MenuLanguageZh] = "中文",
                 [ShellStringKeys.MenuLanguageEn] = "English",
                 [ShellStringKeys.MenuPlaceholderItem] = "(Menu items supplied by plugins)",
