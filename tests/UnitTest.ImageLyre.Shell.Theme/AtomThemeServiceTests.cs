@@ -170,7 +170,7 @@ public sealed class AtomThemeServiceTests
         _changed.Should().ContainSingle();
     }
 
-    [Fact(DisplayName = "9.端口返回 NoOp 时 Current 不变、不写 store、不触发 Changed")]
+    [Fact(DisplayName = "9.端口返回 NoOp 但意图变化时更新 Current、持久化并触发 Changed")]
     public async Task Test009()
     {
         var service = CreateService(new ThemeChoice("LyreLab", ThemePreference.System));
@@ -180,9 +180,64 @@ public sealed class AtomThemeServiceTests
             new ThemeChoice("LyreLab", ThemePreference.Dark), CancellationToken.None);
 
         outcome.Should().Be(ThemeChangeOutcome.NoOp);
+        service.Current.Should().Be(new ThemeChoice("LyreLab", ThemePreference.Dark));
+        _store.Saved.Should().ContainSingle()
+            .Which.Should().Be(new ThemePreferenceState("LyreLab", ThemePreference.Dark));
+        _changed.Should().ContainSingle()
+            .Which.Should().Be(new ThemeChoice("LyreLab", ThemePreference.Dark));
+    }
+
+    [Fact(DisplayName = "14.视觉已亮时切跟随系统：NoOp 仍保存 System 并触发一次")]
+    public async Task Test014()
+    {
+        var service = CreateService(new ThemeChoice("LyreLab", ThemePreference.Light));
+        _port.Handler = _ => Task.FromResult(ThemeChangeOutcome.NoOp);
+
+        ThemeChangeOutcome outcome = await service.ApplyAsync(
+            new ThemeChoice("LyreLab", ThemePreference.System), CancellationToken.None);
+
+        outcome.Should().Be(ThemeChangeOutcome.NoOp);
         service.Current.Should().Be(new ThemeChoice("LyreLab", ThemePreference.System));
-        _store.Saved.Should().BeEmpty();
-        _changed.Should().BeEmpty();
+        _store.Saved.Should().ContainSingle()
+            .Which.Should().Be(new ThemePreferenceState("LyreLab", ThemePreference.System));
+        _changed.Should().ContainSingle()
+            .Which.Should().Be(new ThemeChoice("LyreLab", ThemePreference.System));
+    }
+
+    [Fact(DisplayName = "15.NoOp 持久化后再次请求同一 System 是真 NoOp")]
+    public async Task Test015()
+    {
+        var service = CreateService(new ThemeChoice("LyreLab", ThemePreference.Light));
+        _port.Handler = _ => Task.FromResult(ThemeChangeOutcome.NoOp);
+        await service.ApplyAsync(new ThemeChoice("LyreLab", ThemePreference.System), CancellationToken.None);
+        int portCalls = _port.Calls.Count;
+        int savedCount = _store.Saved.Count;
+        int changedCount = _changed.Count;
+
+        ThemeChangeOutcome outcome = await service.ApplyAsync(
+            new ThemeChoice("LyreLab", ThemePreference.System), CancellationToken.None);
+
+        outcome.Should().Be(ThemeChangeOutcome.NoOp);
+        _port.Calls.Should().HaveCount(portCalls);
+        _store.Saved.Should().HaveCount(savedCount);
+        _changed.Should().HaveCount(changedCount);
+        service.Current.Should().Be(new ThemeChoice("LyreLab", ThemePreference.System));
+    }
+
+    [Fact(DisplayName = "16.NoOp 持久化失败仍返回 NoOp、Current 更新且 Changed 触发")]
+    public async Task Test016()
+    {
+        var service = CreateService(new ThemeChoice("LyreLab", ThemePreference.Light));
+        _store.SaveResult = false;
+        _port.Handler = _ => Task.FromResult(ThemeChangeOutcome.NoOp);
+
+        ThemeChangeOutcome outcome = await service.ApplyAsync(
+            new ThemeChoice("LyreLab", ThemePreference.System), CancellationToken.None);
+
+        outcome.Should().Be(ThemeChangeOutcome.NoOp);
+        service.Current.Should().Be(new ThemeChoice("LyreLab", ThemePreference.System));
+        _store.Saved.Should().ContainSingle();
+        _changed.Should().ContainSingle();
     }
 
     [Fact(DisplayName = "10.已取消的令牌不进入端口，返回取消")]
@@ -273,6 +328,37 @@ public sealed class AtomThemeServiceTests
         outcome.Should().Be(ThemeChangeOutcome.Committed);
         dispatchCount.Should().Be(1);
         eventInsideDispatch.Should().BeTrue();
+    }
+
+    [Fact(DisplayName = "17.NoOp 意图变化时真实 TOML 存储写入 System")]
+    public async Task Test017()
+    {
+        string storeRoot = Path.Combine(
+            Path.GetTempPath(),
+            "ImageLyre.Tests",
+            "noop-store-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var realStore = new TomlThemePreferenceStore(storeRoot);
+            var service = new AtomThemeService(
+                realStore,
+                _port,
+                Themes,
+                new ThemeChoice("LyreLab", ThemePreference.Light));
+            _port.Handler = _ => Task.FromResult(ThemeChangeOutcome.NoOp);
+
+            ThemeChangeOutcome outcome = await service.ApplyAsync(
+                new ThemeChoice("LyreLab", ThemePreference.System), CancellationToken.None);
+
+            outcome.Should().Be(ThemeChangeOutcome.NoOp);
+            service.Current.Should().Be(new ThemeChoice("LyreLab", ThemePreference.System));
+            realStore.Load().Should().Be(new ThemePreferenceState("LyreLab", ThemePreference.System));
+        }
+        finally
+        {
+            if (Directory.Exists(storeRoot))
+                Directory.Delete(storeRoot, recursive: true);
+        }
     }
 
     private sealed class FakeThemeApplyPort : IThemeApplyPort

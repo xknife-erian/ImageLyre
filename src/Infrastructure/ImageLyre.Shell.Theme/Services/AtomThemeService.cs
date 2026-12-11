@@ -12,7 +12,8 @@ namespace ImageLyre.Shell.Theme.Services;
 /// </para>
 /// <para>
 /// 同一时刻只允许一个端口调用。后到意图替换挂起意图；被替换的调用方得到最新意图的结果，而不是自己旧意图的结果。
-/// 取消只影响尚未开始的意图；已交给端口的提交不因取消回滚。
+/// 取消只影响尚未开始的意图；已交给端口的提交不因取消回滚。端口返回 <c>NoOp</c> 但意图与 <see cref="Current"/>
+/// 不同时，视觉虽未变仍要更新选择、持久化并触发事件，返回结果仍是 <c>NoOp</c>；意图也相同才是真 NoOp。
 /// </para>
 /// </remarks>
 public sealed class AtomThemeService : IThemeService
@@ -175,21 +176,26 @@ public sealed class AtomThemeService : IThemeService
                 }
 
                 Waiter[] batch;
-                bool committed;
+                bool persist;
                 lock (_sync)
                 {
                     if (_pending is not null)
                         continue;
 
-                    committed = outcome == ThemeChangeOutcome.Committed;
-                    if (committed)
+                    // 视觉未变但意图变化（例如亮色下切「跟随系统」）也要落偏好与事件；
+                    // 只有端口 NoOp 且意图与 Current 相同才是真 NoOp。
+                    bool committed = outcome == ThemeChangeOutcome.Committed;
+                    bool noOpIntentChanged = outcome == ThemeChangeOutcome.NoOp
+                        && !IsSame(next.Choice, _current);
+                    persist = committed || noOpIntentChanged;
+                    if (persist)
                         _current = next.Choice;
 
                     batch = [.. _waiters];
                     _waiters.Clear();
                 }
 
-                if (committed)
+                if (persist)
                 {
                     Persist(next.Choice);
                     DispatchChanged(next.Choice);

@@ -28,6 +28,7 @@
 - T04 已在 `ImageLyre.Shell.Contracts/Theming` 落 `IThemeService` 等契约，并在本工程实现主题专用的 `IThemePreferenceStore`/`TomlThemePreferenceStore`（`preferences.toml`，原子写、损坏留档、版本回落）。
 - T05a 已实现 `AtomThemeService`：串行提交、最后一次意图获胜、`NoOp`/`Failed`/`Committed`、提交后持久化与 `Changed` 事件；真实 UI 应用经 `IThemeApplyPort` 注入，T05b 提供 AtomUI 适配器并接 App/菜单。
 - T05b 已把 `preferences.toml` 接进启动链并删除 T01 的临时环境变量覆盖；`Program` 在 `WithInitialTheme` 前同步读偏好，`DesktopStartup` 注册 `IThemeService` 单例，`AtomUiThemeApplyPort` 在调用时取主题管理器，壳「视图」提供浅色/深色/跟随系统，`first.frame` 由壳窗口写一次。
+- T05c 修正 `NoOp` 语义：端口返回 `NoOp` 但意图与 `Current` 不同时，仍更新选择、原子写偏好并触发一次 `Changed`，返回结果保持 `NoOp`；只有意图也相同才是真 `NoOp`。这条对齐 `DESIGN-0003` §6.3 的「Committed 或 NoOp 都写偏好」。
 
 ## 取值与字重
 
