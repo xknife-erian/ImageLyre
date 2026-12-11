@@ -19,13 +19,15 @@
     },
     {
       "id": "dialog",
-      "label": "对话框（含输入框与按钮）",
-      "status": "expected-after-t03"
+      "label": "关于对话框",
+      "reference": { "width": 536, "height": 368 },
+      "status": "available"
     },
     {
       "id": "tooltip",
       "label": "工具提示",
-      "status": "expected-after-t03"
+      "status": "not-covered",
+      "reason": "T02/T03 当前会话 UIA 悬停刷新按钮未产生 ToolTip 顶层，无 tooltip PNG；不用主窗体冒充"
     }
   ],
   "surfaces": [
@@ -446,44 +448,44 @@
       {
         "id": "dialog.panel",
         "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
-        "actual": { "light": null, "dark": null },
-        "status": "not-yet-covered",
-        "reason": "T03 壳没有对话框实例；对话框属于 T03 之后的壳控件接入"
+        "actual": { "light": "#FFFFFF", "dark": "#1C1F23" },
+        "status": "pass",
+        "reason": "T02 关于窗口 536x368，x=.5/y=.2 命中内容面板；About 无输入框/主按钮，其余点如实 not-covered"
       },
       {
         "id": "dialog.input",
         "expected": { "light": "#FFFFFF", "dark": "#1C1F23" },
         "actual": { "light": null, "dark": null },
         "status": "not-yet-covered",
-        "reason": "T03 壳没有输入框实例；暗色输入底第一期与面板同色，待输入类控件接入"
+        "reason": "About 无输入框实例，未新增控件凑点"
       },
       {
         "id": "dialog.inputBorder",
         "expected": { "light": "#C2C7CD", "dark": "#3C4249" },
         "actual": { "light": null, "dark": null },
         "status": "not-yet-covered",
-        "reason": "T03 壳没有输入框实例，边框无采样点"
+        "reason": "About 无输入框实例，未新增控件凑点"
       },
       {
         "id": "dialog.primaryButton",
         "expected": { "light": "#B83A24", "dark": "#D89A4A" },
         "actual": { "light": null, "dark": null },
         "status": "not-yet-covered",
-        "reason": "T03 壳没有主按钮实例；暗色 ColorPrimary 的运行时推导值 #926B36 另见 T02b 记录"
+        "reason": "About 无主按钮实例，未新增控件凑点；暗色 ColorPrimary 运行时值另见 T02b"
       },
       {
         "id": "tooltip.text",
         "expected": { "light": "#141619", "dark": "#E9ECEF" },
         "actual": { "light": null, "dark": null },
         "status": "not-yet-covered",
-        "reason": "T03 没有工具提示实例；工具提示属弹出层，未纳入主窗体截图"
+        "reason": "T02/T03 当前会话刷新按钮悬停未出现 ToolTip 顶层，无 tooltip PNG；不拿主窗体冒充"
       },
       {
         "id": "tooltip.noShadow",
         "expected": { "light": "none", "dark": "none" },
         "actual": { "light": null, "dark": null },
         "status": "not-yet-covered",
-        "reason": "无投影需要工具提示与其下方表面的成对截图，T03 未建实例"
+        "reason": "ToolTip 未出现，无外沿 8px 截图可验；不假 pass"
       }
     ]
   },

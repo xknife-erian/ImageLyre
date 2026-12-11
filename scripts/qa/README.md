@@ -13,7 +13,7 @@
 | `smoke-m1.ps1` | M1 回归与 Feature 注册 | 无界面 `--plugins` 的 Feature 0、About 与 Plugins 注册、桌面 2 个 Feature；菜单展开与中英切换由 `tests/UnitTest.ImageLyre.UI.Headless` 的 headless 测试覆盖 |
 | `verify-g2.ps1` | G2 治理静态检查 | 治理契约纯度、治理工程依赖、三份 schema、发行清单与分发项、命令 Id 唯一、面板工程 README/边界 |
 | `smoke-g2.ps1` | G2 治理 CLI 与受限模式 | `plugins`/`platform` JSON、`plugins --text`、治理钩子、临时移出 Platform.dll 的受限与恢复 |
-| `theme-capture.ps1` | 截取主窗体终态 | 按 Light/Dark/System 准备偏好，PrintWindow 截整窗并裁客户区，输出 `main-<appearance>.png`、stderr 与 `capture-<appearance>.json`；首帧明确写 `first-frame=unavailable` |
+| `theme-capture.ps1` | 截取主窗体/菜单/关于/工具提示 | 按 Light/Dark/System 准备偏好，PrintWindow/屏幕裁剪输出 `main-`/`menu-`/`dialog-`/`tooltip-<appearance>.png`、stderr 与 metadata；首帧明确写 `first-frame=unavailable` |
 | `theme-visual.ps1` | 按采样 JSON 验图 | 18 点相对坐标、±通道容差/邻域、对比度阈值；输出 PASS/FAIL/NOT-COVERED 汇总 |
 
 四份旧脚本保持原分工；`verify-theme` 守卫主题边界，`theme-capture`/`theme-visual` 只做截图与验图，不重复 M1/G2 检查。`verify-m1`、`verify-theme` 与 `verify-g2` 都不改文件。`smoke-m1` 与 `smoke-g2` 的桌面启动统一显式传 `--dev`，走进程内启动画面；CLI 命令保持原参数。`smoke-g2` 的受限用例是唯一会临时改名的步骤：把输出目录里的 `ImageLyre.Module.Platform.dll` 改名为 `.bak`，在 `finally` 中恢复；恢复失败同样写 `FAIL` 并以 1 退出。
@@ -61,10 +61,11 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 
 `theme-capture.ps1`：
 
-- 参数：`-OutDir`（必填）、`-Appearance Light|Dark|System`（默认 `System`）、`-Surface Main|Menu`（默认 `Main`）、`-TimeoutSeconds`（默认 30）。
+- 参数：`-OutDir`（必填）、`-Appearance Light|Dark|System`（默认 `System`）、`-Surface Main|Menu|About|Tooltip`（默认 `Main`）、`-TimeoutSeconds`（默认 30）。
 - 在临时目录生成 `preferences.toml`（`id=LyreLab`、`appearance=<小写>`），并用 `LYRE_PLUGIN_USER_DATA`、`LYRE_LOG_DIR` 指向临时目录隔离插件数据与日志。主题存储当前不读环境变量，脚本把临时偏好暂存到 `%APPDATA%/ImageLyre/preferences.toml`，退出时恢复原文件或删除本次写入；这是脚本的 `ponytail` 妥协，存储将来支持路径覆盖时应删除暂存。
-- 启动 `ImageLyre.App.exe --dev`，等待主窗体。`-Surface Main` 用 `PrintWindow(PW_RENDERFULLCONTENT)` 截整窗后裁客户区，保存 `main-<appearance>.png`；`-Surface Menu` 用 UIA 展开「视图」菜单，取三项菜单项外接矩形，只保存 `menu-<appearance>.png`（不拿主窗体冒充菜单）。同时保留 `stderr[-menu]-<appearance>.log`、`stdout[-menu]-<appearance>.log` 与 `capture[-menu]-<appearance>.json`。首帧捕获不可靠，输出明确写 `first-frame=unavailable`，不伪造首帧。
-- 退出码：`0` 成功；`3` 非 Windows、找不到主窗体、菜单 UIA 无法展开/找不到三项、PrintWindow 失败或全黑图，打印人工步骤（偏好 TOML、启动命令、目标路径、恢复提醒），旧目标会先删除，不拿旧 PNG 冒充；`2` 缺主程序/参数前置错误；`1` 其它失败。
+- 启动 `ImageLyre.App.exe --dev`，等待主窗体。`-Surface Main` 用 `PrintWindow(PW_RENDERFULLCONTENT)` 截整窗后裁客户区，保存 `main-<appearance>.png`；`-Surface Menu` 用 UIA 展开「视图」菜单，取三项菜单项外接矩形，只保存 `menu-<appearance>.png`（不拿主窗体冒充菜单）；`-Surface About` 用 UIA「帮助 → 关于」打开关于窗口（Help 展开失败时用工具条「关于」同一入口兜底），只截关于窗口（含标题栏），保存 `dialog-<appearance>.png`；`-Surface Tooltip` 找刷新按钮并悬停，截 ToolTip 顶层 + 外沿 8px，保存 `tooltip-<appearance>.png`。同时保留 `stderr[-surface]-<appearance>.log`、`stdout[-surface]-<appearance>.log` 与 `capture[-surface]-<appearance>.json`。首帧捕获不可靠，输出明确写 `first-frame=unavailable`，不伪造首帧。
+- 当前会话实测：关于窗口 536×368，`dialog.panel` 通过；About 无输入框/主按钮，`dialog.input`/`inputBorder`/`primaryButton` 如实 not-covered。刷新按钮 UIA `HelpText=刷新插件状态` 可定位，但悬停未产生 ToolTip 顶层窗口；`-Surface Tooltip` 删除旧目标、打印人工步骤并以 3 退出，不拿主窗体冒充，`theme-sampling` 对应两点 not-covered。
+- 退出码：`0` 成功；`3` 非 Windows、找不到主窗体、菜单/关于 UIA 失败、ToolTip 未出现、PrintWindow 失败或全黑图，打印人工步骤（偏好 TOML、启动命令、目标路径、恢复提醒），旧目标会先删除，不拿旧 PNG 冒充；`2` 缺主程序/参数前置错误；`1` 其它失败。
 
 `theme-visual.ps1`：
 

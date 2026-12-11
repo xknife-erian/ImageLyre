@@ -6,13 +6,16 @@
     在临时目录准备 preferences.toml，必要时暂存到当前用户的 %APPDATA%/ImageLyre，
     以指定 Light/Dark/System 启动 ImageLyre.App --dev；-Surface Main 等主窗体后用
     PrintWindow(PW_RENDERFULLCONTENT) 截整窗裁客户区，-Surface Menu 用 UIA 展开「视图」
-    菜单，截取三项菜单项外接矩形（只含菜单及其背景）。保存 main-/menu-<appearance>.png。
+    菜单，-Surface About 打开「帮助 → 关于」截关于窗口，-Surface Tooltip 悬停刷新按钮
+    截 ToolTip + 外沿 8px。分别保存 main-/menu-/dialog-/tooltip-<appearance>.png。
     只截一张终态；首帧捕获不可靠，输出明确写 first-frame=unavailable。
 
 .NOTES
     运行：pwsh scripts/qa/theme-capture.ps1 -OutDir artifacts/theme-t07 -Appearance Dark
           pwsh scripts/qa/theme-capture.ps1 -OutDir artifacts/theme-t06 -Appearance Light -Surface Menu
-    退出码：0 成功；3 非 Windows/找不到主窗体/菜单 UIA 或截图失败，打印人工步骤；2 参数或前置错误；1 其它失败。
+          pwsh scripts/qa/theme-capture.ps1 -OutDir artifacts/theme-t06 -Appearance Light -Surface About
+          pwsh scripts/qa/theme-capture.ps1 -OutDir artifacts/theme-t06 -Appearance Light -Surface Tooltip
+    退出码：0 成功；3 非 Windows/找不到主窗体/菜单或关于 UIA 失败/ToolTip 未出现/截图失败，打印人工步骤；2 参数或前置错误；1 其它失败。
     P/Invoke 只在 Windows 使用；非 Windows 直接走人工退路，不伪造旧图。
     ponytail：主题存储 CreateDefault 不读环境变量，preferences.toml 先写临时目录再暂存到
     %APPDATA%/ImageLyre，退出时恢复；T08 若给存储加路径覆盖，删除这段暂存。
@@ -23,7 +26,7 @@
 param(
     [Parameter(Mandatory)][string]$OutDir,
     [ValidateSet('Light', 'Dark', 'System')][string]$Appearance = 'System',
-    [ValidateSet('Main', 'Menu')][string]$Surface = 'Main',
+    [ValidateSet('Main', 'Menu', 'About', 'Tooltip')][string]$Surface = 'Main',
     [ValidateRange(1, 300)][int]$TimeoutSeconds = 30
 )
 
@@ -34,7 +37,12 @@ $script:repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $script:appExe = Join-Path $script:repoRoot 'src\App\ImageLyre.App\bin\Debug\net10.0\ImageLyre.App.exe'
 $outPath = [System.IO.Path]::GetFullPath($OutDir)
 $appearanceKey = $Appearance.ToLowerInvariant()
-$fileStem = if ($Surface -eq 'Menu') { 'menu' } else { 'main' }
+$fileStem = switch ($Surface) {
+    'Menu' { 'menu' }
+    'About' { 'dialog' }
+    'Tooltip' { 'tooltip' }
+    default { 'main' }
+}
 $targetPath = Join-Path $outPath ("{0}-{1}.png" -f $fileStem, $appearanceKey)
 if (Test-Path -LiteralPath $targetPath) {
     # 不把上一次的截图留在本次输出目录里，失败时也不能让旧图冒充新图。
@@ -127,6 +135,211 @@ function Get-MenuPopupBounds {
     }
 }
 
+function Find-UiaByName {
+    param(
+        [Parameter(Mandatory)][System.Windows.Automation.AutomationElement]$Root,
+        [Parameter(Mandatory)][string]$Name,
+        [System.Windows.Automation.ControlType]$ControlType
+    )
+
+    $condition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+    try {
+        $matches = $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    }
+    catch {
+        $matches = @()
+    }
+    foreach ($element in $matches) {
+        try {
+            if ($null -eq $ControlType -or $element.Current.ControlType -eq $ControlType) {
+                return $element
+            }
+        }
+        catch { }
+    }
+
+    try {
+        $desktop = [System.Windows.Automation.AutomationElement]::RootElement
+        $matches = $desktop.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    }
+    catch {
+        $matches = @()
+    }
+    foreach ($element in $matches) {
+        try {
+            if ($null -eq $ControlType -or $element.Current.ControlType -eq $ControlType) {
+                return $element
+            }
+        }
+        catch { }
+    }
+    return $null
+}
+
+function Find-UiaButtonByHelpText {
+    param(
+        [Parameter(Mandatory)][System.Windows.Automation.AutomationElement]$Root,
+        [Parameter(Mandatory)][string]$HelpText
+    )
+
+    $condition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Button)
+    try {
+        $buttons = $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    }
+    catch {
+        return $null
+    }
+
+    foreach ($button in $buttons) {
+        try {
+            if ($button.Current.HelpText -eq $HelpText) {
+                return $button
+            }
+        }
+        catch { }
+    }
+    return $null
+}
+
+function Open-AboutDialog {
+    param(
+        [Parameter(Mandatory)][IntPtr]$Handle,
+        [Parameter(Mandatory)][uint32]$ProcessId,
+        [Parameter(Mandatory)][int]$TimeoutSeconds
+    )
+
+    Add-Type -AssemblyName UIAutomationClient
+    Add-Type -AssemblyName UIAutomationTypes
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($Handle)
+    $help = Find-UiaByName -Root $root -Name '帮助' -ControlType ([System.Windows.Automation.ControlType]::MenuItem)
+    if ($null -eq $help) {
+        return [IntPtr]::Zero
+    }
+
+    try {
+        $expand = $help.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        $expand.Expand()
+    }
+    catch {
+        # Help 可能已展开；继续找「关于」。
+    }
+
+    Start-Sleep -Milliseconds 500
+    $about = Find-UiaByName -Root $root -Name '关于' -ControlType ([System.Windows.Automation.ControlType]::MenuItem)
+    if ($null -eq $about) {
+        # Help 菜单的 UIA 展开在部分会话不稳定；工具条「关于」按钮打开同一个 AboutWindow，作为同一入口的兜底。
+        $about = Find-UiaByName -Root $root -Name '关于' -ControlType ([System.Windows.Automation.ControlType]::Button)
+    }
+    if ($null -eq $about) {
+        $aboutButton = Find-UiaButtonByHelpText -Root $root -HelpText '关于'
+        if ($null -ne $aboutButton) {
+            $buttonRect = $aboutButton.Current.BoundingRectangle
+            [void][LyreThemeCapture]::SetCursorPos(
+                [int]($buttonRect.X + $buttonRect.Width / 2),
+                [int]($buttonRect.Y + $buttonRect.Height / 2))
+            [LyreThemeCapture]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+            [LyreThemeCapture]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 500
+            $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+            while ([DateTime]::UtcNow -lt $deadline) {
+                $dialog = [LyreThemeCapture]::FindWindow($ProcessId, '关于')
+                if ($dialog -ne [IntPtr]::Zero) {
+                    return $dialog
+                }
+                Start-Sleep -Milliseconds 100
+            }
+        }
+
+        $aboutText = Find-UiaByName -Root $root -Name '关于' -ControlType ([System.Windows.Automation.ControlType]::Text)
+        if ($null -ne $aboutText) {
+            $rect = $aboutText.Current.BoundingRectangle
+            [void][LyreThemeCapture]::SetCursorPos(
+                [int]($rect.X + $rect.Width / 2), [int]($rect.Y + $rect.Height / 2))
+            [LyreThemeCapture]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+            [LyreThemeCapture]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+            Start-Sleep -Milliseconds 500
+            $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+            while ([DateTime]::UtcNow -lt $deadline) {
+                $dialog = [LyreThemeCapture]::FindWindow($ProcessId, '关于')
+                if ($dialog -ne [IntPtr]::Zero) {
+                    return $dialog
+                }
+                Start-Sleep -Milliseconds 100
+            }
+        }
+    }
+    if ($null -eq $about) {
+        return [IntPtr]::Zero
+    }
+
+    try {
+        $invoke = $about.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+        $invoke.Invoke()
+    }
+    catch {
+        return [IntPtr]::Zero
+    }
+
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        $dialog = [LyreThemeCapture]::FindWindow($ProcessId, '关于')
+        if ($dialog -eq [IntPtr]::Zero) {
+            $dialog = [LyreThemeCapture]::FindWindow($ProcessId, 'About')
+        }
+        if ($dialog -ne [IntPtr]::Zero) {
+            return $dialog
+        }
+        Start-Sleep -Milliseconds 100
+    }
+
+    return [IntPtr]::Zero
+}
+
+function Get-ToolbarRefreshBounds {
+    param(
+        [Parameter(Mandatory)][System.Windows.Automation.AutomationElement]$Root,
+        [Parameter(Mandatory)][int]$ClientX,
+        [Parameter(Mandatory)][int]$ClientY
+    )
+
+    $condition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Button)
+    try {
+        $buttons = $Root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    }
+    catch {
+        $buttons = @()
+    }
+
+    $candidates = @()
+    foreach ($button in $buttons) {
+        try {
+            $rect = $button.Current.BoundingRectangle
+            if ($rect.Width -ge 20 -and $rect.Height -ge 20 -and
+                $rect.Y -ge ($ClientY + 55) -and $rect.Y -le ($ClientY + 170) -and
+                $rect.X -ge $ClientX -and $rect.X -le ($ClientX + 300)) {
+                $candidates += $rect
+            }
+        }
+        catch { }
+    }
+
+    if ($candidates.Count -eq 0) {
+        return [pscustomobject]@{
+            X = $ClientX + 20
+            Y = $ClientY + 104
+            Width = 32
+            Height = 28
+        }
+    }
+
+    return @($candidates | Sort-Object X)[0]
+}
+
 function Test-ColorNear {
     param(
         [Parameter(Mandatory)][System.Drawing.Color]$Color,
@@ -190,6 +403,8 @@ public static class LyreThemeCapture
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
@@ -213,6 +428,27 @@ public static class LyreThemeCapture
 
     public static void Raise(IntPtr hWnd) { SetWindowPos(hWnd, new IntPtr(-1), 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0040); }
     public static void Drop(IntPtr hWnd) { SetWindowPos(hWnd, new IntPtr(-2), 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0040); }
+
+    public static IntPtr FindSmallPopupWindow(uint processId, IntPtr exclude)
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows(delegate (IntPtr hWnd, IntPtr lParam)
+        {
+            if (hWnd == exclude) return true;
+            GetWindowThreadProcessId(hWnd, out uint pid);
+            if (pid != processId || !IsWindowVisible(hWnd)) return true;
+            if (!GetWindowRect(hWnd, out RECT rect)) return true;
+            int width = rect.Right - rect.Left;
+            int height = rect.Bottom - rect.Top;
+            if (width >= 20 && width <= 700 && height >= 10 && height <= 400)
+            {
+                found = hWnd;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
 }
 '@
 }
@@ -225,7 +461,12 @@ catch {
 
 $outPath = [System.IO.Path]::GetFullPath($OutDir)
 New-Item -ItemType Directory -Path $outPath -Force | Out-Null
-$logStem = if ($Surface -eq 'Menu') { 'menu-' } else { '' }
+$logStem = switch ($Surface) {
+    'Menu' { 'menu-' }
+    'About' { 'dialog-' }
+    'Tooltip' { 'tooltip-' }
+    default { '' }
+}
 $stderrPath = Join-Path $outPath ("stderr-{0}{1}.log" -f $logStem, $appearanceKey)
 $stdoutPath = Join-Path $outPath ("stdout-{0}{1}.log" -f $logStem, $appearanceKey)
 $metaPath = Join-Path $outPath ("capture-{0}{1}.json" -f $logStem, $appearanceKey)
@@ -322,6 +563,163 @@ try {
     if ($windowWidth -le 0 -or $windowHeight -le 0 -or $clientWidth -le 0 -or $clientHeight -le 0) {
         Write-ManualSteps -Reason '窗口或客户区尺寸为空。' -PreferenceToml $toml -TargetPath $targetPath -PreferencePath $appDataPref
         exit 3
+    }
+
+    if ($Surface -eq 'Tooltip') {
+        Add-Type -AssemblyName UIAutomationClient
+        Add-Type -AssemblyName UIAutomationTypes
+        $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+        $refreshBounds = Get-ToolbarRefreshBounds -Root $root -ClientX $clientOrigin.X -ClientY $clientOrigin.Y
+        # 点击刷新按钮本身激活窗口（不会打开对话框），随后持续把光标压回按钮中心，
+        # 避免外部鼠标移动把 hover 打断；每 100ms 检查一次 ToolTip 顶层窗口。
+        $targetX = [int]($refreshBounds.X + $refreshBounds.Width / 2)
+        $targetY = [int]($refreshBounds.Y + $refreshBounds.Height / 2)
+        [void][LyreThemeCapture]::SetCursorPos($targetX, $targetY)
+        [LyreThemeCapture]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+        [LyreThemeCapture]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 300
+        [void][LyreThemeCapture]::SetForegroundWindow($handle)
+        $tooltipHandle = [IntPtr]::Zero
+        $clientHoverX = $targetX - $clientOrigin.X
+        $clientHoverY = $targetY - $clientOrigin.Y
+        for ($hoverAttempt = 0; $hoverAttempt -lt 30; $hoverAttempt++) {
+            [void][LyreThemeCapture]::SetCursorPos($targetX - 6, $targetY)
+            Start-Sleep -Milliseconds 30
+            [LyreThemeCapture]::mouse_event(0x0001, 6, 0, 0, [UIntPtr]::Zero)
+            $mouseLParam = [IntPtr](($clientHoverY -shl 16) -bor $clientHoverX)
+            [void][LyreThemeCapture]::PostMessage($handle, 0x0200, [IntPtr]::Zero, $mouseLParam)
+            Start-Sleep -Milliseconds 100
+            $tooltipHandle = [LyreThemeCapture]::FindSmallPopupWindow([uint32]$process.Id, $handle)
+            if ($tooltipHandle -ne [IntPtr]::Zero) {
+                break
+            }
+        }
+
+        $tooltipRect = [LyreThemeCapture+RECT]::new()
+        if ($tooltipHandle -ne [IntPtr]::Zero) {
+            [void][LyreThemeCapture]::GetWindowRect($tooltipHandle, [ref]$tooltipRect)
+        }
+        else {
+            $tipCondition = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::ToolTip)
+            $tip = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $tipCondition)
+            if ($null -eq $tip) {
+                $desktop = [System.Windows.Automation.AutomationElement]::RootElement
+                $tip = $desktop.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $tipCondition)
+            }
+            if ($null -ne $tip) {
+                $rect = $tip.Current.BoundingRectangle
+                $tooltipRect.Left = [int]$rect.X
+                $tooltipRect.Top = [int]$rect.Y
+                $tooltipRect.Right = [int]($rect.X + $rect.Width)
+                $tooltipRect.Bottom = [int]($rect.Y + $rect.Height)
+            }
+        }
+
+        $tooltipWidth = $tooltipRect.Right - $tooltipRect.Left
+        $tooltipHeight = $tooltipRect.Bottom - $tooltipRect.Top
+        if ($tooltipWidth -lt 20 -or $tooltipHeight -lt 10) {
+            Write-ManualSteps -Reason 'UIA 悬停刷新按钮后没有找到 ToolTip 窗口。' -PreferenceToml $toml -TargetPath $targetPath -PreferencePath $appDataPref
+            exit 3
+        }
+
+        $ringPx = 8
+        $captureX = [Math]::Max(0, $tooltipRect.Left - $ringPx)
+        $captureY = [Math]::Max(0, $tooltipRect.Top - $ringPx)
+        $captureWidth = $tooltipWidth + $ringPx * 2
+        $captureHeight = $tooltipHeight + $ringPx * 2
+        $tooltipBitmap = [System.Drawing.Bitmap]::new($captureWidth, $captureHeight)
+        $tooltipGraphics = [System.Drawing.Graphics]::FromImage($tooltipBitmap)
+        $tooltipGraphics.CopyFromScreen(
+            $captureX, $captureY, 0, 0,
+            [System.Drawing.Size]::new($captureWidth, $captureHeight),
+            [System.Drawing.CopyPixelOperation]::SourceCopy)
+        $tooltipGraphics.Dispose()
+        $tooltipBitmap.Save($targetPath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $tooltipBitmap.Dispose()
+        [void][LyreThemeCapture]::SetCursorPos(
+            [int]($clientOrigin.X + $clientWidth / 2),
+            [int]($clientOrigin.Y + $clientHeight / 2))
+
+        $metadata = [ordered]@{
+            appearance = $appearanceKey
+            surface = 'tooltip'
+            file = [System.IO.Path]::GetFileName($targetPath)
+            width = $captureWidth
+            height = $captureHeight
+            tooltipBounds = '{0},{1},{2},{3}' -f $tooltipRect.Left, $tooltipRect.Top, $tooltipWidth, $tooltipHeight
+            ringPx = $ringPx
+            capturedAt = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ')
+            method = '屏幕裁剪 ToolTip 顶层 + 外沿 8px'
+            firstFrame = 'unavailable'
+            note = '只截 ToolTip 与其外沿背景；首帧捕获不可靠，first-frame=unavailable。'
+        }
+        $metadata | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 $metaPath
+        Write-Host "CAPTURED $targetPath ($captureWidth x $captureHeight)"
+        Write-Host 'first-frame=unavailable'
+        exit 0
+    }
+
+    if ($Surface -eq 'About') {
+        $dialogHandle = [IntPtr]::Zero
+        try {
+            $dialogHandle = Open-AboutDialog -Handle $handle -ProcessId ([uint32]$process.Id) -TimeoutSeconds $TimeoutSeconds
+        }
+        catch {
+            $dialogHandle = [IntPtr]::Zero
+        }
+        if ($dialogHandle -eq [IntPtr]::Zero) {
+            Write-ManualSteps -Reason 'UIA 无法打开「帮助 → 关于」或找不到关于窗口。' -PreferenceToml $toml -TargetPath $targetPath -PreferencePath $appDataPref
+            exit 3
+        }
+
+        [void][LyreThemeCapture]::SetForegroundWindow($dialogHandle)
+        Start-Sleep -Milliseconds 500
+        $dialogRect = [LyreThemeCapture+RECT]::new()
+        if (-not [LyreThemeCapture]::GetWindowRect($dialogHandle, [ref]$dialogRect)) {
+            Write-ManualSteps -Reason '读取关于窗口尺寸失败。' -PreferenceToml $toml -TargetPath $targetPath -PreferencePath $appDataPref
+            exit 3
+        }
+
+        $dialogWidth = $dialogRect.Right - $dialogRect.Left
+        $dialogHeight = $dialogRect.Bottom - $dialogRect.Top
+        if ($dialogWidth -le 0 -or $dialogHeight -le 0) {
+            Write-ManualSteps -Reason '关于窗口尺寸为空。' -PreferenceToml $toml -TargetPath $targetPath -PreferencePath $appDataPref
+            exit 3
+        }
+
+        $dialogBitmap = [System.Drawing.Bitmap]::new($dialogWidth, $dialogHeight)
+        $dialogGraphics = [System.Drawing.Graphics]::FromImage($dialogBitmap)
+        $dialogHdc = $dialogGraphics.GetHdc()
+        $dialogPrinted = [LyreThemeCapture]::PrintWindow($dialogHandle, $dialogHdc, 2)
+        $dialogGraphics.ReleaseHdc($dialogHdc)
+        $dialogGraphics.Dispose()
+        if (-not $dialogPrinted) {
+            $dialogBitmap.Dispose()
+            Write-ManualSteps -Reason '关于窗口 PrintWindow 失败。' -PreferenceToml $toml -TargetPath $targetPath -PreferencePath $appDataPref
+            exit 3
+        }
+
+        $dialogBitmap.Save($targetPath, [System.Drawing.Imaging.ImageFormat]::Png)
+        $dialogBitmap.Dispose()
+        [void][LyreThemeCapture]::PostMessage($dialogHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+
+        $metadata = [ordered]@{
+            appearance = $appearanceKey
+            surface = 'about'
+            file = [System.IO.Path]::GetFileName($targetPath)
+            width = $dialogWidth
+            height = $dialogHeight
+            capturedAt = [DateTimeOffset]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.fffffffZ')
+            method = 'PrintWindow 关于窗口（含标题栏）'
+            firstFrame = 'unavailable'
+            note = '只截关于对话框；首帧捕获不可靠，first-frame=unavailable。'
+        }
+        $metadata | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 $metaPath
+        Write-Host "CAPTURED $targetPath ($dialogWidth x $dialogHeight)"
+        Write-Host 'first-frame=unavailable'
+        exit 0
     }
 
     if ($Surface -eq 'Menu') {
