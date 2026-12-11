@@ -11,7 +11,8 @@
 | 0.7 | 2026-11-24 | 草稿（待拍板） | lukan | 按业主口径整理存档命名：定稿报告 `report.html` 改为 `index.html`、三十版过程总览 `index.html` 改为 `gallery.html`，目录按登记表的 `<日期>-<主题-slug>` 规则改名 `2026-11-20-appearance/`；`docs/reference/README.md` 的入口清单与 §2.2 的说明同步更新 |
 | 1.0 | 2026-12-10 | 历史 | lukan | 作者拍板 §12 全部 7 项：画布底随明暗、未显式选择时跟随系统；焦点先让步四面 1px 无光晕；字重 T2 真机二选一；密度归布局；取值源锁定 `2026-11-20-appearance`；暗色输入底先同面板；契约先白名单脚本。设计可实施，`PLAN-0003` 另行立项 |
 | 1.1 | 2026-12-10 | 历史 | lukan | 评审收窄：主题文件白名单改为「§5 映射表内的颜色/字号/形状 Token」，不再只限颜色；守卫黑名单补 cangming 的 `IAtomUIThemeService` 与 `IThemeManager`，并明确与 `IThemeService` 的边界 |
-| 1.2 | 2026-12-11 | 现行 | lukan | 暗色信号值按实现发现修正为 `#926B36`（AtomUI 暗色算法由种子推导，`Locked` 不能阻止且条件段不允许）；对比度 3.45:1 过非文本 3:1，若需 6.81:1 另立 alias/控件覆盖 |
+| 1.2 | 2026-12-11 | 历史 | lukan | 暗色信号值按实现发现修正为 `#926B36`（AtomUI 暗色算法由种子推导，`Locked` 不能阻止且条件段不允许）；对比度 3.45:1 过非文本 3:1，若需 6.81:1 另立 alias/控件覆盖 |
+| 1.3 | 2026-12-11 | 现行 | lukan | 偏好存储第一期改为最小 TOML（`preferences.toml`），全局首选项服务单列后续任务；`LyreCanvasPalette` 移到 `Shell.Contracts/Theming` 的纯 ARGB 常量，壳不再引用主题工程 |
 
 ## 1 结论
 
@@ -159,7 +160,7 @@
 
 在 AtomUI 之外再建一套 ImageLyre 资源字典是最自然的诱惑，代价是第二份真源：`ThemeConfigProvider` 的作用域管不到它、`ThemeSnapshot` 的原子发布管不到它，切换时必然出现“AtomUI 已经换完、自建字典还差一帧”的半套状态，而且同一个 `background` 会在两处各有一个值。所以 `surface.panel` 这类名字保留为设计与代码的共同词汇（S1），取值落到 AtomUI 的 Token 上，映射表就是这两套词汇之间的唯一桥。
 
-两个例外是有理由的：`canvas.ink` 与 `canvas.edge` 按 `color-tokens.md` §8 明暗两套同值、不参与主题切换，它们不是 Token 而是常量，放一个静态类即可；画布控件本身将来会有自己的 Token 身份（见 §7 第 1 行），那是控件契约，不是第二个资源体系。
+两个例外是有理由的：`canvas.ink` 与 `canvas.edge` 按 `color-tokens.md` §8 明暗两套同值、不参与主题切换，它们不是 Token 而是常量；`LyreCanvasPalette` 放 `ImageLyre.Shell.Contracts/Theming`，只暴露 ARGB `uint`，不引 Avalonia，视口把它转成 `Color`。这样壳插件只依赖契约，不为了两个色值引用主题实现。画布控件本身将来会有自己的 Token 身份（见 §7 第 1 行），那是控件契约，不是第二个资源体系。
 
 ### 4.5 作用域只承载模式
 
@@ -333,13 +334,19 @@ sequenceDiagram
 
 ### 6.4 首选项存储
 
-主题与明暗属于“用户显式配置”，落在首选项而不是用户习惯：用户习惯是软件默默记住的布局与最近文件，主题与明暗是用户主动选的。文件放 `%APPDATA%/ImageLyre/preferences.json`（macOS 与 Linux 取平台等价目录），内容是带版本号的两个字段：
+主题与明暗属于“用户显式配置”，落在首选项而不是用户习惯：用户习惯是软件默默记住的布局与最近文件，主题与明暗是用户主动选的。第一期不建设全局首选项服务（那是软件全局及所有插件的基础设施，后续单列任务），只做主题所需的最小 TOML 落点：`%APPDATA%/ImageLyre/preferences.toml`（macOS 与 Linux 取平台等价目录），内容是两个字段：
 
-```json
-{ "version": 1, "theme": { "id": "LyreLab", "appearance": "system" } }
+```toml
+version = 1
+
+[theme]
+id = "LyreLab"
+appearance = "system"
 ```
 
 `id` 必须与主题文件的 `Id` 一致，缺失或不在目录里时回落到默认主题并记诊断，而不是把用户留在空白主题上；`appearance` 存的是意愿（`system`）而不是解析结果（`dark`），否则跟随系统会在第一次启动后冻结成固定明暗。两者分开存的好处是换主题不会重置明暗偏好，换明暗也不会把主题退回默认。写入用临时文件加替换的原子写法，读取遇到损坏时回落默认主题与 `system` 并把损坏文件改名留档，不阻塞启动。
+
+TOML 解析用 `Tomlyn`（版本集中在 `Directory.Packages.props`），不手写解析器；存储实现只暴露主题专用的读写接口，不承诺通用设置模型，避免在第一期把全局首选项的形状定死。全局首选项服务落地时，本文件与接口可被其替换，主题只保留自己的 `ThemeChoice`。
 
 ### 6.5 插件与第三方控件边界
 
