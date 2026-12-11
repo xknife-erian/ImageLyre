@@ -10,9 +10,9 @@
 
 ## 边界
 
-- 只放 `Themes/*.theme.xml`、`Preferences/` 下的主题偏好状态与 TOML 存储、主题 Id 与显示名常量、`ThemeSelection` 构造、编译主题包的注册入口，以及首帧提交时间戳的 stderr 记录。
+- 只放 `Themes/*.theme.xml`、`Preferences/` 下的主题偏好状态与 TOML 存储、`Services/` 下的 `AtomThemeService`/`IThemeApplyPort`、主题 Id 与显示名常量、`ThemeSelection` 构造、编译主题包的注册入口，以及首帧提交时间戳的 stderr 记录。
 - 放全部颜色、字号与形状 Token，但只写 `DESIGN-0003` §5 映射表内的取值；控件级覆盖只到 T02 表内点名的 `Card.RestingShadows` 与 `ToolTip.ToolTipShadows`，其余壳控件外观属于 T03。
-- 不放 `IThemeService` 实现、`AtomThemeService`、运行时切换与全局首选项服务：T04 只落主题专用的 `IThemePreferenceStore`/`TomlThemePreferenceStore`，服务与切换属于 T05；全局设置服务另立任务。
+- `AtomThemeService` 只持有契约、偏好存储与内部端口，不引用 AtomUI/Avalonia；真实 AtomUI 适配器、App 接线与壳「视图 → 主题」属于 T05b，全局首选项服务另立任务。
 - `canvas.ink/edge` 与 `surface.canvas` 的 ARGB 常量已移到 `ImageLyre.Shell.Contracts/Theming/LyreCanvasPalette`，本工程不再导出画布调色板，避免壳插件为常量反向引用主题实现。
 - 不放窗口、控件、视图模型或应用启动逻辑；不引用 `ImageLyre.App`、`ImageLyre.Bootstrap` 或任何插件工程。
 
@@ -25,8 +25,9 @@
 ## 后续任务
 
 - T03 已把壳的标题栏、菜单栏、工具条与状态栏绑到 `ColorBgLayout`，右侧面板绑 `ColorBgContainer`，图像视口按 `ActualThemeVariant` 取 `LyreCanvasPalette`（现位于 `Shell.Contracts/Theming`）的 `CanvasLight`/`CanvasDark`；分隔线用 `ColorBorderSecondary`/`ColorBorder`，工具条图标改用 `ColorText`，未新增 `ControlTheme`。菜单弹出层、对话框与工具提示的采样仍待后续壳控件接入。
-- T04 已在 `ImageLyre.Shell.Contracts/Theming` 落 `IThemeService` 等契约，并在本工程实现主题专用的 `IThemePreferenceStore`/`TomlThemePreferenceStore`（`preferences.toml`，原子写、损坏留档、版本回落）；`AtomThemeService` 与连接 App/切换入口属于 T05。
-- T01 的 `LYRE_THEME_APPEARANCE` 环境变量覆盖只服务首帧验收；T04 的偏好文件已可读写，但尚未接进启动链，T05 用偏好取代该临时开关。
+- T04 已在 `ImageLyre.Shell.Contracts/Theming` 落 `IThemeService` 等契约，并在本工程实现主题专用的 `IThemePreferenceStore`/`TomlThemePreferenceStore`（`preferences.toml`，原子写、损坏留档、版本回落）。
+- T05a 已实现 `AtomThemeService`：串行提交、最后一次意图获胜、`NoOp`/`Failed`/`Committed`、提交后持久化与 `Changed` 事件；真实 UI 应用经 `IThemeApplyPort` 注入，T05b 提供 AtomUI 适配器并接 App/菜单。
+- T01 的 `LYRE_THEME_APPEARANCE` 环境变量覆盖只服务首帧验收；T04 的偏好文件已可读写，但尚未接进启动链，T05b 用偏好取代该临时开关。
 
 ## 取值与字重
 
