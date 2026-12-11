@@ -13,7 +13,8 @@
 | 1.1 | 2026-12-10 | 历史 | lukan | 评审收窄：主题文件白名单改为「§5 映射表内的颜色/字号/形状 Token」，不再只限颜色；守卫黑名单补 cangming 的 `IAtomUIThemeService` 与 `IThemeManager`，并明确与 `IThemeService` 的边界 |
 | 1.2 | 2026-12-11 | 历史 | lukan | 暗色信号值按实现发现修正为 `#926B36`（AtomUI 暗色算法由种子推导，`Locked` 不能阻止且条件段不允许）；对比度 3.45:1 过非文本 3:1，若需 6.81:1 另立 alias/控件覆盖 |
 | 1.3 | 2026-12-11 | 历史 | lukan | 偏好存储第一期改为最小 TOML（`preferences.toml`），全局首选项服务单列后续任务；`LyreCanvasPalette` 移到 `Shell.Contracts/Theming` 的纯 ARGB 常量，壳不再引用主题工程 |
-| 1.4 | 2026-12-11 | 现行 | lukan | T01–T07 落地后的实施偏差：首选项只做主题 TOML；字重取 400；暗色主色接受 `#926B36`；切主题入口为壳「视图」菜单（IX-11 标题栏点击未做，登记差异）；`first.frame` 取窗口 Opened 后一次性日志，不是渲染器逐帧回调；`theme-sampling` 的菜单/对话框/工具提示共 9 点因缺实例维持 not-covered |
+| 1.4 | 2026-12-11 | 历史 | lukan | T01–T07 落地后的实施偏差：首选项只做主题 TOML；字重取 400；暗色主色接受 `#926B36`；切主题入口为壳「视图」菜单（IX-11 标题栏点击未做，登记差异）；`first.frame` 取窗口 Opened 后一次性日志，不是渲染器逐帧回调；`theme-sampling` 的菜单/对话框/工具提示共 9 点因缺实例维持 not-covered |
+| 1.5 | 2026-12-11 | 现行 | lukan | PLAN-0006 补口：`Menu` 与 `ToolTip` 控件 Token 接入；菜单 3 点、About 对话框面板 1 点转 PASS；ToolTip 2 点仍受会话外部光标干扰，About 输入/主按钮 3 点无实例，共 5 点 not-covered；运行时系统明暗跟随已实测 PASS（原值恢复） |
 
 ## 1 结论
 

@@ -53,7 +53,7 @@ M1（2026-11-23）、G2 只读治理（2026-12-01）与桌面启动器（2026-12
 | `docs/spec/` | 需求、架构基线、M1 验收规范与 CLI 契约 |
 | `docs/` | 文档体系，规则入口 `docs/README.md`；`adr/`、`design/` 与 `plans/` 已有首批内容，其余类型目录与说明在位、内容待写入 |
 | `src/`、`tests/` | 源码与测试落点；目录结构与插件命名按 `DESIGN-0001`，当前为十七个常驻工程、一个只随 Debug 输出的故障样本与十一套测试工程 |
-| `scripts/qa/` | 检查与冒烟脚本落点，七份分工见该目录 README：`verify-m1.ps1`、`smoke-m1.ps1`、`verify-g2.ps1`、`smoke-g2.ps1`，以及主题线的 `verify-theme.ps1`、`theme-capture.ps1`、`theme-visual.ps1` |
+| `scripts/qa/` | 检查与冒烟脚本落点，八份分工见该目录 README：`verify-m1.ps1`、`smoke-m1.ps1`、`verify-g2.ps1`、`smoke-g2.ps1`，以及主题线的 `verify-theme.ps1`、`theme-capture.ps1`、`theme-visual.ps1`、`theme-follow.ps1` |
 | `scripts/package/` | 发布脚本 `publish-win-x64.ps1`：App 与 Welcome 分别以框架依赖 + R2R 发布并同层组装，补齐插件依赖、排除故障样本 |
 | `.agents/skills/` | 游刃技能的下游副本，只读 |
 | `.agents/user-profile/<用户名>/` | 各人的 AI 配置档案，`.agents/` 下唯一的个人落点 |
