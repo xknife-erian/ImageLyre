@@ -1,0 +1,62 @@
+{
+  "source": "DESIGN-0003 §4.4 / §5.1–§5.3 / §6.5 / §9；白名单是主题文件的可执行守卫，设计表变更时同步本文件与 verify-theme.ps1。",
+  "allowedTokens": [
+    "ColorPrimary",
+    "ColorLink",
+    "ColorBgLayout",
+    "ColorBgContainer",
+    "ControlItemBgHover",
+    "ColorBgContainerDisabled",
+    "ColorBorderSecondary",
+    "ColorBorder",
+    "ColorText",
+    "ColorTextSecondary",
+    "ColorTextTertiary",
+    "ColorTextDisabled",
+    "ControlItemBgActive",
+    "FontSizeSM",
+    "FontSize",
+    "FontSizeLG",
+    "FontSizeXL",
+    "FontHeightSM",
+    "FontHeight",
+    "FontHeightLG",
+    "FontWeightStrong",
+    "BorderRadius",
+    "BorderRadiusSM",
+    "BorderRadiusMD",
+    "BorderRadiusLG",
+    "LineWidth",
+    "LineWidthBold",
+    "BoxShadows",
+    "BoxShadowsSecondary",
+    "BoxShadowsTertiary",
+    "InputActiveShadow",
+    "InputErrorActiveShadow",
+    "InputWarningActiveShadow",
+    "RestingShadows",
+    "ToolTipShadows"
+  ],
+  "forbiddenTokens": [
+    "canvas.ink",
+    "canvas.edge",
+    "surface.canvas",
+    "surface.input",
+    "InputBackground",
+    "InputBg",
+    "InputColorBgContainer"
+  ],
+  "forbiddenPatterns": [
+    "^surface\\.input(?:\\.|$)"
+  ],
+  "forbiddenControlIds": [
+    "Input",
+    "InputNumber",
+    "TextBox",
+    "TextInput",
+    "LineEdit"
+  ],
+  "forbiddenControlTokenPatterns": [
+    "^(?:Background|Bg|ColorBgContainer|ColorBgLayout)$"
+  ]
+}
