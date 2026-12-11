@@ -10,7 +10,8 @@
 | 0.6 | 2026-11-24 | 草稿（待拍板） | lukan | 落点按业主口径定在 `reference/`：撤销上一步新建的 `docs/design-archive/` 与登记行，改为在 `docs/README.md` 的交付类 `reference/` 条目与 `docs/reference/README.md` 里写明“定稿设计存档”的定位、存取规则与存档清单；11 处路径引用统一为 `docs/reference/2026-11-20-appearance/` |
 | 0.7 | 2026-11-24 | 草稿（待拍板） | lukan | 按业主口径整理存档命名：定稿报告 `report.html` 改为 `index.html`、三十版过程总览 `index.html` 改为 `gallery.html`，目录按登记表的 `<日期>-<主题-slug>` 规则改名 `2026-11-20-appearance/`；`docs/reference/README.md` 的入口清单与 §2.2 的说明同步更新 |
 | 1.0 | 2026-12-10 | 历史 | lukan | 作者拍板 §12 全部 7 项：画布底随明暗、未显式选择时跟随系统；焦点先让步四面 1px 无光晕；字重 T2 真机二选一；密度归布局；取值源锁定 `2026-11-20-appearance`；暗色输入底先同面板；契约先白名单脚本。设计可实施，`PLAN-0003` 另行立项 |
-| 1.1 | 2026-12-10 | 现行 | lukan | 评审收窄：主题文件白名单改为「§5 映射表内的颜色/字号/形状 Token」，不再只限颜色；守卫黑名单补 cangming 的 `IAtomUIThemeService` 与 `IThemeManager`，并明确与 `IThemeService` 的边界 |
+| 1.1 | 2026-12-10 | 历史 | lukan | 评审收窄：主题文件白名单改为「§5 映射表内的颜色/字号/形状 Token」，不再只限颜色；守卫黑名单补 cangming 的 `IAtomUIThemeService` 与 `IThemeManager`，并明确与 `IThemeService` 的边界 |
+| 1.2 | 2026-12-11 | 现行 | lukan | 暗色信号值按实现发现修正为 `#926B36`（AtomUI 暗色算法由种子推导，`Locked` 不能阻止且条件段不允许）；对比度 3.45:1 过非文本 3:1，若需 6.81:1 另立 alias/控件覆盖 |
 
 ## 1 结论
 
@@ -195,12 +196,12 @@
 | `surface.hover` | `#EAEDF0` | `#292E34` | `ControlItemBgHover` | Map，改为不透明实色（antd 缺省是半透明） |
 | `line.divider` | `#DFE2E6` | `#2A2E33` | `ColorBorderSecondary` | Map，显式 |
 | `line.border` | `#C2C7CD` | `#3C4249` | `ColorBorder` | Map，显式 |
-| `line.focus` | `#B83A24` | `#D89A4A` | `ColorPrimary` | 同 `signal.active`，见下 |
+| `line.focus` | `#B83A24` | `#926B36` | `ColorPrimary` | 同 `signal.active`，见下 |
 | `text.t1` | `#141619` | `#E9ECEF` | `ColorText` | Map，显式 |
 | `text.t2` | `#4C5259` | `#B5BBC2` | `ColorTextSecondary` | Map，显式 |
 | `text.t3` | `#6A717A` | `#8C939B` | `ColorTextTertiary` | Map，显式 |
 | `text.disabled` | `#7B828A` | `#7E858D` | `ColorTextDisabled` | Map，显式 |
-| `signal.active` | `#B83A24` | `#D89A4A` | `ColorPrimary` | 种子，`Locked="true"` |
+| `signal.active` | `#B83A24` | `#926B36` | `ColorPrimary` | 种子，`Locked="true"`；暗色值由 AtomUI 算法推导 |
 | `signal.running` | 同 `signal.active` | 同 `signal.active` | `ColorPrimary` | 不设第二个名字，靠形状区分 |
 | `state.selected.bg` | `#E2E6EA` | `#2E333A` | `ControlItemBgActive` | Map，显式中性底 |
 | `state.disabled.bg` | `#F1F3F5` | `#1A1D21` | `ColorBgContainerDisabled` | Map，显式 |
@@ -213,6 +214,8 @@
 `ColorLink` 的处置单独说明：按 `state-model.md` §3「不做色字」，链接不作为正文的染色文本，`ColorLink` 取 `ColorText`、靠下划线区分，不取 `ColorPrimary`，否则一屏会同时出现两处强调。
 
 `ControlItemBgActive` 的缺省值是主色的浅色推导，我们必须把它换成中性底，这是“选中不反白、不铺 signal”在 Token 层的唯一落点；6.3 新增的 `ControlItemColorActive` 缺省即 `ColorText`，正好把“选中不改字色”变成 Token 事实而不是逐控件覆盖。
+
+暗色 `ColorPrimary` 的取值修正（2026-12-11）：设计原值 `#D89A4A` 写在种子上会被 AtomUI 6.3 的 Ant Design 暗色算法再次推导，运行时实测为 `#926B36`；`Locked` 只约束用户换种子，不阻止语言算法推导，且条件段不允许写 `Locked`。因此暗色信号值改为 `#926B36`，对暗面板 `#1C1F23` 的对比度为 3.45:1，满足非文本 3:1，低于原设计目标的 6.81:1；信号只用于轨线与焦点线，不作正文。若设计坚持更亮的暗色信号，必须另立非种子 alias 或控件级覆盖，不在本期以隐藏种子映射实现。
 
 ### 5.2 字号与字重
 
@@ -296,7 +299,9 @@ sequenceDiagram
     A->>A: 首选主题在目录里不存在时回落默认主题并记诊断
 ```
 
-偏好读取放在 `Program` 而不是 `App` 的原因很实际：`WithInitialTheme` 只在 Builder 阶段有效，而 Builder 在 Avalonia 启动之前执行，此时插件、DI 与本地化都还不存在，任何“等宿主起来再读偏好”的写法都会退化成首帧补切（C4）。\n\n独立启动器 `ImageLyre.Welcome` 不引 AtomUI（`ADR-0004`），因此不参与这套主题：它只用固定中性色画启动画面，主题首帧验收指主窗体；这一处不为了统一而给 Welcome 加 AtomUI，牺牲启动速度。
+偏好读取放在 `Program` 而不是 `App` 的原因很实际：`WithInitialTheme` 只在 Builder 阶段有效，而 Builder 在 Avalonia 启动之前执行，此时插件、DI 与本地化都还不存在，任何“等宿主起来再读偏好”的写法都会退化成首帧补切（C4）。
+
+独立启动器 `ImageLyre.Welcome` 不引 AtomUI（`ADR-0004`），因此不参与这套主题：它只用固定中性色画启动画面，主题首帧验收指主窗体；这一处不为了统一而给 Welcome 加 AtomUI，牺牲启动速度。
 
 ### 6.3 运行时切换
 
@@ -487,3 +492,4 @@ Token 能表达颜色、尺寸、线宽与时长，表达不了“焦点是一�
 | 5 | 取值来源 | 以 `docs/reference/2026-11-20-appearance/` 为唯一取值源；若另有更新稿，先落盘再改 §5 映射表 |
 | 6 | 输入框暗色底 | 先与面板同色跑通，输入类控件大面积落地后再评估逐控件覆盖；不在第一期铺八个覆盖点 |
 | 7 | 主题契约执行强度 | 先上白名单脚本（插件不调主题 API、XAML 无十六进制、主题文件只出现 §5 白名单内的颜色/字号/形状 Token，排除 canvas 常量与第一期输入底）；第二套主题落地时按实际越界情况收紧 |
+| 8 | 暗色信号值（2026-12-11 实现发现） | 接受 AtomUI 推导值 `#926B36`：种子单点、3.45:1 过非文本 3:1；若设计要求 6.81:1，另立非种子 alias 或控件覆盖，不在本期做隐藏种子映射 |

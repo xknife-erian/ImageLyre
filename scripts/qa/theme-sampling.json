@@ -89,7 +89,7 @@
       "id": "line.focus",
       "label": "键盘焦点下划线",
       "token": "ColorPrimary",
-      "expected": { "light": "#B83A24", "dark": "#D89A4A" }
+      "expected": { "light": "#B83A24", "dark": "#926B36" }
     }
   ],
   "texts": [
@@ -123,7 +123,7 @@
       "id": "signal.active",
       "label": "当前 ROI、当前行、当前页签；焦点线共用",
       "token": "ColorPrimary",
-      "expected": { "light": "#B83A24", "dark": "#D89A4A" }
+      "expected": { "light": "#B83A24", "dark": "#926B36" }
     }
   ],
   "samples": [
@@ -334,7 +334,7 @@
       "x": 0.5,
       "y": 0.8,
       "token": "ColorPrimary",
-      "expected": { "light": "#B83A24", "dark": "#D89A4A" },
+      "expected": { "light": "#B83A24", "dark": "#926B36" },
       "tolerancePx": 1,
       "phase": "T03"
     },

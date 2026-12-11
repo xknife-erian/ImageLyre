@@ -34,7 +34,7 @@
 - `ColorLink` 取 `ColorText`，不取 `ColorPrimary`：链接靠下划线区分，避免一屏出现第二个强调色。
 - **字重取 400（`FontWeightStrong=Normal`）**：T02 用 PrintWindow 对照 600 与 400，600 下中文（微软雅黑回退）明显变粗到接近 700，菜单、表头与按钮的汉字比拉丁更抢眼；按 `DESIGN-0003` §12 第 4 项「中文实际观感优先」，接受拉丁略轻，换取整屏汉字的正常字重。证据为 `artifacts/theme-t02/font/font-600-light.png` 与 `font-400-light.png`，偏差登记在此。
 - 已知偏差：设计表 §5.2 把 `FontWeightStrong` 记为拉丁 600；本次选择 400 是 §12 第 4 项允许的二选一结果，不改变「中文只有 400」的硬约束，也不引入按字符分字重。
-- 暗色 `ColorPrimary` 的落地差异：设计表把 `#D89A4A` 记在 `ColorPrimary` 种子上，AtomUI 6.3 的 Ant Design 暗色算法会由种子再推导一次，运行时解析值实测为 `#926B36`（亮色 `#B83A24` 正常）；主题文件仍按设计写种子，不擅自改成等效值，待设计侧拍板接受推导值、改种子或改映射。
+- 暗色 `ColorPrimary` 的落地差异：设计表把 `#D89A4A` 记在 `ColorPrimary` 种子上，AtomUI 6.3 的 Ant Design 暗色算法会由种子再推导一次，运行时解析值实测为 `#926B36`（亮色 `#B83A24` 正常）；2026-12-11 已拍板接受该推导值：`DESIGN-0003` 1.2 把暗色信号改为 `#926B36`，3.45:1 过非文本 3:1；若设计要求 6.81:1，另立非种子 alias 或控件覆盖，不在本期做隐藏种子映射。
 - **Shadcn 对照（T02）**：在仓外 `%TEMP%` 探针里用 AtomUI 6.3.3 的 Shadcn 语言/取值包与 Ant Design 对比，二者对同一设计值都需覆盖 26 个全局 Token 行（51 条明暗失配），Shadcn 另多出 `PressMoves`、`RecipeVariants` 两个按钮行为开关失配；严格下划线两者都记 1 个 `ControlTheme`（按 `DESIGN-0003` §12 第 1 项让步为四面 1px 则都为 0）。结论是 Shadcn 未减少覆盖，维持 Ant Design，不引入第二种设计语言；证据在 `artifacts/theme-t02/shadcn/`（未入库）。
 
 ## 边界变化
