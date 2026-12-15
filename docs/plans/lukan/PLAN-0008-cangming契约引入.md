@@ -9,7 +9,8 @@
 | 0.5 | 2026-12-15 | 历史 | lukan | 条件状态服务定名 `IActionConditionStateService`，模块定名 `ImageLyre.Module.ActionConditions`；同步 DESIGN-0006 0.2 与分析引用 |
 | 0.6 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.3 处置三视角评审：契约进基础 Contracts 且无 Rx；When 第一期仅布尔、求值归动作条件服务；分派/键过滤/句柄代际/可发现性/本地化/Undo 自闭环；同步任务拆分与 §8 前置决策 |
 | 0.7 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.4：条件契约独立 `ActionConditions` 命名空间、编译句柄原子求值、单 drainer、事件语法、提供方停止语义、取消结果、CommandSurface/参数化命令、诊断码；计划任务/§2.2 同步 |
-| 0.8 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.5：动作条件值域收窄 bool；命令/条件停止语义对称；事件 diff 由 drainer 负责；队列合并/有界；取消/超时分离；本期不注册参数化公共命令；Category/Description 回退与 TryGet 前置；CommandId 稳定性 |
+| 0.8 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.5：动作条件值域收窄 bool；命令/条件停止语义对称；事件 diff 由 drainer 负责；队列合并/有界；取消/超时分离；本期不注册参数化公共命令；Category/Description 回退与 TryGet 前置；CommandId 稳定性 |
+| 0.9 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.6：Resync 溢出信号、OnStop 等待当前回调、Evaluate 固定最后快照、ExecuteAsync 失败表、默认面 User、同菜单 CommandId 唯一、不做运行时别名、撤销场景收紧 |
 
 ## 1 目标
 
@@ -75,7 +76,7 @@
 | :--- | :--- | :--- | :--- |
 | T01 命令/动作条件契约 | 无 | `ImageLyre.Contracts/Commands`、`/ActionConditions`、`/Input`：命令描述/执行/可用性/CommandSurface/取消结果、布尔 `When`、`IActionConditionStateService` + 编译表达式、键数据；`IObservable` 自有载荷与快照 | 构建 0/0；不引 Avalonia/AtomUI/System.Reactive；契约注释写清线程/回放/hot；不引 cangming 包 |
 | T02 命令/动作条件模块实现 | T01 | `ImageLyre.Module.ActionConditions`（状态+When 编译/求值）与 `ImageLyre.Module.Commands`（注册表、键过滤、diff/合并、句柄代际、分发 helper）；壳/Feature 菜单迁移不在本任务 | 两个模块可按默认模块契约解析；重复/非法/句柄/分派/键过滤有 TDD；现有 15 套不回退 |
-| T02b 菜单与入口 CommandId 迁移 | T02、T03 | 壳/Feature 菜单从 `Invoke` 迁到 `CommandId`；Gesture 从键表取；`IMenuRegistry` CommandId 唯一性改多入口规则；工具栏/命令面板同源 | 四个入口行为一致；命令不可用/动作条件变化能刷新菜单；无 Invoke 双轨；已有入口单实例行为不回归 |
+| T02b 菜单与入口 CommandId 迁移 | T02、T03 | 壳/Feature 菜单从 `Invoke` 迁到 `CommandId`；Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；工具栏/命令面板同源 | 四个入口行为一致；命令不可用/动作条件变化能刷新菜单；无 Invoke 双轨；已有入口单实例行为不回归 |
 | T03 键表、热键适配与覆盖持久化 | T02 | `ImageLyre.Shell.Contracts/Keybinding` 契约 + 键表实现模块（`IKeybindingMap` 依赖命令注册表装载默认绑定）；Avalonia `IHotkeyManager` 宿主适配；用户覆盖存入 Preference（`shortcuts.*`） | 键表冲突确定性报错；应用内快捷键在窗口激活时生效；覆盖持久化并可重开；`DefaultShortcut` 为唯一默认来源 |
 | T04 后台任务与忙状态 | T01 可并行（不依赖命令） | `IBackgroundTaskManager`、`IBusyManager` 契约与实现（插件或基础设施）；状态栏/壳接进度 | 启动任务可取消、进度可见；完成/失败/超时有通知；TDD 覆盖队列/取消/并发 |
 | T05 通知与状态栏 | T04 | `INotificationService`（可加 `INotificationCenter`）、`IStatusBarManager` 的 AtomUI/壳适配；与壳状态栏槽位的关系写清 | Toast/通知历史/状态栏消息可用；不出现两套状态栏；亮/暗主题可读 |
@@ -156,16 +157,16 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 
 ## 10 ICommandRegistry 设计
 
-设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.5 待评审。三视角三轮评审的阻断与应改已落到 0.5：
+设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.6 待评审。三视角四轮评审的阻断与应改已落到 0.6：
 
 - 核心契约（命令、动作条件、KeyCombination 数据）放基础 `ImageLyre.Contracts`；基础契约不引 `System.Reactive`，`IObservable<T>` 用自有载荷；实现可用 Rx 但不暴露 `Subject`；
 - `When` 第一期只支持布尔表达式；动作条件服务同时负责状态与编译/求值，命令模块注册时编译并缓存引用键集，条件变化只重算受影响命令；
 - 命令/动作条件模块各自为 `Pico` Module；命令模块 `Require + After` 动作条件；无 IoC/Plugin 注入；菜单 `IMenuRegistry` 按 ADR-0010 仍是宿主 IoC 例外；
 - 可见性/参数/关键词/分类键进入命令描述符；`User` 命令必须有 `TitleKey`，`DisplayName` 只作回退；新增 `GetAllCommands()` 供面板灰显；
-- 分派规则：写操作不等待观察者；锁内只改状态/版本并入队；条件与命令各一个串行 drainer，锁外算 diff/分发、异常隔离；同流不并发、跨流消费者自行同步；When 编译句柄在状态快照上原子求值；不持锁调 When/谓词；键过滤、条件队列按 key 合并/有界、重入排队；
+- 分派规则：写操作不等待观察者；条件与命令各一个串行 drainer，锁外算 diff/分发、异常隔离；同流不并发，跨流消费者自行同步；条件队列按 key 合并/有界，溢出触发 Resync；OnStop 等待当前回调；When 编译句柄在最后快照上求值；
 - 注册句柄绑定注册代际，旧句柄不误删新命令；插件 `OnStart` 失败回滚，`OnStop` 取消/等待本插件在飞命令；
 - Undo/Redo 历史自闭环，命令注销不使历史失效；当前无文档模型，不实现 undo/redo 契约；
 - 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 需改多入口唯一性；该迁移是独立 T02b；
 - 第一批实施顺序：T01 契约 → T02 ActionConditions/Commands 模块（TDD）→ T03 键表/热键 → T02b 菜单迁移。
 
-下一步：将 DESIGN-0006 0.5 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
+下一步：将 DESIGN-0006 0.6 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。

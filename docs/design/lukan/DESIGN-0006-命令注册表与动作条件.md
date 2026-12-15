@@ -6,7 +6,8 @@
 | 0.2 | 2026-12-15 | 历史 | lukan | 条件状态服务定名 `IActionConditionStateService`，模块定名 `ImageLyre.Module.ActionConditions` |
 | 0.3 | 2026-12-15 | 历史 | lukan | 处置平台/运行时/产品三视角评审：基础层契约、When 布尔求值、分派隔离、键过滤、句柄代际、可见性/本地化、Undo 自闭环 |
 | 0.4 | 2026-12-15 | 历史 | lukan | 第二轮处置：编译句柄与原子求值、单 drainer、提供方停止语义、事件语法、取消结果、CommandSurface/参数化命令、诊断码 |
-| 0.5 | 2026-12-15 | 待评审 | lukan | 第三轮处置：条件值域收窄为 bool；命令注册表停止语义；事件 diff 由 drainer 负责；队列合并/上限；取消/超时分离；移除本期参数化命令；Category/Description 回退与 TryGet 前置；CommandId 稳定性 |
+| 0.5 | 2026-12-15 | 历史 | lukan | 第三轮处置：条件值域收窄为 bool；命令注册表停止语义；事件 diff 由 drainer 负责；队列合并/上限；取消/超时分离；移除本期参数化命令；Category/Description 回退与 TryGet 前置；CommandId 稳定性 |
+| 0.6 | 2026-12-15 | 待评审 | lukan | 第四轮处置：条件队列溢出 Resync；停止握手与 Evaluate 固定最后快照；ExecuteAsync 失败表；默认面改 User 并分类现有命令；同菜单 CommandId 唯一；撤销历史场景措辞收紧；不做运行时别名 |
 
 ## 1 目标与范围
 
@@ -21,19 +22,19 @@
 | D1 | 命令与动作条件核心契约都放 `ImageLyre.Contracts`，分开 `Commands/`、`ActionConditions/`、`Input/`，UI 无关 |
 | D2 | 命令是通用动作身份；任何 Feature/Module 可注册，可以没有菜单、没有快捷键；菜单/快捷键/命令面板/自动化只是消费者 |
 | D3 | 基础契约不引 `System.Reactive`；对外只暴露 BCL `IObservable<T>` 与 ImageLyre 自有载荷；实现可用 Rx，但不得暴露 `Subject` |
-| D4 | `DisplayName` 为回退/诊断；`Surfaces` 含 `User` 时必须有 `TitleKey`，UI 渲染时本地化；`Automation` 命令可省略；Category/Description 键规则见 §4.1 |
+| D4 | `DisplayName` 为回退/诊断；`Surfaces` 默认 `User`，自动化必须显式 opt-in；含 `User` 时必须有 `TitleKey`；Category/Description 键规则见 §4.1 |
 | D5 | 第一期 `When` 只支持布尔条件表达式：条件键、`true`/`false`、`!`、`&&`、`||`、括号；不做字符串/数值比较与字面量 |
 | D6 | 动作条件服务只存 bool 状态并编译/求值 When；命令模块缓存编译句柄，按引用键集过滤条件变化 |
 | D7 | `ICommandRegistry` 不保存 Undo/Redo 历史；历史条目自闭环，`CommandId` 仅为来源元数据，命令注销不使历史失效 |
 | D8 | `IMenuRegistry` 按 `ADR-0010` 保持宿主基础设施 IoC 例外；命令注册表不依赖菜单 |
 | D9 | 保留 `ICommandRegistry` 命名；它是模块服务实例，不是静态全局对象 |
-| D10 | `CommandSurface` Flags (`User`/`Automation`/`All`) 区分消费面；`GetAllCommands(surface)`/`GetAvailableCommands(surface)` 带过滤；本期只注册无参可发现命令 |
+| D10 | `CommandSurface` Flags (`User`/`Automation`/`All`) 区分消费面；默认 `User`；`GetAllCommands(surface)`/`GetAvailableCommands(surface)` 带过滤；本期只注册无参可发现命令 |
 | D11 | 注册句柄绑定注册时描述符/代际；注销只移除仍匹配条目；重复 ID/非法描述符由注册方启动失败并回滚 |
 | D12 | 条件服务与命令服务各有一个串行 drainer；锁内改状态/版本并入队，唯一 drainer 在锁外按序计算 diff 并分发、隔离异常；写操作不等观察者 |
-| D13 | 命令 ID 是稳定公共身份：现有官方 ID 原样保留；新插件按模板命名；命令 ID 不得随版本改名，插件改名需保留旧 ID/别名 |
+| D13 | 命令 ID 是稳定公共身份：现有官方 ID 原样保留；新插件按模板命名；本期不做运行期别名/迁移窗口；改名需保留旧 ID 或明确破坏性变更 |
 | D14 | 本期公共可发现命令必须能无参执行；参数化命令的元数据/发现/跨进程参数模型不在本期，不注册公共参数化命令 |
 | D15 | 事件语法：注册/注销事件必发；可用性 diff 由 drainer 相对上一次已分发快照计算；注册/注销后如集合变化再发 AvailabilityChanged；条件变化只发 AvailabilityChanged |
-| D16 | 停止语义对两个服务对称：写入/注册/注销/句柄释放安全 no-op，查询返回最后快照，流不 OnError 且不再推送，未派发事件丢弃；After 只约束启动 |
+| D16 | 停止语义对两个服务对称：先置 stopped 阻止新回调，OnStop 等待当前回调完成，之后写入/注册/注销/句柄释放安全 no-op，查询返回最后快照，流不 OnError 且不再推送，未派发事件丢弃；After 只约束启动 |
 | D17 | 诊断走 `Cangming.Logs` 固定码；运行期缺失键按 CommandId+Key 去重；语法错误在注册/编译期暴露 |
 | D18 | 命令与动作条件各自独立 Module；动作条件契约独立命名空间；UI 本地化解析需能区分缺键（T02b 补 TryGet/helper） |
 
@@ -67,14 +68,14 @@ ImageLyre.Contracts/Input/
 ### 3.2 ActionConditionChanged
 
 ```csharp
-public enum ActionConditionChangeKind { Set, Removed }
+public enum ActionConditionChangeKind { Set, Removed, Resync }
 public readonly record struct ActionConditionChanged(
     string Key,
     bool Value,
     ActionConditionChangeKind Kind);
 ```
 
-`Set false` 与 `Removed` 区分；值为 bool，避免自定义对象/Equals 进入锁与表达式。
+`Set false` 与 `Removed` 区分；值为 bool，避免自定义对象/Equals 进入锁与表达式。`Resync` 表示队列溢出后的全量重同步：Key 为空字符串、Value=false，消费者必须重新读取快照并重算全部相关命令。
 
 ## 4 命令模型
 
@@ -95,7 +96,7 @@ public sealed record CommandDescriptor
     public required string CommandId { get; init; }
     public required string DisplayName { get; init; }      // 回退/诊断，非本地化
     public string? TitleKey { get; init; }                 // Surfaces 含 User 时必填
-    public CommandSurface Surfaces { get; init; } = CommandSurface.All;
+    public CommandSurface Surfaces { get; init; } = CommandSurface.User;
     public string? Category { get; init; }                 // 回退文本
     public string? CategoryKey { get; init; }
     public string? Description { get; init; }
@@ -109,7 +110,7 @@ public sealed record CommandDescriptor
 }
 ```
 
-- `CommandId` 是稳定公共身份：现有官方 ID `lyre.help.about`、`lyre.tools.preferences`、`lyre.plugins.refresh`、`lyre.theme.light/dark/system` 原样保留，不因插件命名/升级改名；新插件命令建议 `lyre.<plugin-id去lyre前缀>.<action>`；插件改名必须保留旧 ID 或提供别名/迁移窗口；
+- `CommandId` 是稳定公共身份：现有官方 ID `lyre.help.about`、`lyre.tools.preferences`、`lyre.plugins.refresh`、`lyre.theme.light/dark/system` 原样保留，不因插件命名/升级改名；新插件命令建议 `lyre.<plugin-id去lyre前缀>.<action>`；本期不做运行期别名/迁移窗口，插件改名需保留旧 ID 或作为破坏性变更声明；
 - `TitleKey`：`Surfaces` 含 `User` 必填，注册时拒绝缺失；`DisplayName` 只作回退/诊断；
 - `Category`/`Description`：`Surfaces` 含 `User` 且填写了这些文本时，必须同时提供 `CategoryKey`/`DescriptionKey`；解析链 `CategoryKey → Category → 省略`、`DescriptionKey → Description → 省略`、`TitleKey → DisplayName`；**不用 DisplayName 充当描述**；
 - `Keywords` 供搜索/旧菜单名；`DefaultShortcut` 只是数据；
@@ -154,7 +155,7 @@ public sealed record CommandResult
 - 句柄保存注册时描述符/代际；Dispose 仅在当前条目仍是该注册时移除；旧句柄迟到释放不删新注册；重复注销幂等；
 - 注销不取消已开始的执行（执行持有快照）；插件在 `OnStopAsync` 自行取消/等待在飞命令；
 - 插件 OnStart 失败回滚已注册句柄；注册失败写诊断码；
-- **停止语义**：命令注册表服务 OnStop 后，`RegisterCommand`/`UnregisterCommand`/句柄 Dispose 为安全 no-op；`GetCommand`/`GetAllCommands`/`GetAvailableCommands`/`CanExecute` 返回最后快照；`ExecuteAsync` 新调用抛 `InvalidOperationException`（已开始执行继续）；`AvailableCommandsChanged` 不再推送、不 OnError；队列未派发事件丢弃；After 只约束启动；消费者后停时句柄释放安全；
+- **停止语义**：命令注册表 OnStop 开始时锁内置 stopped，阻止新回调/新派发；等待当前正在执行的 drainer 回调结束（不再开始新的），再停 drainer、丢弃未派发队列；之后 Register/Unregister/句柄 Dispose 安全 no-op，Get/CanExecute/查询返回最后快照，ExecuteAsync 新调用抛 InvalidOperationException（已开始执行继续），AvailableCommandsChanged 不再推送、不 OnError；OnStopAsync 可能因慢订阅者等待，订阅回调必须快速返回且不得在回调内调用服务 OnStop；After 只约束启动；消费者后停时句柄释放安全；
 - OnStop 不自动触发 OnDispose；命令句柄释放必须在 OnStop。
 
 ### 5.2 查询与可用性
@@ -162,7 +163,8 @@ public sealed record CommandResult
 - `GetAllCommands(CommandSurface surface = CommandSurface.User)`：返回 `Surfaces` 与 surface 有交集的全部描述符（含不可用）；`surface=All` 返回全部；
 - `GetAvailableCommands(CommandSurface surface = CommandSurface.User)`：返回 `Surfaces` 匹配且 `CanExecute(id, null)` 为 true 的命令，按 CommandId 排序；
 - 命令面板/菜单只取 `User`；CLI/Agent 取 `Automation`；本期没有公共参数化命令，所有可发现命令均以 null 参数可执行；
-- `CanExecute(id, parameter)`：不存在 false；When 不可用/谓词 false/ predicate 抛异常 false；谓词/When 不持锁；predicate 必须廉价/纯/可重入；
+- `CanExecute(id, parameter)`：不存在 false；When 不可用/谓词 false/predicate 抛异常 false；谓词/When 不持锁；predicate 必须廉价/纯/可重入；
+- `ExecuteAsync(commandId, parameter, ct)` 失败表：服务已停止 → `InvalidOperationException`；commandId 为 null/空/不存在 → `ArgumentException(paramName: commandId)`；调用方 token 已取消 → 重抛 `OperationCanceledException`；`CanExecute(id, parameter)=false` → `InvalidOperationException`；进入执行体前再查一次可用性（false 同上抛）；执行体开始后的注销/条件变化不取消本次执行；执行体异常 → `Failed`；内部超时 → `TimedOut`；调用方 token 取消引起的 OCE → 重抛；调用方 UI 捕获不可执行异常后刷新命令状态；
 - 任意外部状态不自动通知；动态可用性由动作条件驱动；面板若按真实参数判定（未来），必须用 `CanExecute(id, parameter)`。
 
 ### 5.3 事件语法与 diff
@@ -173,9 +175,9 @@ public readonly record struct CommandRegistryChange(CommandChangeKind Kind, stri
 IObservable<CommandRegistryChange> AvailableCommandsChanged { get; }
 ```
 
-- 注册：写线程更新状态/版本并枚举 `RegisterIntent`；命令 drainer 处理该意图时先发 `Registered(id)`；如当前全 surface 可用集合相对**上一次已分发快照**变化，再发一次 `AvailabilityChanged(null)`；
+- 注册：写线程更新状态/版本并入队 `RegisterIntent`；命令 drainer 处理该意图时先发 `Registered(id)`；如当前全 surface 可用集合相对**上一次已分发快照**变化，再发一次 `AvailabilityChanged(null)`；
 - 注销：同理先 `Unregistered(id)`，再如集合变化发 `AvailabilityChanged(null)`；
-- 动作条件变化：条件服务发变更；命令模块把条件意图入队，drainer 只重算引用键命中的命令，可用集合相对上次快照变化才发 `AvailabilityChanged(null)`；条件意图可合并为一次；
+- 动作条件变化：条件服务发变更；命令模块把条件意图入队，drainer 只重算引用键命中的命令，可用集合相对上次快照变化才发 `AvailabilityChanged(null)`；条件意图可合并为一次；收到 `Resync` 时重算全部引用键/命令；
 - `Registered/Unregistered` 不合并、每次操作各一次；`AvailabilityChanged` 是批量（CommandId=null）；消费者按快照查询；
 - diff 的计算只在 drainer（锁外）进行，使用版本化状态；写线程不做 When/谓词求值，不持锁；测试用屏障覆盖并发写者与最终快照一致；
 - 分发期间的新变化入队；命令 drainer 串行处理；停止时未派发事件丢弃（§5.1/D16）；
@@ -186,7 +188,7 @@ IObservable<CommandRegistryChange> AvailableCommandsChanged { get; }
 - 条件服务与命令服务各有一个**单一 drainer**（实现层共享 helper）：锁内只改状态/版本并入队；drainer 锁外按序号处理，观察者回调按序、同流不并发；写操作不等观察者；快照同步权威；
 - 观察者异常捕获并记日志，不影响其他观察者，不 OnError；观察者快照；分发中新增订阅下一次生效，分发中退订可能仍收当前一次，之后不再收；
 - 跨流不保证互斥（消费者自行同步）；不持锁调 When/谓词/Equals/观察者；
-- 条件服务队列按 key 合并保留最新值，设为有界（默认 1024 个待派发 key）；溢出丢最旧 key 并记 `LYRE-COND-002`，快照仍权威；命令模块条件意图可合并，注册/注销意图为低频、保留顺序；命令服务队列停止时丢弃未派发事件；
+- 条件服务队列有界（默认 1024 个待派发 key），按 key 合并保留最新值（`Set/Removed` 以最后一次写入为准）；溢出时不丢语义：清空待派发 key 并置 `Resync` 标志，drainer 下一批只发一个 `ActionConditionChanged("", false, Resync)`，记 `LYRE-COND-002`；消费者（命令模块）收到 Resync 后对全部引用键重算可用集合/diff；快照权威；命令模块条件意图可合并，注册/注销意图为低频、保留顺序；命令服务队列停止时丢弃未派发事件；
 - `IActionConditionExpression.Evaluate` 在一次状态快照上读取全部引用键；bool 值无自定义 Equals；`&&/||` 可短路但无副作用，求值结果等于在全快照上的布尔结果；
 - 条件值域第一期只有 bool；`SetActionCondition`/`GetActionCondition` 用 bool，缺键 false；`When` 中 `!missing` 为 true（missing 按 false），但被引用而缺失的键按 CommandId+Key 记一次 `LYRE-CMD-004`；`missing || true` 仍为 true 且记缺失诊断；
 - 诊断码：`LYRE-CMD-001` 重复 ID、`LYRE-CMD-002` 非法 TitleKey/Surfaces/Category/Description、`LYRE-CMD-003` When 编译失败、`LYRE-CMD-004` 运行期缺失键、`LYRE-COND-001` 条件编译错误、`LYRE-COND-002` 条件队列溢出；模块日志 `Cangming.Logs.LogHub`。
@@ -219,7 +221,7 @@ public interface IActionConditionStateService
 ```
 
 - key 非空 dot 分层；等值跳过；Remove 推 Removed；缺键 Get 返回 false；
-- 编译句柄返回引用键集与原子 Evaluate；命令模块注册时编译并缓存；`EvaluateCondition` 一次性入口；
+- 编译句柄返回引用键集与原子 Evaluate；命令模块注册时编译并缓存；`EvaluateCondition` 一次性入口；服务停止后已有编译句柄的 Evaluate 固定返回最后快照；`TryCompileCondition`/`EvaluateCondition` 在停止后返回 false（error="service stopped"），不抛；
 - 流 hot 无回放；队列/合并/有界/停止语义见 §5.3/§5.4/§6.3；
 - 键命名：宿主 `lyre.*`，条件建议 `editor.*`/`document.*`/`selection.*`/`user.*`/`shell.*`，插件 `plugin.<plugin-id>.*`；第一期无写入 ACL，冲突 last-writer-wins，文档/日志说明。
 
@@ -240,9 +242,9 @@ primary := "(" expr ")" | true | false | key
 
 ### 6.3 提供方停止语义
 
-- 条件服务与命令服务都按 D16：停止后写/注册/注销/句柄释放安全 no-op，查询最后快照，流不 OnError 且不再推送，队列未派发事件丢弃；
+- 条件服务与命令服务都按 D16：停止时先阻止新回调、等待当前回调结束，之后写/注册/注销/句柄释放安全 no-op，查询最后快照，流不 OnError 且不再推送，队列未派发事件丢弃；
 - After 只约束启动，停止顺序不保证；Commands 在 ActionConditions 先停时仍可安全退订；提供方先停于 Feature 时 Feature 后释放命令句柄安全；
-- 服务停止后编译句柄 `Evaluate` 在最后快照上安全返回（或 false）；消费者不得假设还能收到通知；
+- 服务停止后已有编译句柄的 `Evaluate` 固定在最后快照上求值；`TryCompileCondition`/`EvaluateCondition` 停止后返回 false（service stopped）；消费者不得假设还能收到通知；
 - 宿主关停/管理器重启覆盖此路径；运行期单插件启停不在本期。
 
 ## 7 模块实现
@@ -260,7 +262,7 @@ primary := "(" expr ")" | true | false | key
 - `DeclareDependencies`：`Require<IActionConditionStateService>()` + `After<IActionConditionStateService>()`；
 - context `Lazy<IActionConditionStateService>`；构造/注入不求值；
 - `OnStartAsync` 订阅条件流，`OnStopAsync` 退订；实现命令字典、注册代际、编译句柄缓存、键索引、版本化状态、命令 drainer、diff/事件语法、停止语义；
-- 可参考 cangming 语义但不得照抄裸 Subject/锁内谓词/按 ID 无身份注销；不依赖壳/菜单/Avalonia/IoC。
+- 按本设计规范实现；不得照抄 cangming 的裸 Subject、锁内谓词或按 ID 无身份注销；不依赖壳/菜单/Avalonia/IoC。
 
 ### 7.3 壳与 Feature
 
@@ -277,7 +279,7 @@ primary := "(" expr ")" | true | false | key
 - 迁移期菜单同时有 Invoke 与 CommandId 时命令优先，Invoke 只过渡并记诊断；迁移后不再直接调业务；
 - 菜单/工具栏可用性由 `ICommandRegistry.CanExecute` 决定，订阅命令/条件变化；菜单写死 IsEnabled 不覆盖；
 - Gesture 只从 `IKeybindingMap` 取；DefaultShortcut 是唯一默认来源；键表上线后禁止手写 Gesture；
-- 同一命令可多菜单入口；`IMenuRegistry` 当前全局 CommandId 唯一需改为按 `(MenuId, ItemId)` 唯一（推荐允许同命令多入口），T02b 同步契约/实现/测试；
+- 同一命令可跨菜单/工具栏/快捷键/命令面板多入口；`IMenuRegistry` 当前全局 CommandId 唯一需改为：同一菜单内 `(MenuId, ItemId)` 唯一且 `(MenuId, CommandId)` 唯一，跨菜单允许同 CommandId；T02b 同步契约/实现/测试；
 - 主题三选一选中态由条件键/菜单状态表达，集成另定；
 - UI 面只取 Surfaces 含 User；CLI/Agent 取 Automation；本期无公共参数化命令；命令面板不列带参命令（无参可发现规则）；
 - 执行前重查 CanExecute；重复触发/单飞由命令实现负责；长任务用 P2；失败/取消/超时反馈按 §4.2；
@@ -317,12 +319,12 @@ primary := "(" expr ")" | true | false | key
 1. F1（关于）连按两次：单实例窗口激活；
 2. Ctrl+,（首选项）连续触发：单实例/正确失败或取消反馈；
 3. 首选项窗口打开时切换语言：菜单与命令不混用旧语言；
-4. 插件停止/卸载后：命令从菜单/面板消失，文档历史仍可撤销或按文档策略；
+4. 插件停止/卸载后：命令从菜单/面板消失，文档历史仍可撤销（不能按「文档策略」清空来绕过）；
 5. 快捷键冲突后：命令仍在命令面板可达；
 6. 主题三选一：当前主题有选中态，快捷入口结果一致；
 7. 命令失败/取消/超时/长任务：取消不按失败弹错，超时按失败反馈；有进度/取消；
-8. 自动化命令不出现在 UI，但 CLI/Agent 可发现；无参面板不列参数化命令；
-9. 提供方先停/消费者后停：无异常、可安全退订；
+8. 自动化命令不出现在 UI，但 CLI/Agent 可发现；仅 User 命令不出现在 CLI/Agent；无参面板不列参数化命令；
+9. 提供方先停/消费者后停：无异常、可安全退订；阻塞当前回调时 OnStop 等待其完成；
 10. 语言切换后命令分类/描述/标题不出现裸键，缺键按规则回退。
 
 ## 12 扩展规则
