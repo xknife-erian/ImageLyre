@@ -134,14 +134,7 @@
       "task": "T05"
     }
   ],
-  "buildDebt": [
-    {
-      "type": "HabitServiceModule",
-      "file": "src/Plugins/Modules/ImageLyre.Module.HabitService/HabitServiceModule.cs",
-      "reason": "Build 实参是测试路径通道；T06 移除并改 context/测试接缝",
-      "task": "T06"
-    }
-  ],
+  "buildDebt": [],
   "contextDebt": [
     {
       "type": "PerformanceModuleContext",
@@ -174,13 +167,6 @@
       "contract": "IPerformanceMonitor",
       "reason": "Performance 返回 T；T07 迁移为 Lazy<IPerformanceMonitor>",
       "task": "T07"
-    },
-    {
-      "type": "HabitServiceModule",
-      "file": "src/Plugins/Modules/ImageLyre.Module.HabitService/HabitServiceModule.cs",
-      "issue": "module-without-context",
-      "reason": "无专用 context 与 Module 属性；T06 新增 ModuleContext，路径/服务进 context",
-      "task": "T06"
     }
   ],
   "readme": {
@@ -296,19 +282,6 @@
         ],
         "reason": "现有 README 只有既有四节；T07 补插件补充节",
         "task": "T07"
-      },
-      {
-        "plugin": "ImageLyre.Module.HabitService",
-        "readme": "src/Plugins/Modules/ImageLyre.Module.HabitService/README.md",
-        "missingSections": [
-          "提供什么",
-          "宿主基础设施例外",
-          "释放什么",
-          "测试接缝",
-          "已知缺口"
-        ],
-        "reason": "现有 README 只有既有四节；T06 补插件补充节",
-        "task": "T06"
       }
     ]
   }

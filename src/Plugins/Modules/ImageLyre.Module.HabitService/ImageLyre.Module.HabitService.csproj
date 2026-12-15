@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    库插件：不设 OutputType（默认 Library），服务由 Build 产出，不自己启动进程。
+    库插件：不设 OutputType（默认 Library），服务由 Module 产出，不自己启动进程。
     目标框架、可空与警告即错误由根 Directory.Build.props 提供。
   -->
   <ItemGroup>

@@ -1,6 +1,6 @@
 # UnitTest.ImageLyre.Module.HabitService
 
-`IHabitService` 契约与 `ImageLyre.Module.HabitService` 服务插件的单元测试工程：默认值、内存标记与显式刷盘、TOML 往返、分组路径、损坏留档、重置、未知键保留、原子写失败与模块装载路径。
+`IHabitService` 契约与 `ImageLyre.Module.HabitService` 服务插件的单元测试工程：默认值、内存标记与显式刷盘、TOML 往返、分组路径、损坏留档、重置、未知键保留、原子写失败，以及 T06 的上下文路径、`Module` 单实例、`OnStopAsync` 刷盘与 `OnDispose` 兜底。
 
 ## 意义
 
@@ -15,7 +15,7 @@
 
 ## 测试口径
 
-严格先红后绿：先建服务与模块骨架（方法体 `throw new NotImplementedException()`）与用例，运行看真实红，再实现到绿；交付前做改坏验证（把 Flush 改成不落盘、把损坏留档去掉、把 Record 改成每次写盘，各预期用例必须变红，恢复后绿）。
+严格先红后绿：先建服务与模块骨架（方法体 `throw new NotImplementedException()`）与用例，运行看真实红，再实现到绿；T06 的 `OnStopAsync` 刷盘与上下文路径用例先红后绿。交付前做改坏验证（把 `Flush` 改成不落盘、把损坏留档去掉、把 `Record` 改成每次写盘、去掉服务缓存或去掉 `OnStop` 刷盘，各预期用例必须变红，恢复后绿）。
 
 ## 依赖方向
 
@@ -34,4 +34,4 @@ dotnet tests\UnitTest.ImageLyre.Module.HabitService\bin\Debug\net10.0\UnitTest.I
 
 ## 边界变化时改哪份文档
 
-先改 `docs/plans/lukan/PLAN-0007-首选项插件移植.md` 的 T05 与 `ImageLyre.Module.HabitService/README.md` 的「契约与行为」，再改用例；新增值类型、迁移或壳接线时同步扩本工程。
+先改 `docs/plans/lukan/PLAN-0007-首选项插件移植.md` 的 T05、`docs/design/lukan/DESIGN-0005-插件形态与依赖约定.md` §2.2/§4/§6 与 `ImageLyre.Module.HabitService/README.md` 的「契约与行为」，再改用例；新增值类型、迁移或壳接线时同步扩本工程。
