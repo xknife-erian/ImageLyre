@@ -11,7 +11,8 @@
 | 0.7 | 2026-12-15 | 历史 | lukan | 第五轮处置：停止不等待任意回调、跨流用 stopped 检查；条件状态 present+bool 与合并最终态规则；Automation 显式 opt-in 与插件模板纪律；Undo 标签可刷新；条件键命名空间统一；PLAN T02b/摘要同步 |
 | 0.8 | 2026-12-15 | 历史 | lukan | 第六轮处置：订阅方在途计数/资源释放协议；服务 OnStop 等待本服务回调；Resync 全量基线重建；跨流每流至多一个在途；TryGetActionCondition presence；三类 Surfaces 验收口径；模板三态示例 |
 | 0.9 | 2026-12-15 | 历史 | lukan | 第七轮处置：stopped/in-flight 原子门；UI 异步续体生命周期；Resync 未发送前再次溢出的版本与基线合并；清除停止/参数化残留口径 |
-| 0.10 | 2026-12-15 | 待评审 | lukan | 第八轮处置：服务侧 drainer 原子门；UI 续体不计数、按令牌；OnStop 有界等待与管理器 15s 超时关系；超时资源延迟释放与 LYRE-STOP-001 |
+| 0.10 | 2026-12-15 | 历史 | lukan | 第八轮处置：服务侧 drainer 原子门；UI 续体不计数、按令牌；OnStop 有界等待与管理器 15s 超时关系；超时资源延迟释放与 LYRE-STOP-001 |
+| 0.11 | 2026-12-15 | 待评审 | lukan | 第九轮处置：OnStop 按插件总预算而非每项等待；所有派生异步工作纳入 in-flight/令牌；明确 cangming 管理器强制超时/重建无 quiescence 为前置缺口，本期不启用运行期停用/重建 |
 
 ## 1 目标与范围
 
@@ -38,7 +39,7 @@
 | D13 | 命令 ID 是稳定公共身份：现有官方 ID 原样保留；新插件按模板命名；本期不做运行期别名/迁移窗口；改名需保留旧 ID 或明确破坏性变更 |
 | D14 | 本期公共可发现命令必须能无参执行；参数化命令的元数据/发现/跨进程参数模型不在本期，不注册公共参数化命令 |
 | D15 | 事件语法：注册/注销事件必发；可用性 diff 由 drainer 相对上一次已分发快照计算；注册/注销后如集合变化再发 AvailabilityChanged；条件变化只发 AvailabilityChanged |
-| D16 | 停止语义对两个服务对称：drainer 在调用观察者前在同一门内检查 stopped 并登记 active，OnStop 同门置 stopped，等待本服务 active 归零（含已登记未进入的回调）；订阅方入口同锁检查 stopped 并登记 in-flight，OnStop 同锁退订后等待 in-flight 归零才释放资源；UI 异步续体不计入 in-flight、必须检查 stopped/disposed 令牌；OnStop 等待上限默认 5s（< 管理器默认 15s），超时记 LYRE-STOP-001、资源延迟到 active/in-flight 归零再释放；之后写入/注册/注销/句柄释放安全 no-op，查询返回最后快照，流不 OnError 且不再推送，未派发事件丢弃；回调不得阻塞，OnStop 不得从回调内调用；After 只约束启动 |
+| D16 | 停止语义对两个服务对称：drainer 在调用观察者前在同一门内检查 stopped 并登记 active，OnStop 同门置 stopped，等待本服务 active 归零（含已登记未进入的回调）；订阅方入口同锁检查 stopped 并登记 in-flight，OnStop 同锁退订后等待 in-flight 归零才释放资源；UI 异步续体不计入 in-flight、必须检查 stopped/disposed 令牌；OnStop 采用每插件总预算（默认 5s，覆盖所有 active/in-flight/命令等待，不是每项各 5s），超时记 LYRE-STOP-001、资源延迟到计数归零再释放；错误/强制管理器超时与重建不在本期契约保证内（前置缺口见 §9）；之后写入/注册/注销/句柄释放安全 no-op，查询返回最后快照，流不 OnError 且不再推送，未派发事件丢弃；回调不得阻塞，OnStop 不得从回调内调用；After 只约束启动 |
 | D17 | 诊断走 `Cangming.Logs` 固定码；运行期缺失键按 CommandId+Key 去重；语法错误在注册/编译期暴露；超时/强制停止记 `LYRE-STOP-001` |
 | D18 | 命令与动作条件各自独立 Module；动作条件契约独立命名空间；UI 本地化解析需能区分缺键（T02b 补 TryGet/helper） |
 
@@ -248,7 +249,7 @@ primary := "(" expr ")" | true | false | key
 ### 6.3 提供方停止语义
 
 - 条件服务与命令服务都按 D16：停止时同门置 stopped 阻止新回调开始、等待 active 归零，之后写/注册/注销/句柄释放安全 no-op，查询最后快照，流不 OnError 且不再推送，队列未派发事件丢弃；跨流订阅方在其 OnStop 同一锁置 stopped/退订并等待自己的在途处理器返回后才释放资源；每条流至多一个在途、跨流可各有一个；UI 异步续体不计数、执行时检查 stopped/disposed；
-- 停止等待有界：服务/订阅方等待 active/in-flight 的上限默认 5s（小于管理器默认 15s，可注入更短值）；超时记 `LYRE-STOP-001`，置 stopped 并停止调度，**不释放仍被 active/in-flight 访问的资源**，资源延迟到计数归零再释放；管理器超时后不得 Dispose 插件（DESIGN-0005 停止路径不 Dispose），插件重建前必须确认旧 active 已归零；回调超时是契约违反，不能以无限等待代替有界返回；
+- 停止等待有界：**一次插件 OnStop 使用单一总预算（默认 5s，覆盖所有服务 active/订阅 in-flight/在飞命令等待/清理）**，不是每项各等 5s；预算小于管理器默认 15s，宿主/管理器注入更短停止超时时须同步缩短或校验；超时记 `LYRE-STOP-001`，置 stopped 并停止调度，**不释放仍被 active/in-flight 访问的资源**，资源延迟到计数归零再释放；回调超时是契约违反；\n- 本期不启用运行期单个插件停用/重建：cangming 当前管理器在停止超时后仍置 Stopped、重建时先建新实例再无任条件 Dispose 旧实例，不满足上述 quiescence 前提；需要在实施前修管理器（等待/拒绝旧实例释放）或由插件实现延迟释放，两者均登记为前置缺口；宿主关停仅按协作式停止处理，强制管理器超时/Dispose 不在本期保证内；
 - After 只约束启动，停止顺序不保证；Commands 在 ActionConditions 先停时仍可安全退订；提供方先停于 Feature 时 Feature 后释放命令句柄安全；
 - 服务停止后已有编译句柄的 `Evaluate` 固定在最后快照上求值；`TryCompileCondition`/`EvaluateCondition` 停止后返回 false（service stopped）；消费者不得假设还能收到通知；
 - 宿主关停/管理器重启覆盖此路径；运行期单插件启停不在本期。
@@ -303,6 +304,7 @@ primary := "(" expr ")" | true | false | key
 ## 9 非目标与限制
 
 - 不实现快捷键键表/热键适配、壳/Feature 菜单迁移、命令面板 UI；
+- 不启用运行期单个插件停用/重建；cangming 管理器强制超时/重建的 quiescence 缺口见 §6.3/前置工作；
 - 不实现 Undo/Redo 历史、文档模型、IUndoRedoCommands；
 - 不做命令权限/授权过滤；不做运行期插件启停；不做跨进程/分布式命令；
 - 不做 When 字符串/数值比较、属性访问、函数；不做参数化命令的公开发现/参数模型；
