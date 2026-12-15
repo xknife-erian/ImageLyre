@@ -163,6 +163,27 @@ public sealed record MenuItemDefinition(
 - 当前 ImageLyre 没有文档模型，因此本期 ICommandRegistry 工作不引入 `IUndoRedoCommands`、不注册 undo/redo，也不把 undo 栈塞进命令模块；等文档/编辑器落地后再接。
 
 这也说明“命令模式（Command Pattern）”和“命令注册表（Command Registry）”不是同一个词：前者是实现可撤销操作的一种手段，后者是动作目录；两者可以协作，但不能互相替代。
+### 4.8a 补充：ICommandRegistry 作为命令容器，Undo/Redo 表引用注册命令
+
+作者进一步明确：不要求 `ICommandRegistry` 自己实现 undo/redo，但 **`ICommandRegistry` 是命令的容器；Undo/Redo 历史表里的 command 可以是 `ICommandRegistry` 中的命令；不在容器里的 action 可能进不了 `IUndoRedoCommands` 的表**。这与“注册表不持有历史”并不矛盾，但要把“命令定义/实例”和“历史条目”分开：
+
+```text
+ICommandRegistry：CommandId → 命令定义（描述、执行、可用性）
+IUndoRedoCommands：当前文档的历史条目，每条引用一个 CommandId + 本次操作的状态/参数
+```
+
+- 注册表是**命令目录/容器**；undo/redo 的历史表是**文档的执行记录**；
+- 一条历史条目应带有它对应的 `CommandId`，这个命令必须在命令容器中存在（否则不能作为“可撤销命令”进入历史表）；命令容器不保存撤销栈，但提供身份、执行入口和可用性；
+- 历史条目还需要保存**本次操作的状态/参数**（快照、逆向操作或 undo/redo 处理器）；只有 `CommandId` 不足以撤销，注册表也不负责保存这些状态；
+- 不能因为“可撤销”就要求所有命令都实现 undo；`ICommandRegistry` 中的命令可以分成普通命令与可撤销命令（是否需要单独的 `IUndoableCommand` 能力接口，设计阶段定）；
+- 当前 ImageLyre 没有文档模型，本期仍不实现 undo/redo 历史，只把上述关系作为后续设计约束；命令注册表不引入 `IUndoRedoCommands` 依赖。
+
+这里还剩一个边界要拍板：**是否严格规定“所有可撤销操作都必须先在 ICommandRegistry 注册”**。
+
+- 严格：好处是身份统一、可发现、可做权限/可用性；代价是每次内部编辑（拖拽、输入）都要有命令 ID，注册表会被内部操作淹没；
+- 宽松（推荐）：用户可触发、需要出现在命令面板/菜单/快捷键/菜单标题里的动作才注册为命令；内部编辑可以是文档本地历史条目，不进入全局命令目录。历史表可以同时容纳“带 CommandId 的条目”和“无命令身份的文档内部条目”。
+
+设计阶段应确认采用严格还是宽松；这决定 `IUndoRedoCommands` 历史表是否要求每条都必须有 `CommandId`，以及插件卸载时历史条目如何失效。
 ## 5 与现有模块/Feature 的影响面
 
 | 位置 | 影响 |
@@ -195,7 +216,7 @@ public sealed record MenuItemDefinition(
 8. 命令 ID 命名规范是否固定为 `lyre.<area>.<action>`，现有 ID 全部保留；
 9. 命令是否允许不带菜单/快捷键注册（后台/自动化命令）；建议允许；
 10. 命令核心契约放 `ImageLyre.Contracts` 还是 `ImageLyre.Shell.Contracts`；后台 Module/CLI 是否也要注册命令；
-11. 命令的“可发现性”是否需要隐藏/仅自动化标记；参数化命令是否进入命令面板；\n12. Undo/Redo 与命令注册表的关系：同意“注册表不持有历史，文档拥有历史，未来以 `lyre.edit.undo/redo` 路由到当前文档”的方向；当前无文档模型，本期不实现。
+11. 命令的“可发现性”是否需要隐藏/仅自动化标记；参数化命令是否进入命令面板；\n12. Undo/Redo 与命令注册表的关系：同意“注册表不持有历史，文档拥有历史，未来以 `lyre.edit.undo/redo` 路由到当前文档”的方向；当前无文档模型，本期不实现。\n13. Undo/Redo 历史条目是否必须引用 `ICommandRegistry` 中注册的 CommandId；是否允许文档本地无命令身份的历史条目（宽松 vs 严格）。
 ## 8 下一步
 
 本分析不修改代码。下一份产物应是 `DESIGN-0005`（或独立设计小节）：确定 §7 的决策、契约字段/错误语义、`When` 求值器与模块依赖、测试边界；之后再写 ICommandRegistry 的实施计划与任务书。
