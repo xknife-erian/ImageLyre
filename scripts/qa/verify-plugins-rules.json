@@ -129,18 +129,12 @@
       "implementation": "PreferencesServiceModule",
       "file": "src/Plugins/Modules/ImageLyre.Module.PreferenceService/PreferencesServiceModule.cs",
       "member": "IPluginManager.Plugins",
-      "callSite": "PreferencesServiceModule.Build",
-      "reason": "默认首选项清单扫描，只读 IPreferenceManifest 契约成员；T05 保留并登记",
+      "callSite": "PreferencesServiceModule.CreateService",
+      "reason": "默认首选项清单扫描，只读 IPreferenceManifest 契约成员；T05 服务创建迁出 Build 后仍保留例外登记",
       "task": "T05"
     }
   ],
   "buildDebt": [
-    {
-      "type": "PreferencesServiceModule",
-      "file": "src/Plugins/Modules/ImageLyre.Module.PreferenceService/PreferencesServiceModule.cs",
-      "reason": "Build 实参是测试路径通道；T05 移除并改 context/测试接缝",
-      "task": "T05"
-    },
     {
       "type": "HabitServiceModule",
       "file": "src/Plugins/Modules/ImageLyre.Module.HabitService/HabitServiceModule.cs",
@@ -180,13 +174,6 @@
       "contract": "IPerformanceMonitor",
       "reason": "Performance 返回 T；T07 迁移为 Lazy<IPerformanceMonitor>",
       "task": "T07"
-    },
-    {
-      "type": "PreferencesServiceModule",
-      "file": "src/Plugins/Modules/ImageLyre.Module.PreferenceService/PreferencesServiceModule.cs",
-      "issue": "module-without-context",
-      "reason": "无专用 context 与 Module 属性；T05 新增 ModuleContext，路径/插件管理器/服务进 context",
-      "task": "T05"
     },
     {
       "type": "HabitServiceModule",
@@ -309,19 +296,6 @@
         ],
         "reason": "现有 README 只有既有四节；T07 补插件补充节",
         "task": "T07"
-      },
-      {
-        "plugin": "ImageLyre.Module.PreferenceService",
-        "readme": "src/Plugins/Modules/ImageLyre.Module.PreferenceService/README.md",
-        "missingSections": [
-          "提供什么",
-          "宿主基础设施例外",
-          "释放什么",
-          "测试接缝",
-          "已知缺口"
-        ],
-        "reason": "现有 README 只有既有四节；T05 补插件补充节",
-        "task": "T05"
       },
       {
         "plugin": "ImageLyre.Module.HabitService",
