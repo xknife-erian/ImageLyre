@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
 using ImageLyre.Contracts.Habits;
-using ImageLyre.Contracts.Preferences;
 
 namespace ImageLyre.Module.Shell.Internal;
 
@@ -50,10 +49,10 @@ internal sealed record WindowGeometry(double Width, double Height, double Left, 
         if (habits is null)
             return false;
 
-        if (!habits.TryGetValue(new PreferenceKey("Width", s_groupNames), out double width)
-            || !habits.TryGetValue(new PreferenceKey("Height", s_groupNames), out double height)
-            || !habits.TryGetValue(new PreferenceKey("Left", s_groupNames), out double left)
-            || !habits.TryGetValue(new PreferenceKey("Top", s_groupNames), out double top))
+        if (!habits.TryGetValue(new HabitKey("Width", s_groupNames), out double width)
+            || !habits.TryGetValue(new HabitKey("Height", s_groupNames), out double height)
+            || !habits.TryGetValue(new HabitKey("Left", s_groupNames), out double left)
+            || !habits.TryGetValue(new HabitKey("Top", s_groupNames), out double top))
             return false;
 
         if (!double.IsFinite(width)
@@ -126,10 +125,10 @@ internal sealed record WindowGeometry(double Width, double Height, double Left, 
     {
         ArgumentNullException.ThrowIfNull(habits);
 
-        habits.RecordValue(new PreferenceKey("Width", s_groupNames), Width);
-        habits.RecordValue(new PreferenceKey("Height", s_groupNames), Height);
-        habits.RecordValue(new PreferenceKey("Left", s_groupNames), Left);
-        habits.RecordValue(new PreferenceKey("Top", s_groupNames), Top);
+        habits.RecordValue(new HabitKey("Width", s_groupNames), Width);
+        habits.RecordValue(new HabitKey("Height", s_groupNames), Height);
+        habits.RecordValue(new HabitKey("Left", s_groupNames), Left);
+        habits.RecordValue(new HabitKey("Top", s_groupNames), Top);
     }
 
     private static double NormalizeScaling(double scaling) =>

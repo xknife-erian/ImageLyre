@@ -2,7 +2,7 @@
 
 ## 意义
 
-本工程承载**与界面无关**的插件契约：服务接口、命令与结果的 DTO、状态流。它是插件之间唯一的公共面，也是 CLI 宿主与后台批处理不必触碰 UI 程序集的原因——凡是能用 `ILocalizationService` 这样不含界面类型的方式表达的能力，都归这里。M1 阶段自有的两个本地化接口之外，另**抄录**了 `IPlatformCapabilities` 与 `IPerformanceMonitor` 两个架构级契约（`Platform/` 与 `Diagnostics/` 目录）：上游 cangming 的契约库尚不成熟，引用依赖会让本仓无法就地改签名，因此复制进来按本产品口径裁剪与演进；`Governance/` 目录承载 G2 的只读治理快照、依赖节点、诊断与受限状态，消费方同时包含桌面壳、Feature 与无界面 CLI，因此不能放进只服务壳的 `ImageLyre.Shell.Contracts`；`Preferences/` 目录承载首选项契约（`IPreferencesService`、`IPreferenceModifier`、`IPaletteOrientedPreferencesService`、`IPreferenceManifest`、`PreferencePaletteParams` 族等），按「先搬后修」自上游 `Rays.Core.Preferences` 抄录并去掉 `IService`、静态保存模式等宿主耦合；`Habits/` 目录承载用户习惯契约（`IHabitService`），键复用 `PreferenceKey` 但数据独立落在 `%LOCALAPPDATA%/ImageLyre/habits.toml`，由 `ImageLyre.Module.HabitService` 实现；域模型留在 `ImageLyre.Domains`。
+本工程承载**与界面无关**的插件契约：服务接口、命令与结果的 DTO、状态流。它是插件之间唯一的公共面，也是 CLI 宿主与后台批处理不必触碰 UI 程序集的原因——凡是能用 `ILocalizationService` 这样不含界面类型的方式表达的能力，都归这里。M1 阶段自有的两个本地化接口之外，另**抄录**了 `IPlatformCapabilities` 与 `IPerformanceMonitor` 两个架构级契约（`Platform/` 与 `Diagnostics/` 目录）：上游 cangming 的契约库尚不成熟，引用依赖会让本仓无法就地改签名，因此复制进来按本产品口径裁剪与演进；`Governance/` 目录承载 G2 的只读治理快照、依赖节点、诊断与受限状态，消费方同时包含桌面壳、Feature 与无界面 CLI，因此不能放进只服务壳的 `ImageLyre.Shell.Contracts`；`Preferences/` 目录承载首选项契约（`IPreferencesService`、`IPreferenceModifier`、`IPaletteOrientedPreferencesService`、`IPreferenceManifest`、`PreferencePaletteParams` 族等），按「先搬后修」自上游 `Rays.Core.Preferences` 抄录并去掉 `IService`、静态保存模式等宿主耦合；`Habits/` 目录承载用户习惯契约（`IHabitService` 与独立的 `HabitKey`，与 `PreferenceKey` 同形但不共享类型），数据独立落在 `%LOCALAPPDATA%/ImageLyre/habits.toml`，由 `ImageLyre.Module.HabitService` 实现；域模型留在 `ImageLyre.Domains`。
 
 ## 边界（不放什么）
 

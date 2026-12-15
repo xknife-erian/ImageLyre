@@ -2,7 +2,6 @@ using Cangming.PicoPlugins;
 using Cangming.PicoPlugins.Core.Modules;
 using FluentAssertions;
 using ImageLyre.Contracts.Habits;
-using ImageLyre.Contracts.Preferences;
 using ImageLyre.Module.HabitService.Internal;
 using Xunit;
 
@@ -81,7 +80,7 @@ public sealed class HabitServiceModuleTests : IDisposable
 
         // Act
         IHabitService service = module.Build(_rootDirectory, customFileName).Value;
-        service.RecordValue(new PreferenceKey("Width", "window"), 1024);
+        service.RecordValue(new HabitKey("Width", "window"), 1024);
         service.Flush();
 
         // Assert
@@ -95,7 +94,7 @@ public sealed class HabitServiceModuleTests : IDisposable
         // Arrange
         var module = new HabitServiceModule();
         IHabitService service = module.Build(_rootDirectory).Value;
-        service.RecordValue(new PreferenceKey("Width", "window"), 1280);
+        service.RecordValue(new HabitKey("Width", "window"), 1280);
         string filePath = Path.Combine(_rootDirectory, DefaultHabitService.DefaultFileName);
         File.Exists(filePath).Should().BeFalse();
 
@@ -105,7 +104,7 @@ public sealed class HabitServiceModuleTests : IDisposable
         // Assert
         File.Exists(filePath).Should().BeTrue();
         new DefaultHabitService(_rootDirectory)
-            .GetValue(new PreferenceKey("Width", "window"), 0).Should().Be(1280);
+            .GetValue(new HabitKey("Width", "window"), 0).Should().Be(1280);
     }
 
     [Fact(DisplayName = "6.未 Build 就释放不抛且不创建文件")]

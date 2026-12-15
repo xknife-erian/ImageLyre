@@ -1,7 +1,6 @@
 using System.Globalization;
 using Cangming.Logs;
 using ImageLyre.Contracts.Habits;
-using ImageLyre.Contracts.Preferences;
 using Microsoft.Extensions.Logging;
 using Tomlyn;
 using Tomlyn.Model;
@@ -49,7 +48,7 @@ internal sealed class DefaultHabitService : IHabitService
     public string FilePath { get; }
 
     /// <inheritdoc />
-    public T GetValue<T>(PreferenceKey key, T defaultValue)
+    public T GetValue<T>(HabitKey key, T defaultValue)
     {
         ArgumentNullException.ThrowIfNull(key);
 
@@ -57,7 +56,7 @@ internal sealed class DefaultHabitService : IHabitService
     }
 
     /// <inheritdoc />
-    public bool TryGetValue<T>(PreferenceKey key, out T value)
+    public bool TryGetValue<T>(HabitKey key, out T value)
     {
         ArgumentNullException.ThrowIfNull(key);
         value = default!;
@@ -70,7 +69,7 @@ internal sealed class DefaultHabitService : IHabitService
     }
 
     /// <inheritdoc />
-    public void RecordValue<T>(PreferenceKey key, T value)
+    public void RecordValue<T>(HabitKey key, T value)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(value);
@@ -141,7 +140,7 @@ internal sealed class DefaultHabitService : IHabitService
     }
 
     /// <summary>按分组路径取出嵌套表；路径中间是标量或表不存在时创建表。</summary>
-    private TomlTable GetOrCreateTable(PreferenceKey key)
+    private TomlTable GetOrCreateTable(HabitKey key)
     {
         TomlTable table = _table;
 
@@ -163,7 +162,7 @@ internal sealed class DefaultHabitService : IHabitService
     }
 
     /// <summary>按分组路径查找值；路径中间不是表或键缺失时返回 <see langword="false"/>。</summary>
-    private bool TryFindValue(PreferenceKey key, out object? value)
+    private bool TryFindValue(HabitKey key, out object? value)
     {
         TomlTable table = _table;
 

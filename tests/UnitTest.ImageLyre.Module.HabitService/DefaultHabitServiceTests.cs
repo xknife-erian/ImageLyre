@@ -1,5 +1,5 @@
 using FluentAssertions;
-using ImageLyre.Contracts.Preferences;
+using ImageLyre.Contracts.Habits;
 using ImageLyre.Module.HabitService.Internal;
 using Xunit;
 
@@ -35,7 +35,7 @@ public sealed class DefaultHabitServiceTests : IDisposable
 
     private DefaultHabitService CreateService() => new(_rootDirectory);
 
-    private static PreferenceKey Key(string key, params string[] groups) => new(key, groups);
+    private static HabitKey Key(string key, params string[] groups) => new(key, groups);
 
     [Fact(DisplayName = "1.缺文件时读取返回默认值，TryGetValue 为 false，构造与空 Flush 都不创建文件")]
     public void Test001()
@@ -206,7 +206,7 @@ public sealed class DefaultHabitServiceTests : IDisposable
         Directory.EnumerateFiles(_rootDirectory).Should().ContainSingle().Which.Should().Be(_filePath);
     }
 
-    [Fact(DisplayName = "9.PreferenceKey 分组往返：一级分组、多级分组与根级键都落到对应 TOML 表")]
+    [Fact(DisplayName = "9.HabitKey 分组往返：一级分组、多级分组与根级键都落到对应 TOML 表")]
     public void Test009()
     {
         // Arrange
@@ -336,7 +336,7 @@ public sealed class DefaultHabitServiceTests : IDisposable
         Action get = () => service.GetValue<int>(null!, 0);
         Action tryGet = () => service.TryGetValue<int>(null!, out _);
         Action record = () => service.RecordValue(null!, 1);
-        Action invalidKey = () => _ = new PreferenceKey("", "h");
+        Action invalidKey = () => _ = new HabitKey("", "h");
 
         // Assert
         get.Should().Throw<ArgumentNullException>().WithParameterName("key");

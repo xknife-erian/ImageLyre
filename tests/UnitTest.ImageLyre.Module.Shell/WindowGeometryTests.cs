@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using FluentAssertions;
 using ImageLyre.Contracts.Habits;
-using ImageLyre.Contracts.Preferences;
 using ImageLyre.Module.Shell.Internal;
 using Xunit;
 
@@ -13,7 +12,7 @@ public sealed class WindowGeometryTests
 {
     private static readonly PixelRect s_workingArea = new(0, 0, 1920, 1080);
 
-    private static PreferenceKey Key(string name) => new(name, "window", "main");
+    private static HabitKey Key(string name) => new(name, "window", "main");
 
     private static FakeHabitService Habits(double? width = 1100,
                                            double? height = 700,
@@ -311,14 +310,14 @@ public sealed class WindowGeometryTests
 
         public int FlushCount { get; private set; }
 
-        public void Seed(PreferenceKey key, object value) => _values[key.ToString()] = value;
+        public void Seed(HabitKey key, object value) => _values[key.ToString()] = value;
 
-        public void Remove(PreferenceKey key) => _values.Remove(key.ToString());
+        public void Remove(HabitKey key) => _values.Remove(key.ToString());
 
-        public T GetValue<T>(PreferenceKey key, T defaultValue) =>
+        public T GetValue<T>(HabitKey key, T defaultValue) =>
             TryGetValue(key, out T value) ? value : defaultValue;
 
-        public bool TryGetValue<T>(PreferenceKey key, out T value)
+        public bool TryGetValue<T>(HabitKey key, out T value)
         {
             if (_values.TryGetValue(key.ToString(), out object? raw) && raw is T typed)
             {
@@ -332,7 +331,7 @@ public sealed class WindowGeometryTests
             return false;
         }
 
-        public void RecordValue<T>(PreferenceKey key, T value)
+        public void RecordValue<T>(HabitKey key, T value)
         {
             _values[key.ToString()] = value!;
             Records.Add(new RecordedHabit(key.Key, string.Join('.', key.GroupNames), value!));
