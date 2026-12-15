@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- xUnit v3 的测试项目本身就是可执行程序，dotnet test 走 global.json 指定的 MTP runner。 -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="FluentAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 被测 Feature，经它传递拿到首选项与本地化契约；菜单与文案服务直接用真实实现。 -->
+    <ProjectReference Include="..\..\src\Plugins\Features\ImageLyre.Feature.Preference\ImageLyre.Feature.Preference.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Shell.Menus\ImageLyre.Shell.Menus.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Localization\ImageLyre.Localization.csproj" />
+  </ItemGroup>
+
+</Project>

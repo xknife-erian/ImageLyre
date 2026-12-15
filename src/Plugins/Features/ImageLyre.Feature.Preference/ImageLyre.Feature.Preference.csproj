@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- 树构建、编辑器映射与保存会话是内部纯逻辑，测试工程直接验证它们。 -->
+    <InternalsVisibleTo Include="UnitTest.ImageLyre.Feature.Preference" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 主题化窗口走 AtomUI/Avalonia 路线包；不引用 WPF 与任何 UI 框架之外的新包。 -->
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="AtomUI.Desktop.Controls" />
+    <PackageReference Include="Cangming.Logs" />
+    <PackageReference Include="Cangming.PicoPlugins" />
+    <PackageReference Include="Cangming.PicoPlugins.Avalonias" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 只消费契约，不引用首选项服务工程：服务经 IPreferencesService 契约与模块依赖取得。 -->
+    <ProjectReference Include="..\..\..\Infrastructure\Contracts\ImageLyre.Contracts\ImageLyre.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\Contracts\ImageLyre.Shell.Contracts\ImageLyre.Shell.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
