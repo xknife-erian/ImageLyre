@@ -12,7 +12,8 @@
 | 0.8 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.5：动作条件值域收窄 bool；命令/条件停止语义对称；事件 diff 由 drainer 负责；队列合并/有界；取消/超时分离；本期不注册参数化公共命令；Category/Description 回退与 TryGet 前置；CommandId 稳定性 |
 | 0.9 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.6：Resync 溢出信号、OnStop 等待当前回调、Evaluate 固定最后快照、ExecuteAsync 失败表、默认面 User、同菜单 CommandId 唯一、不做运行时别名、撤销场景收紧 |
 | 0.10 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.7：停止不等待回调改用 stopped 检查、条件 present+bool 与合并规则、Automation 显式 opt-in、Undo 标签可刷新、条件键命名空间、T02b 补 TryGet/helper |
-| 0.11 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.8：订阅方在途计数/资源释放协议、OnStop 等本服务回调、Resync 全量基线、TryGetActionCondition presence、三档 Surface 验收、模板三态 |
+| 0.11 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.8：订阅方在途计数/资源释放协议、OnStop 等本服务回调、Resync 全量基线、TryGetActionCondition presence、三档 Surface 验收、模板三态 |
+| 0.12 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.9：stopped/in-flight 原子门、UI 异步续体生命周期、连续溢出 Resync 合并、清除停止/参数化残留 |
 
 ## 1 目标
 
@@ -78,7 +79,7 @@
 | :--- | :--- | :--- | :--- |
 | T01 命令/动作条件契约 | 无 | `ImageLyre.Contracts/Commands`、`/ActionConditions`、`/Input`：命令描述/执行/可用性/CommandSurface/取消结果、布尔 `When`、`IActionConditionStateService` + 编译表达式、键数据；`IObservable` 自有载荷与快照 | 构建 0/0；不引 Avalonia/AtomUI/System.Reactive；契约注释写清线程/回放/hot；不引 cangming 包 |
 | T02 命令/动作条件模块实现 | T01 | `ImageLyre.Module.ActionConditions`（状态+When 编译/求值）与 `ImageLyre.Module.Commands`（注册表、键过滤、diff/合并、句柄代际、分发 helper）；壳/Feature 菜单迁移不在本任务 | 两个模块可按默认模块契约解析；重复/非法/句柄/分派/键过滤有 TDD；现有 15 套不回退 |
-| T02b 菜单与入口 CommandId 迁移 | T02、T03 | 壳/Feature 菜单从 `Invoke` 迁到 `CommandId`；Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；工具栏/命令面板同源；补 `ILocalizationService.TryGet`/helper 以支持命令标题/分类/描述缺键回退；插件模板/README 给出 User/Automation/All 三态命令面示例 | 四个入口行为一致；语言切换标题/分类/描述/撤销标签不出现裸键或旧语言；命令不可用/动作条件变化能刷新菜单；无 Invoke 双轨；已有入口单实例行为不回归；三档 Surface 验收通过 |
+| T02b 菜单与入口 CommandId 迁移 | T02、T03 | 壳/Feature 菜单从 `Invoke` 迁到 `CommandId`；Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；工具栏/命令面板同源；补 `ILocalizationService.TryGet`/helper 以支持命令标题/分类/描述缺键回退；插件模板/README 给出 User/Automation/All 三态命令面示例 | 四个入口行为一致；窗口/页面 Dispose/OnStop 后不执行异步 UI 续体、不访问已释放控件；语言切换标题/分类/描述/撤销标签不出现裸键或旧语言；命令不可用/动作条件变化能刷新菜单；无 Invoke 双轨；已有入口单实例行为不回归；三档 Surface 验收通过 |
 | T03 键表、热键适配与覆盖持久化 | T02 | `ImageLyre.Shell.Contracts/Keybinding` 契约 + 键表实现模块（`IKeybindingMap` 依赖命令注册表装载默认绑定）；Avalonia `IHotkeyManager` 宿主适配；用户覆盖存入 Preference（`shortcuts.*`） | 键表冲突确定性报错；应用内快捷键在窗口激活时生效；覆盖持久化并可重开；`DefaultShortcut` 为唯一默认来源 |
 | T04 后台任务与忙状态 | T01 可并行（不依赖命令） | `IBackgroundTaskManager`、`IBusyManager` 契约与实现（插件或基础设施）；状态栏/壳接进度 | 启动任务可取消、进度可见；完成/失败/超时有通知；TDD 覆盖队列/取消/并发 |
 | T05 通知与状态栏 | T04 | `INotificationService`（可加 `INotificationCenter`）、`IStatusBarManager` 的 AtomUI/壳适配；与壳状态栏槽位的关系写清 | Toast/通知历史/状态栏消息可用；不出现两套状态栏；亮/暗主题可读 |
@@ -159,16 +160,16 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 
 ## 10 ICommandRegistry 设计
 
-设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.8 待评审。三视角六轮评审的阻断与应改已落到 0.8：
+设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.9 待评审。三视角七轮评审的阻断与应改已落到 0.9：
 
 - 核心契约（命令、动作条件、KeyCombination 数据）放基础 `ImageLyre.Contracts`；基础契约不引 `System.Reactive`，`IObservable<T>` 用自有载荷；实现可用 Rx 但不暴露 `Subject`；
 - `When` 第一期只支持布尔表达式；动作条件服务同时负责状态与编译/求值，命令模块注册时编译并缓存引用键集，条件变化只重算受影响命令；
 - 命令/动作条件模块各自为 `Pico` Module；命令模块 `Require + After` 动作条件；无 IoC/Plugin 注入；菜单 `IMenuRegistry` 按 ADR-0010 仍是宿主 IoC 例外；
 - `CommandSurface`（User/Automation/All）默认 `User`，三档验收（User 仅 UI/Automation 仅 CLI·Agent/All 三处）；本期不注册参数化公共命令；`User` 命令必须有 `TitleKey`；Category/Description 必须键；新增 `GetAllCommands(surface)`/`TryGetActionCondition`；
-- 分派规则：写操作不等待观察者；条件与命令各一个串行 drainer，锁外算 diff/分发、异常隔离；同流不并发，跨流每流至多一个在途；条件队列按 key 合并/有界，溢出 Resync 重建全量基线；OnStop 等待本服务当前回调，订阅方等待自己的在途处理器后才释放资源；When 编译句柄在最后快照上求值；
+- 分派规则：写操作不等待观察者；条件与命令各一个串行 drainer，锁外算 diff/分发、异常隔离；同流不并发，跨流每流至多一个在途；条件队列按 key 合并/有界，溢出 Resync 重建全量基线（连续溢出合并）；订阅方 stopped/in-flight 原子门，OnStop 等待本服务当前回调；UI 异步续体检查 stopped/disposed；When 编译句柄在最后快照上求值；
 - 注册句柄绑定注册代际，旧句柄不误删新命令；插件 `OnStart` 失败回滚，`OnStop` 取消/等待本插件在飞命令；
 - Undo/Redo 历史自闭环，标签保存本地化键/可刷新提供方，命令注销不使历史失效；当前无文档模型，不实现 undo/redo 契约；
 - 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；该迁移与 TryGet/helper 是独立 T02b；
 - 第一批实施顺序：T01 契约 → T02 ActionConditions/Commands 模块（TDD）→ T03 键表/热键 → T02b 菜单迁移。
 
-下一步：将 DESIGN-0006 0.8 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
+下一步：将 DESIGN-0006 0.9 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
