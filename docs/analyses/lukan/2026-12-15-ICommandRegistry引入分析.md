@@ -11,10 +11,10 @@
 ## 1 结论摘要
 
 1. `ICommandRegistry` 值得引入：命令不是菜单的附属物；任何插件（Feature 或 Module）都可以把“可被显式触发的动作”注册成命令，菜单只是其中一个消费者。ImageLyre 的菜单已经预留 `CommandId`/`Gesture`，但还没有命令注册、执行、可用性查询与变更流，菜单点击仍是 `MenuItemDefinition.Invoke` 直接委托。
-2. **不能只把 cangming 的 `InMemoryCommandRegistry` 原样搬过来**：它不解析 `CommandDescriptor.When`，也不订阅 `IContextKeyService`；`AvailableCommandsChanged` 只在注册/注销时触发，不覆盖 `CanExecute` 状态变化。契约声明的语义比默认实现多。
+2. **不能只把 cangming 的 `InMemoryCommandRegistry` 原样搬过来**：它不解析 `CommandDescriptor.When`，也不订阅 `IActionConditionStateService`；`AvailableCommandsChanged` 只在注册/注销时触发，不覆盖 `CanExecute` 状态变化。契约声明的语义比默认实现多。
 3. ImageLyre 第一期建议实现：
    - 注册/注销/执行/查询（复制 cangming 语义）；
-   - `When` 表达式求值 + `IContextKeyService` 订阅，使上下文变化能驱动可用性；
+   - `When` 表达式求值 + `IActionConditionStateService` 订阅，使动作条件变化能驱动可用性；
    - `CanExecutePredicate` 只在查询时求值，不承诺任意外部状态的自动通知（见 §4.3）；
    - 不依赖 Avalonia；作为 `ImageLyre.Shell.Contracts` 契约与独立 Module 实现。
 4. 命令与菜单/快捷键是三个不同概念：命令是“可执行动作的身份与执行面”，菜单是入口结构，快捷键是触发方式；菜单仍由 `MenuItemDefinition.TitleKey` 显示，`CommandDescriptor.DisplayName` 先作诊断/未来命令面板文本，快捷键归 `IKeybindingMap`。命令可以没有菜单、没有快捷键，也可以同时出现在多个入口。
@@ -53,7 +53,7 @@ public sealed record MenuItemDefinition(
 
 - 没有 `ICommandRegistry` 实现；
 - 没有 `CommandDescriptor`、命令执行结果、命令可用性查询；
-- 没有 `IContextKeyService`，也没有 `When` 表达式求值；
+- 没有 `IActionConditionStateService`，也没有 `When` 表达式求值；
 - 没有 `IKeybindingMap`，菜单 `Gesture` 只是字符串；
 - 没有命令中心/命令面板；
 - 没有“命令执行统一日志/失败语义”。
@@ -77,7 +77,7 @@ public sealed record MenuItemDefinition(
 - `CommandId`、`DisplayName` 必需；
 - `DefaultShortcut` 为 `KeyCombination?`；
 - `ExecuteAsync`、`CanExecutePredicate` 为委托；
-- `When` 为上下文键表达式；
+- `When` 为动作条件表达式；
 - `Description`。
 
 `CommandResult`：`IsSuccess`、`ReturnValue`、`ErrorMessage`。
@@ -88,7 +88,7 @@ public sealed record MenuItemDefinition(
 
 - 注册/注销/执行/查询/流的基础行为完整；
 - **不解析 `When`**（XML 注释明确写 MVP 不解析，留给宿主）；
-- **不订阅 `IContextKeyService`**，因此上下文键变化不会自动触发 `AvailableCommandsChanged`；
+- **不订阅 `IActionConditionStateService`**，因此动作条件变化不会自动触发 `AvailableCommandsChanged`；
 - `GetAvailableCommands` 只用 `CanExecutePredicate(null)` 过滤，不评估 `When`；
 - `AvailableCommandsChanged` 只覆盖注册/注销；
 - `CanExecute` 会评估 `CanExecutePredicate`，但任意外部状态变化不会通知；
@@ -110,7 +110,7 @@ public sealed record MenuItemDefinition(
 按 `PLAN-0009` 的“默认模块契约”原则：
 
 - `ICommandRegistry` 由一个 Module 插件提供（建议名 `ImageLyre.Module.Commands`）；它不依赖其他模块；
-- `IContextKeyService` 由独立 Module（建议 `ImageLyre.Module.ContextKeys`）提供；`When` 需要它，命令模块可以 `Optional<IContextKeyService>`（没有上下文键时 `When` 视为不可用或按契约失败，需在设计中定）；
+- `IActionConditionStateService` 由独立 Module（建议 `ImageLyre.Module.ActionConditions`）提供；`When` 需要它，命令模块可以 `Optional<IActionConditionStateService>`（没有动作条件时 `When` 视为不可用或按契约失败，需在设计中定）；
 - `IKeybindingMap` 是后续独立 Module，它可 `Require<ICommandRegistry>` 装载默认快捷键；本分析不展开键表；
 - Shell/Feature 用 `Require/Optional` + `Use/UseOptional` 消费，不用 IoC；
 - 本分析阶段不决定 `IHotkeyManager` 的宿主适配位置，这属于 PLAN-0008 D3。
@@ -119,11 +119,11 @@ public sealed record MenuItemDefinition(
 
 三个候选：
 
-- **A（推荐第一期）**：命令模块订阅 `IContextKeyService.ContextKeyChanged`，在上下文键变化时重新求值并推送 `AvailableCommandsChanged`；`GetAvailableCommands`/`CanExecute` 同时考虑 `When` 与 `CanExecutePredicate`。`CanExecutePredicate` 的外部状态变化没有通知源，查询时总是实时求值；只有在上下文变化或注册/注销时推流。把“任意 predicate 状态自动通知”明确标为不支持，未来若需要再加 `Refresh`/状态流。
+- **A（推荐第一期）**：命令模块订阅 `IActionConditionStateService.ActionConditionChanged`，在动作条件变化时重新求值并推送 `AvailableCommandsChanged`；`GetAvailableCommands`/`CanExecute` 同时考虑 `When` 与 `CanExecutePredicate`。`CanExecutePredicate` 的外部状态变化没有通知源，查询时总是实时求值；只有在动作条件变化或注册/注销时推流。把“任意 predicate 状态自动通知”明确标为不支持，未来若需要再加 `Refresh`/状态流。
 - **B**：只实现 `CanExecutePredicate`，`When` 字段保留但不求值，声明为后续；这会让契约字段长期无消费者，且 PLAN-0008 的“真实消费者”要求不满足，不推荐。
 - **C**：扩展契约，加 `ICommandStateSource`/`RefreshCommand` 通知；超出抄录范围，第一期不做。
 
-需要设计阶段定：`When` 表达式语法是否完整支持 `&&/||/!/==/!=/括号/true/false/null`；语法错误、缺上下文键、类型不匹配分别按“不可用/失败/记录诊断”哪一种处理。建议：求值异常或语法错误按不可用处理，并留一次诊断；不让错误打断命令中心。
+需要设计阶段定：`When` 表达式语法是否完整支持 `&&/||/!/==/!=/括号/true/false/null`；语法错误、缺动作条件、类型不匹配分别按“不可用/失败/记录诊断”哪一种处理。建议：求值异常或语法错误按不可用处理，并留一次诊断；不让错误打断命令中心。
 
 ### 4.4 执行与失败语义
 
@@ -142,8 +142,8 @@ public sealed record MenuItemDefinition(
 ### 4.6 IObservable 规则
 
 - `AvailableCommandsChanged`：UI 线程、无回放、快照 `GetAvailableCommands`；实现里不要泄露 `Subject`，对外只给 `IObservable`；
-- 事件频率：上下文键高频变化时，`AvailableCommandsChanged` 应合并/节流到 UI 帧或最小间隔，避免命令面板每次键变都重建；
-- `IContextKeyService.ContextKeyChanged` 的 `BehaviorSubject` 回放语义要按 cangming 注释实现；命令模块的订阅在模块停止时释放；
+- 事件频率：动作条件高频变化时，`AvailableCommandsChanged` 应合并/节流到 UI 帧或最小间隔，避免命令面板每次键变都重建；
+- `IActionConditionStateService.ActionConditionChanged` 的设计在 DESIGN-0006 定为 hot、无回放（快照由 `GetActionCondition` 提供），不沿用 cangming 的 `BehaviorSubject` 订阅即推最后一条语义；命令模块的订阅在模块停止时释放；
 - 不新增 `event`/`IObservable` 孪生接口。
 
 ### 4.8 与 Undo/Redo 的关系
@@ -158,7 +158,7 @@ public sealed record MenuItemDefinition(
 - 注册表**不保存** undo 栈、快照、`CommandDescriptor` 或执行委托；`CommandDescriptor` 是“可触发的动作”，不是“可撤销的历史操作”；
 - 动作是否可撤销由动作实现者/文档编辑器决定；命令执行调文档的编辑方法，编辑器把对应的操作/快照放进自己的 undo 栈；
 - 未来有文档模型时，可以注册 `lyre.edit.undo`、`lyre.edit.redo` 两个命令，执行体路由到当前文档的 `IUndoRedoCommands.Undo/Redo`；菜单/工具栏/快捷键都调这两个命令；
-- 这两个命令的可用性来自**当前文档**的 `CanUndo`/`CanRedo`（以及激活文档变化、`CanUndoChanged`/`CanRedoChanged`），不是注册表能自行知道的；需要文档管理器/壳更新上下文键或提供命令状态源，不能只靠静态 `When`；
+- 这两个命令的可用性来自**当前文档**的 `CanUndo`/`CanRedo`（以及激活文档变化、`CanUndoChanged`/`CanRedoChanged`），不是注册表能自行知道的；需要文档管理器/壳更新动作条件或提供命令状态源，不能只靠静态 `When`；
 - 菜单的动态标题（如“撤销 输入文本”）来自 `IUndoRedoCommands.UndoActionName`/`RedoActionName`，不是 `CommandDescriptor.DisplayName`；第一阶段可以让菜单显示通用“撤销/重做”，动态标题随文档模型一起设计；
 - 当前 ImageLyre 没有文档模型，因此本期 ICommandRegistry 工作不引入 `IUndoRedoCommands`、不注册 undo/redo，也不把 undo 栈塞进命令模块；等文档/编辑器落地后再接。
 
@@ -207,12 +207,12 @@ IUndoRedoCommands：当前文档的历史条目，每条引用一个 CommandId +
 | `Feature.About` / `Plugins` / `Preference` | 后续把 `Invoke` 与 CommandId 对应到命令注册；保留菜单标题键 |
 | `ImageLyre.Module.Shell` | 后续可 `Require<ICommandRegistry>`；主题菜单的三个 `lyre.theme.*` 要注册命令 |
 | `ImageLyre.Module.PreferenceService` | 不相关；仍用 `ISupportUsingPlugin` 扫描 manifest |
-| `PLAN-0009` | 命令/上下文键模块必须遵守 Feature/Module 模板、一插件一 context；引入前先看 T02b 对宿主服务的结论 |
+| `PLAN-0009` | 命令/动作条件模块必须遵守 Feature/Module 模板、一插件一 context；引入前先看 T02b 对宿主服务的结论 |
 
 ## 6 风险
 
 1. **契约比实现大**：照搬 InMemory 会留下 `When` 和可用性流缺口；必须明确补实现或降级契约。
-2. **CanExecute 无通知源**：predicate 依赖的外部状态变化无法自动推流，第一期只能查询时求值 + 上下文键驱动；不要写成“全部状态变化都能通知”。
+2. **CanExecute 无通知源**：predicate 依赖的外部状态变化无法自动推流，第一期只能查询时求值 + 动作条件驱动；不要写成“全部状态变化都能通知”。
 3. **命令与菜单耦合**：命令注册表本身不依赖菜单；如果先改菜单再建命令服务，会出现两套执行入口；按 T01/T02 顺序拆开。
 4. **插件生命周期**：Feature/Module 的 `OnStart` 注册命令、`OnStop` 注销；重复 ID/注销失败要可诊断；不能把命令句柄丢掉。
 5. **Rx 依赖**：`Unit` 让 Shell.Contracts 带走 System.Reactive；若命令核心契约移到 `ImageLyre.Contracts`，改用基础契约自己的变更类型，避免 CLI/插件被迫带 Rx。
@@ -221,9 +221,9 @@ IUndoRedoCommands：当前文档的历史条目，每条引用一个 CommandId +
 ## 7 待设计阶段决策
 
 1. `When` 是否第一期实现？建议实现，且只支持 cangming 定义的表达式子集；
-2. `AvailableCommandsChanged` 是否只由注册/注销 + 上下文键变化触发？建议是，明确 predicate 外部状态不自动通知；
+2. `AvailableCommandsChanged` 是否只由注册/注销 + 动作条件变化触发？建议是，明确 predicate 外部状态不自动通知；
 3. `DisplayName` 是否承担本地化，还是只作诊断/未来命令面板文本；
-4. `IContextKeyService` 是否同期引入；命令模块对它是 `Optional` 还是 `Required`；
+4. `IActionConditionStateService` 是否同期引入；命令模块对它是 `Optional` 还是 `Required`；
 5. 命令注册失败（重复 ID/非法命令）按插件启动失败还是命令不可用处理；
 6. 是否允许注销正在执行的命令（建议不取消、快照继续）；
 7. `ICommandRegistry` 是否与 `IKeybindingMap` 共用模块；建议分离，一契约一模块；
