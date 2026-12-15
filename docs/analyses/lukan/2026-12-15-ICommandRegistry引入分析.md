@@ -146,6 +146,23 @@ public sealed record MenuItemDefinition(
 - `IContextKeyService.ContextKeyChanged` 的 `BehaviorSubject` 回放语义要按 cangming 注释实现；命令模块的订阅在模块停止时释放；
 - 不新增 `event`/`IObservable` 孪生接口。
 
+### 4.8 与 Undo/Redo 的关系
+
+`ICommandRegistry` 和 Undo/Redo 是两个不同层面的东西，不能合并：
+
+| 概念 | 职责 | 归属 |
+| :--- | :--- | :--- |
+| `ICommandRegistry` | 动作的身份、注册/注销、显式执行、可用性、发现 | 全局命令服务 |
+| Undo/Redo（命令模式/历史栈） | 某份文档/编辑器的状态历史、撤销/重做操作对象与快照 | 文档/编辑器能力（如 `IUndoRedoCommands`），不是注册表 |
+
+- 注册表**不保存** undo 栈、快照、`CommandDescriptor` 或执行委托；`CommandDescriptor` 是“可触发的动作”，不是“可撤销的历史操作”；
+- 动作是否可撤销由动作实现者/文档编辑器决定；命令执行调文档的编辑方法，编辑器把对应的操作/快照放进自己的 undo 栈；
+- 未来有文档模型时，可以注册 `lyre.edit.undo`、`lyre.edit.redo` 两个命令，执行体路由到当前文档的 `IUndoRedoCommands.Undo/Redo`；菜单/工具栏/快捷键都调这两个命令；
+- 这两个命令的可用性来自**当前文档**的 `CanUndo`/`CanRedo`（以及激活文档变化、`CanUndoChanged`/`CanRedoChanged`），不是注册表能自行知道的；需要文档管理器/壳更新上下文键或提供命令状态源，不能只靠静态 `When`；
+- 菜单的动态标题（如“撤销 输入文本”）来自 `IUndoRedoCommands.UndoActionName`/`RedoActionName`，不是 `CommandDescriptor.DisplayName`；第一阶段可以让菜单显示通用“撤销/重做”，动态标题随文档模型一起设计；
+- 当前 ImageLyre 没有文档模型，因此本期 ICommandRegistry 工作不引入 `IUndoRedoCommands`、不注册 undo/redo，也不把 undo 栈塞进命令模块；等文档/编辑器落地后再接。
+
+这也说明“命令模式（Command Pattern）”和“命令注册表（Command Registry）”不是同一个词：前者是实现可撤销操作的一种手段，后者是动作目录；两者可以协作，但不能互相替代。
 ## 5 与现有模块/Feature 的影响面
 
 | 位置 | 影响 |
@@ -178,7 +195,7 @@ public sealed record MenuItemDefinition(
 8. 命令 ID 命名规范是否固定为 `lyre.<area>.<action>`，现有 ID 全部保留；
 9. 命令是否允许不带菜单/快捷键注册（后台/自动化命令）；建议允许；
 10. 命令核心契约放 `ImageLyre.Contracts` 还是 `ImageLyre.Shell.Contracts`；后台 Module/CLI 是否也要注册命令；
-11. 命令的“可发现性”是否需要隐藏/仅自动化标记；参数化命令是否进入命令面板。
+11. 命令的“可发现性”是否需要隐藏/仅自动化标记；参数化命令是否进入命令面板；\n12. Undo/Redo 与命令注册表的关系：同意“注册表不持有历史，文档拥有历史，未来以 `lyre.edit.undo/redo` 路由到当前文档”的方向；当前无文档模型，本期不实现。
 ## 8 下一步
 
 本分析不修改代码。下一份产物应是 `DESIGN-0005`（或独立设计小节）：确定 §7 的决策、契约字段/错误语义、`When` 求值器与模块依赖、测试边界；之后再写 ICommandRegistry 的实施计划与任务书。
