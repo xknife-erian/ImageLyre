@@ -7,7 +7,8 @@
 | 0.3 | 2026-12-15 | 历史 | lukan | 处置平台/运行时/产品三视角评审：基础层契约、When 布尔求值、分派隔离、键过滤、句柄代际、可见性/本地化、Undo 自闭环 |
 | 0.4 | 2026-12-15 | 历史 | lukan | 第二轮处置：编译句柄与原子求值、单 drainer、提供方停止语义、事件语法、取消结果、CommandSurface/参数化命令、诊断码 |
 | 0.5 | 2026-12-15 | 历史 | lukan | 第三轮处置：条件值域收窄为 bool；命令注册表停止语义；事件 diff 由 drainer 负责；队列合并/上限；取消/超时分离；移除本期参数化命令；Category/Description 回退与 TryGet 前置；CommandId 稳定性 |
-| 0.6 | 2026-12-15 | 待评审 | lukan | 第四轮处置：条件队列溢出 Resync；停止握手与 Evaluate 固定最后快照；ExecuteAsync 失败表；默认面改 User 并分类现有命令；同菜单 CommandId 唯一；撤销历史场景措辞收紧；不做运行时别名 |
+| 0.6 | 2026-12-15 | 历史 | lukan | 第四轮处置：条件队列溢出 Resync；停止握手与 Evaluate 固定最后快照；ExecuteAsync 失败表；默认面改 User 并分类现有命令；同菜单 CommandId 唯一；撤销历史场景措辞收紧；不做运行时别名 |
+| 0.7 | 2026-12-15 | 待评审 | lukan | 第五轮处置：停止不等待任意回调、跨流用 stopped 检查；条件状态 present+bool 与合并最终态规则；Automation 显式 opt-in 与插件模板纪律；Undo 标签可刷新；条件键命名空间统一；PLAN T02b/摘要同步 |
 
 ## 1 目标与范围
 
@@ -25,7 +26,7 @@
 | D4 | `DisplayName` 为回退/诊断；`Surfaces` 默认 `User`，自动化必须显式 opt-in；含 `User` 时必须有 `TitleKey`；Category/Description 键规则见 §4.1 |
 | D5 | 第一期 `When` 只支持布尔条件表达式：条件键、`true`/`false`、`!`、`&&`、`||`、括号；不做字符串/数值比较与字面量 |
 | D6 | 动作条件服务只存 bool 状态并编译/求值 When；命令模块缓存编译句柄，按引用键集过滤条件变化 |
-| D7 | `ICommandRegistry` 不保存 Undo/Redo 历史；历史条目自闭环，`CommandId` 仅为来源元数据，命令注销不使历史失效 |
+| D7 | `ICommandRegistry` 不保存 Undo/Redo 历史；历史条目自闭环，`CommandId` 仅为来源元数据，命令注销不使历史失效；历史标签保存本地化键+参数或可刷新提供方，不存不可刷新文本快照 |
 | D8 | `IMenuRegistry` 按 `ADR-0010` 保持宿主基础设施 IoC 例外；命令注册表不依赖菜单 |
 | D9 | 保留 `ICommandRegistry` 命名；它是模块服务实例，不是静态全局对象 |
 | D10 | `CommandSurface` Flags (`User`/`Automation`/`All`) 区分消费面；默认 `User`；`GetAllCommands(surface)`/`GetAvailableCommands(surface)` 带过滤；本期只注册无参可发现命令 |
@@ -34,7 +35,7 @@
 | D13 | 命令 ID 是稳定公共身份：现有官方 ID 原样保留；新插件按模板命名；本期不做运行期别名/迁移窗口；改名需保留旧 ID 或明确破坏性变更 |
 | D14 | 本期公共可发现命令必须能无参执行；参数化命令的元数据/发现/跨进程参数模型不在本期，不注册公共参数化命令 |
 | D15 | 事件语法：注册/注销事件必发；可用性 diff 由 drainer 相对上一次已分发快照计算；注册/注销后如集合变化再发 AvailabilityChanged；条件变化只发 AvailabilityChanged |
-| D16 | 停止语义对两个服务对称：先置 stopped 阻止新回调，OnStop 等待当前回调完成，之后写入/注册/注销/句柄释放安全 no-op，查询返回最后快照，流不 OnError 且不再推送，未派发事件丢弃；After 只约束启动 |
+| D16 | 停止语义对两个服务对称：置 stopped 阻止新回调开始，不等待订阅者回调（正在执行的可完成）；之后写入/注册/注销/句柄释放安全 no-op，查询返回最后快照，流不 OnError 且不再推送，未派发事件丢弃；订阅者必须自带 stopped 检查；After 只约束启动 |
 | D17 | 诊断走 `Cangming.Logs` 固定码；运行期缺失键按 CommandId+Key 去重；语法错误在注册/编译期暴露 |
 | D18 | 命令与动作条件各自独立 Module；动作条件契约独立命名空间；UI 本地化解析需能区分缺键（T02b 补 TryGet/helper） |
 
@@ -143,7 +144,7 @@ public sealed record CommandResult
 ### 4.3 命令目录不是历史
 
 - 注册表不保存 undo 栈、参数、快照、命令实例；
-- 历史条目自闭环：状态/逆向动作/标签；`CommandId` 只作来源元数据；命令注销/插件卸载不使历史失效或静默清空；
+- 历史条目自闭环：状态/逆向动作/标签；`CommandId` 只作来源元数据；命令注销/插件卸载不使历史失效或静默清空；标签保存本地化键+参数或可在渲染时按当前语言解析的提供方，不存不可刷新文本快照；语言切换时撤销/重做菜单刷新；
 - 可撤销规则：改变结果的动作必须由文档/编辑器提供撤销；视图类动作不入历史；注册表不强制；
 - 当前无文档模型，本期不引入 `IUndoRedoCommands`、不注册 `lyre.edit.undo/redo`；未来动态标题/可用性来自历史/文档，不来自命令 DisplayName。
 
@@ -155,7 +156,7 @@ public sealed record CommandResult
 - 句柄保存注册时描述符/代际；Dispose 仅在当前条目仍是该注册时移除；旧句柄迟到释放不删新注册；重复注销幂等；
 - 注销不取消已开始的执行（执行持有快照）；插件在 `OnStopAsync` 自行取消/等待在飞命令；
 - 插件 OnStart 失败回滚已注册句柄；注册失败写诊断码；
-- **停止语义**：命令注册表 OnStop 开始时锁内置 stopped，阻止新回调/新派发；等待当前正在执行的 drainer 回调结束（不再开始新的），再停 drainer、丢弃未派发队列；之后 Register/Unregister/句柄 Dispose 安全 no-op，Get/CanExecute/查询返回最后快照，ExecuteAsync 新调用抛 InvalidOperationException（已开始执行继续），AvailableCommandsChanged 不再推送、不 OnError；OnStopAsync 可能因慢订阅者等待，订阅回调必须快速返回且不得在回调内调用服务 OnStop；After 只约束启动；消费者后停时句柄释放安全；
+- **停止语义**：命令注册表 OnStop 开始时锁内置 stopped，阻止新回调/新派发并停 drainer，丢弃未派发队列；**不等待**正在执行的订阅者回调（该回调可完成，但不得再开始新回调）；之后 Register/Unregister/句柄 Dispose 安全 no-op，Get/CanExecute/查询返回最后快照，ExecuteAsync 新调用抛 InvalidOperationException（已开始执行继续），AvailableCommandsChanged 不再推送、不 OnError；订阅者处理器必须在入口检查自身 stopped 标志，不得访问已释放资源；回调不得阻塞等待 UI/Dispatcher/其他插件的同步调用，UI 调度必须异步；After 只约束启动；
 - OnStop 不自动触发 OnDispose；命令句柄释放必须在 OnStop。
 
 ### 5.2 查询与可用性
@@ -185,12 +186,12 @@ IObservable<CommandRegistryChange> AvailableCommandsChanged { get; }
 
 ### 5.4 分发、并发与队列
 
-- 条件服务与命令服务各有一个**单一 drainer**（实现层共享 helper）：锁内只改状态/版本并入队；drainer 锁外按序号处理，观察者回调按序、同流不并发；写操作不等观察者；快照同步权威；
-- 观察者异常捕获并记日志，不影响其他观察者，不 OnError；观察者快照；分发中新增订阅下一次生效，分发中退订可能仍收当前一次，之后不再收；
+- 条件服务与命令服务各有一个**单一 drainer**（实现层共享 helper）：锁内只改状态/版本并入队；drainer 锁外按序号处理，观察者回调按序、同流不并发；写操作不等观察者；快照同步权威；停止不等当前回调；
+- 观察者异常捕获并记日志，不影响其他观察者，不 OnError；观察者快照；分发中新增订阅下一次生效，分发中退订/服务停止时当前一次可能仍送达，订阅者处理器必须检查自身 stopped 状态后直接返回，不得访问已释放资源；
 - 跨流不保证互斥（消费者自行同步）；不持锁调 When/谓词/Equals/观察者；
-- 条件服务队列有界（默认 1024 个待派发 key），按 key 合并保留最新值（`Set/Removed` 以最后一次写入为准）；溢出时不丢语义：清空待派发 key 并置 `Resync` 标志，drainer 下一批只发一个 `ActionConditionChanged("", false, Resync)`，记 `LYRE-COND-002`；消费者（命令模块）收到 Resync 后对全部引用键重算可用集合/diff；快照权威；命令模块条件意图可合并，注册/注销意图为低频、保留顺序；命令服务队列停止时丢弃未派发事件；
+- 条件服务队列有界（默认 1024 个待派发 key），按 key 合并保留最新值（`Set/Removed` 以最后一次写入为准）；状态是 `(present, bool)`，等值按该二元组；`Set(false)` 作用于缺失键产生 `Set`（present 变 true），`Remove` 只对 present 键产生 `Removed`；合并后的最终态与上次已分发态相同则不补发，否则按最后一次写入的 Kind 发；溢出时不丢语义：清空待派发 key 并置 `Resync` 标志，drainer 下一批只发一个 `ActionConditionChanged("", false, Resync)`，记 `LYRE-COND-002`；消费者（命令模块）收到 Resync 后对全部引用键重算可用集合/diff；快照权威；命令模块条件意图可合并，注册/注销意图为低频、保留顺序；命令服务队列停止时丢弃未派发事件；
 - `IActionConditionExpression.Evaluate` 在一次状态快照上读取全部引用键；bool 值无自定义 Equals；`&&/||` 可短路但无副作用，求值结果等于在全快照上的布尔结果；
-- 条件值域第一期只有 bool；`SetActionCondition`/`GetActionCondition` 用 bool，缺键 false；`When` 中 `!missing` 为 true（missing 按 false），但被引用而缺失的键按 CommandId+Key 记一次 `LYRE-CMD-004`；`missing || true` 仍为 true 且记缺失诊断；
+- 条件值域第一期只有 bool；`SetActionCondition`/`GetActionCondition` 用 bool，缺键 Get 返回 false；内部状态以 `(present, bool)` 区分缺失与 present false（事件 Kind 可区分）；`When` 中 `!missing` 为 true（missing 按 false），但被引用而缺失的键按 CommandId+Key 记一次 `LYRE-CMD-004`；`missing || true` 仍为 true 且记缺失诊断；
 - 诊断码：`LYRE-CMD-001` 重复 ID、`LYRE-CMD-002` 非法 TitleKey/Surfaces/Category/Description、`LYRE-CMD-003` When 编译失败、`LYRE-CMD-004` 运行期缺失键、`LYRE-COND-001` 条件编译错误、`LYRE-COND-002` 条件队列溢出；模块日志 `Cangming.Logs.LogHub`。
 
 ## 6 动作条件服务与 When
@@ -223,7 +224,7 @@ public interface IActionConditionStateService
 - key 非空 dot 分层；等值跳过；Remove 推 Removed；缺键 Get 返回 false；
 - 编译句柄返回引用键集与原子 Evaluate；命令模块注册时编译并缓存；`EvaluateCondition` 一次性入口；服务停止后已有编译句柄的 Evaluate 固定返回最后快照；`TryCompileCondition`/`EvaluateCondition` 在停止后返回 false（error="service stopped"），不抛；
 - 流 hot 无回放；队列/合并/有界/停止语义见 §5.3/§5.4/§6.3；
-- 键命名：宿主 `lyre.*`，条件建议 `editor.*`/`document.*`/`selection.*`/`user.*`/`shell.*`，插件 `plugin.<plugin-id>.*`；第一期无写入 ACL，冲突 last-writer-wins，文档/日志说明。
+- 条件键命名空间：宿主保留 `editor.*`/`document.*`/`selection.*`/`user.*`/`shell.*`；插件只能写 `plugin.<plugin-id>.*`；宿主对所有其他前缀保留、插件不得写；第一期不实现写入 ACL，越界写不拦截、冲突 last-writer-wins，但按插件模板/评审约定处理；命令 ID 的 `lyre.*` 与条件键无关。
 
 ### 6.2 When 表达式（第一期）
 
@@ -242,7 +243,7 @@ primary := "(" expr ")" | true | false | key
 
 ### 6.3 提供方停止语义
 
-- 条件服务与命令服务都按 D16：停止时先阻止新回调、等待当前回调结束，之后写/注册/注销/句柄释放安全 no-op，查询最后快照，流不 OnError 且不再推送，队列未派发事件丢弃；
+- 条件服务与命令服务都按 D16：停止时置 stopped 阻止新回调开始、不等待当前回调完成，之后写/注册/注销/句柄释放安全 no-op，查询最后快照，流不 OnError 且不再推送，队列未派发事件丢弃；跨流消费者立即退订并依靠自身 stopped 检查容忍至多一个在途回调；
 - After 只约束启动，停止顺序不保证；Commands 在 ActionConditions 先停时仍可安全退订；提供方先停于 Feature 时 Feature 后释放命令句柄安全；
 - 服务停止后已有编译句柄的 `Evaluate` 固定在最后快照上求值；`TryCompileCondition`/`EvaluateCondition` 停止后返回 false（service stopped）；消费者不得假设还能收到通知；
 - 宿主关停/管理器重启覆盖此路径；运行期单插件启停不在本期。
@@ -283,12 +284,13 @@ primary := "(" expr ")" | true | false | key
 - 主题三选一选中态由条件键/菜单状态表达，集成另定；
 - UI 面只取 Surfaces 含 User；CLI/Agent 取 Automation；本期无公共参数化命令；命令面板不列带参命令（无参可发现规则）；
 - 执行前重查 CanExecute；重复触发/单飞由命令实现负责；长任务用 P2；失败/取消/超时反馈按 §4.2；
-- 命令 TitleKey/CategoryKey/DescriptionKey 与菜单键复用；语言切换时消费者按当前语言解析/刷新；缺键需 TryGet/helper 识别，不能展示裸键。
+- 命令 TitleKey/CategoryKey/DescriptionKey 与菜单键复用；语言切换时消费者按当前语言解析/刷新；缺键需 TryGet/helper 识别，不能展示裸键；撤销/重做菜单标签同样随 LanguageChanged 刷新；
+- 自动化可见性是显式 opt-in：需要被 CLI/Agent 发现的命令必须声明 `Automation`（或 `All`）；插件模板/README 必须说明该纪律并列出命令面分类；现有 About/Preferences/Plugins/Theme 均只声明 `User`；产品验收按「声明了 Automation 的新装插件命令在菜单/面板/Agent 均可见，UI-only 不进 Agent」执行；
 
 ### 8.2 Undo/Redo
 
 - 注册表不持有历史；未来 IUndoRedoCommands/历史是文档能力；
-- 历史条目自闭环（状态/逆向动作/标签）；CommandId 只作来源元数据；命令注销/插件卸载不使历史失效或静默清空；
+- 历史条目自闭环（状态/逆向动作/标签）；CommandId 只作来源元数据；命令注销/插件卸载不使历史失效或静默清空；标签保存本地化键+参数或可刷新提供方，不存不可刷新文本快照；撤销/重做菜单随 LanguageChanged 刷新；
 - 带 CommandId 条目在创建时可解析到注册命令即可；无 CommandId 的文档内部条目允许；
 - 可撤销规则：改变结果的动作必须由文档/编辑器提供撤销；视图类动作不入历史；注册表不强制；
 - 动态撤销菜单标题/可用性来自历史/文档；后续文档设计另立契约。
@@ -323,9 +325,9 @@ primary := "(" expr ")" | true | false | key
 5. 快捷键冲突后：命令仍在命令面板可达；
 6. 主题三选一：当前主题有选中态，快捷入口结果一致；
 7. 命令失败/取消/超时/长任务：取消不按失败弹错，超时按失败反馈；有进度/取消；
-8. 自动化命令不出现在 UI，但 CLI/Agent 可发现；仅 User 命令不出现在 CLI/Agent；无参面板不列参数化命令；
-9. 提供方先停/消费者后停：无异常、可安全退订；阻塞当前回调时 OnStop 等待其完成；
-10. 语言切换后命令分类/描述/标题不出现裸键，缺键按规则回退。
+8. 自动化命令不出现在 UI，但 CLI/Agent 可发现；仅 User 命令不出现在 CLI/Agent；声明 Automation 的新装插件命令在菜单/面板/Agent 均可见；无参面板不列参数化命令；
+9. 提供方先停/消费者后停：无异常、可安全退订；当前回调可完成但不得再开始新回调；跨流消费者按 stopped 检查容忍在途一次；
+10. 语言切换后命令分类/描述/标题与撤销/重做标签不出现裸键或旧语言，缺键按规则回退。
 
 ## 12 扩展规则
 
