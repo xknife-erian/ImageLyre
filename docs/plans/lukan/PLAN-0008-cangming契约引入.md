@@ -6,7 +6,8 @@
 | 0.2 | 2026-12-15 | 历史 | lukan | 按插件形态统一原则补实现形态：命令/键表/动作条件优先做成模块契约，Shell/Feature 用 Require+Use 消费；IoC 只作登记例外；补充 DisplayName 本地化、System.Reactive、IHotkeyManager 与 IMenuRegistry 的前置决策 |
 | 0.3 | 2026-12-15 | 历史 | lukan | 首个单项 `ICommandRegistry` 分析完成（`docs/analyses/lukan/2026-12-15-ICommandRegistry引入分析.md`）：发现 cangming InMemory 不解析 When/不订阅动作条件；待设计决策后再写实施计划 |
 | 0.4 | 2026-12-15 | 历史 | lukan | `ICommandRegistry` 设计落地：DESIGN-0006（核心契约进基础 Contracts、IObservable 自有载荷无 Rx、命令/动作条件各自为 Module、When 实现、Undo/Redo 边界）；下一步实施计划 |
-| 0.5 | 2026-12-15 | 待评审 | lukan | 条件状态服务定名 `IActionConditionStateService`，模块定名 `ImageLyre.Module.ActionConditions`；同步 DESIGN-0006 0.2 与分析引用 |
+| 0.5 | 2026-12-15 | 历史 | lukan | 条件状态服务定名 `IActionConditionStateService`，模块定名 `ImageLyre.Module.ActionConditions`；同步 DESIGN-0006 0.2 与分析引用 |
+| 0.6 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.3 处置三视角评审：契约进基础 Contracts 且无 Rx；When 第一期仅布尔、求值归动作条件服务；分派/键过滤/句柄代际/可发现性/本地化/Undo 自闭环；同步任务拆分与 §8 前置决策 |
 
 ## 1 目标
 
@@ -70,9 +71,10 @@
 
 | 任务 | 前置 | 产出 | 完成判据 |
 | :--- | :--- | :--- | :--- |
-| T01 命令/快捷键契约 | 无 | `ImageLyre.Shell.Contracts/Commands` 与 `/Keybinding`：命令描述、注册/执行、可用性、`When`、键表、组合键；`IObservable` 流与快照 | 构建 0/0；不引 Avalonia；契约注释写清线程/回放/hot；不引 cangming 包 |
-| T02 命令实现与壳接入 | T01 | 命令注册表/动作条件/键表实现（可抄 InMemory）；壳菜单从 `Invoke` 迁移到 `CommandId`，Gesture 从键表取；基础命令（打开、保存、关闭、首选项、关于等） | 菜单点击经命令执行；快捷键冲突确定性报错；已有命令行为不回归；TDD 覆盖 |
-| T03 热键适配与覆盖持久化 | T02 | Avalonia `IHotkeyManager` 适配；快捷键用户覆盖存入 Preference（`shortcuts.*`）；设置页显示/修改 | 应用内快捷键在窗口激活时生效；覆盖持久化并可重开；冲突/无效键有明确失败 |
+| T01 命令/动作条件契约 | 无 | `ImageLyre.Contracts/Commands` 与 `/Input`：命令描述、注册/执行、可用性、布尔 `When`、`IActionConditionStateService`、键数据；`IObservable` 自有载荷与快照 | 构建 0/0；不引 Avalonia/AtomUI/System.Reactive；契约注释写清线程/回放/hot；不引 cangming 包 |
+| T02 命令/动作条件模块实现 | T01 | `ImageLyre.Module.ActionConditions`（状态+When 编译/求值）与 `ImageLyre.Module.Commands`（注册表、键过滤、diff/合并、句柄代际、分发 helper）；壳/Feature 菜单迁移不在本任务 | 两个模块可按默认模块契约解析；重复/非法/句柄/分派/键过滤有 TDD；现有 15 套不回退 |
+| T02b 菜单与入口 CommandId 迁移 | T02、T03 | 壳/Feature 菜单从 `Invoke` 迁到 `CommandId`；Gesture 从键表取；`IMenuRegistry` CommandId 唯一性改多入口规则；工具栏/命令面板同源 | 四个入口行为一致；命令不可用/动作条件变化能刷新菜单；无 Invoke 双轨；已有入口单实例行为不回归 |
+| T03 键表、热键适配与覆盖持久化 | T02 | `ImageLyre.Shell.Contracts/Keybinding` 契约 + 键表实现模块（`IKeybindingMap` 依赖命令注册表装载默认绑定）；Avalonia `IHotkeyManager` 宿主适配；用户覆盖存入 Preference（`shortcuts.*`） | 键表冲突确定性报错；应用内快捷键在窗口激活时生效；覆盖持久化并可重开；`DefaultShortcut` 为唯一默认来源 |
 | T04 后台任务与忙状态 | T01 可并行（不依赖命令） | `IBackgroundTaskManager`、`IBusyManager` 契约与实现（插件或基础设施）；状态栏/壳接进度 | 启动任务可取消、进度可见；完成/失败/超时有通知；TDD 覆盖队列/取消/并发 |
 | T05 通知与状态栏 | T04 | `INotificationService`（可加 `INotificationCenter`）、`IStatusBarManager` 的 AtomUI/壳适配；与壳状态栏槽位的关系写清 | Toast/通知历史/状态栏消息可用；不出现两套状态栏；亮/暗主题可读 |
 | T06 文件对话框与凭据 | 无（建议在 T01 前可独立做） | `IFileDialogManager` Avalonia 适配；`ICredentialStore` 平台适配；Preference 路径/密码编辑器接上 | 首选项文件/路径可选；密码类型不再落 TOML；凭据不写日志/不落偏好 |
@@ -104,9 +106,10 @@
 
 先开 **P1 命令/快捷键**：
 
-1. T01 契约；
-2. T02 命令实现与壳菜单迁移；
-3. T03 热键适配与覆盖持久化。
+1. T01 命令/动作条件契约；
+2. T02 ActionConditions/Commands 模块实现；
+3. T03 键表、热键与覆盖持久化；
+4. T02b 菜单/入口 CommandId 迁移（依赖 T02/T03）。
 
 若想先拿到最直接的体验收益，可以先做 **T06 文件对话框 + 凭据**：它能立刻补 Preference 里的路径手输和密码不落 TOML 两个缺口，随后再回到 P1。
 
@@ -117,10 +120,10 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 
 ### 8.1 实现形态
 
-- 契约放 `ImageLyre.Shell.Contracts/Commands` 与 `/Keybinding`；不引 Avalonia/AtomUI；
-- `ICommandRegistry`、`IKeybindingMap`、`IActionConditionStateService` 各由一个插件模块提供（一个模块对外提供一个模块契约；`IKeybindingMap` 可硬依赖 `ICommandRegistry` 以装载默认绑定）；
+- 命令/动作条件核心契约放 `ImageLyre.Contracts/Commands`；键数据放 `ImageLyre.Contracts/Input`；命令模型不引 Avalonia/AtomUI/System.Reactive；`KeyChord`/`IKeybindingMap`/`IHotkeyManager` 后续在 `ImageLyre.Shell.Contracts/Keybinding`；
+- 第一期：`IActionConditionStateService` 由 `ImageLyre.Module.ActionConditions` 提供，`ICommandRegistry` 由 `ImageLyre.Module.Commands` 提供；`IKeybindingMap` 后续独立模块；一个模块对外提供一个模块契约；
 - Shell 与各 Feature 通过 `DeclareDependencies` 的 `Require/Optional` + context `Use/UseOptional` 消费，不通过 `IIoCManager.Resolve` 取这些模块契约；
-- 菜单迁移到 `CommandId` 前，先确认 `IMenuRegistry` 是否仍为宿主服务/IoC 例外（见 `PLAN-0009` T02b）；在此之前只做脚本/菜单项的 `CommandId` 预留，不改壳菜单取 `IMenuRegistry` 的方式；
+- `IMenuRegistry` 已按 `ADR-0010` 定为宿主基础设施 IoC 例外，不再等 `PLAN-0009` 决定；菜单迁 `CommandId` 是独立 T02b，不与命令模块实现混做；
 - `IHotkeyManager` 是 Avalonia 输入适配，先登记为宿主 UI 服务例外或独立 UI 模块，二者选一，不悄悄用 IoC 绕过；
 - `IPluginManager` 只用于已有清单扫描（Preference）、不用于解析命令/键表。
 
@@ -128,40 +131,40 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 
 | 编号 | 问题 | 建议 |
 | :--- | :--- | :--- |
-| D1 | `CommandDescriptor.DisplayName` 是否承担本地化 | 保留 cangming 的字符串字段；菜单显示仍用 `MenuItemDefinition.TitleKey`，命令名先作诊断/命令面板显示；若需运行时切换，另存 `TitleKey` 或重注册，不在 T01 擅自改契约形状 |
-| D2 | 是否在 Shell 契约工程引 `System.Reactive` | `AvailableCommandsChanged`/`KeybindingsChanged` 使用 `IObservable<Unit>`；同意只在 `ImageLyre.Shell.Contracts` 引入，基础 `ImageLyre.Contracts` 保持无 Rx；版本集中到 `Directory.Packages.props` |
-| D3 | `IHotkeyManager` 的位置 | 先作为 UI 宿主适配（登记 IoC 例外）；等窗口输入抽象稳定后再评估是否做成模块，不为了统一强塞进模块 |
-| D4 | `IMenuRegistry` 是否模块化 | 由 `PLAN-0009` T02b 决定；PLAN-0008 的壳菜单 CommandId 迁移排在该结论之后 |
-| D5 | 命令/键表/动作条件的模块边界 | 三个模块或一个组合模块？优先一契约一模块，避免一个模块对外多套契约；实现可从 cangming InMemory 抄起，但状态/生命周期需 TDD 锁定 |
+| D1 | `CommandDescriptor.DisplayName` 是否承担本地化 | 已定：`Visibility=User` 必须给 `TitleKey`；`DisplayName` 只作回退/诊断；UI 消费者渲染时用本地化服务解析，缺键回退 DisplayName，不展示裸键 |
+| D2 | 是否在契约工程引 `System.Reactive` | 已定：命令/动作条件在基础 `ImageLyre.Contracts` 不引 Rx，使用 BCL `IObservable<T>` + ImageLyre 变更载荷；实现可内部用 Rx；键表契约后续若需 Unit 再只在 Shell 契约引 |
+| D3 | `IHotkeyManager` 的位置 | 仍先作为 UI 宿主适配（登记 IoC 例外）；T03 前确认注入点/窗口事件；不为了统一强塞进模块 |
+| D4 | `IMenuRegistry` 是否模块化 | 已由 ADR-0010 定为宿主 IoC 例外；T02b 可迁移菜单但不改其来源；现有 CommandId 全局唯一需改成多入口规则并测试 |
+| D5 | 命令/键表/动作条件的模块边界 | 已定：ActionConditions 与 Commands 两模块；键表后续独立；一契约一模块；实现可参考 cangming 但不得照抄裸 Subject/锁内谓词 |
 
 ### 8.3 对任务的影响
 
 - **T01** 仍可先做契约，依赖 D2 的结论；契约层不引入 Avalonia；
-- **T02** 改为先交付命令注册表、键表、动作条件三个实现模块及 TDD，再由独立任务迁壳/Feature 菜单；
+- **T02** 先交付 ActionConditions 与 Commands 两个实现模块及 TDD；键表在 T03；壳/Feature 菜单在 T02b；
 - **T03** 的 `ISupportUsingIoC`/`IHotkeyManager` 位置按 D3 登记，不把 IoC 作为默认路径；
 - **T04–T07** 的忙/通知/文件/凭据同样按“能模块化就模块化、UI 适配才用 IoC 例外”执行。
 
 这节先作为评审补充；确认 D1–D5 后再把对应任务改写进 §4。
 ## 9 ICommandRegistry 单项分析
 
-已先完成 P1 第一项的独立分析：[2026-12-15-ICommandRegistry引入分析](analyses/lukan/2026-12-15-ICommandRegistry引入分析.md)。结论摘要：
+分析文档：[2026-12-15-ICommandRegistry引入分析](analyses/lukan/2026-12-15-ICommandRegistry引入分析.md)。要点：
 
-- 值得引入；但 cangming `InMemoryCommandRegistry` 不解析 `When`、不订阅 `IActionConditionStateService`，`AvailableCommandsChanged` 只覆盖注册/注销；不能原样当完整实现；
-- 第一期建议实现 `When` 求值与动作条件订阅，`CanExecutePredicate` 只做查询时求值；不承诺任意 predicate 状态自动通知；
-- `AvailableCommandsChanged` 用 `IObservable<Unit>`，只在 `Shell.Contracts` 引 `System.Reactive`；
-- 菜单仍用 `TitleKey` 显示，`CommandDescriptor.DisplayName` 只作诊断/未来命令面板文本；`DefaultShortcut` 留给后续 `IKeybindingMap`；
-- 命令/键表/动作条件按一契约一模块，不通过 IoC；`IActionConditionStateService` 是否 Required/Optional 留设计阶段定。
+- 命令不是菜单附属物；任何 Feature/Module 可注册命令，菜单/快捷键/命令面板/自动化只是消费者；
+- cangming `InMemoryCommandRegistry` 不解析 `When`、不订阅动作条件，不能原样当完整实现；
+- `ICommandRegistry` 是命令容器，不保存 Undo/Redo 历史；带 `CommandId` 的历史条目只作来源元数据，历史记录必须自闭环。
 
-下一步：写 `ICommandRegistry` 设计文档，确定分析 §7 的 8 个决策后再写实施计划。
 ## 10 ICommandRegistry 设计
 
-设计已落：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.2 待评审。核心决策：
+设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.3 待评审。三视角评审（平台架构/运行时可靠性/产品交互）的阻断与应改已落到 0.3：
 
-- 命令核心契约（`ICommandRegistry`、`CommandDescriptor`、`CommandResult`、`IActionConditionStateService`、`KeyCombination` 数据）放 `ImageLyre.Contracts`，UI 无关；
-- 基础契约不引 `System.Reactive`，`IObservable<T>` 使用 ImageLyre 自己的变更载荷（`CommandRegistryChange`/`ActionConditionChanged`）；
-- 命令/动作条件各自为 Module（`ImageLyre.Module.Commands`、`ImageLyre.Module.ActionConditions`），默认模块契约、无 IoC/Plugin 注入；
-- 第一期实现 `When` 求值与动作条件订阅；`CanExecutePredicate` 只在查询时求值，不承诺任意 predicate 自动通知；
-- `ICommandRegistry` 不持有 Undo/Redo 历史；带 `CommandId` 的历史条目必须在注册表中可解析，文档内部条目可无命令身份；
-- 菜单 `IMenuRegistry` 按 ADR-0010 保持宿主基础设施 IoC 例外；菜单/快捷键集成不在本设计内。
+- 核心契约（命令、动作条件、KeyCombination 数据）放基础 `ImageLyre.Contracts`；基础契约不引 `System.Reactive`，`IObservable<T>` 用自有载荷；实现可用 Rx 但不暴露 `Subject`；
+- `When` 第一期只支持布尔表达式；动作条件服务同时负责状态与编译/求值，命令模块注册时编译并缓存引用键集，条件变化只重算受影响命令；
+- 命令/动作条件模块各自为 `Pico` Module；命令模块 `Require + After` 动作条件；无 IoC/Plugin 注入；菜单 `IMenuRegistry` 按 ADR-0010 仍是宿主 IoC 例外；
+- 可见性/参数/关键词/分类键进入命令描述符；`User` 命令必须有 `TitleKey`，`DisplayName` 只作回退；新增 `GetAllCommands()` 供面板灰显；
+- 分派规则：锁内只改状态，锁外观察者快照逐个异常隔离；不持锁调 When/谓词/Equals；流同步有序无回放；键过滤、diff/合并、重入排队；
+- 注册句柄绑定注册代际，旧句柄不误删新命令；插件 `OnStart` 失败回滚，`OnStop` 取消/等待本插件在飞命令；
+- Undo/Redo 历史自闭环，命令注销不使历史失效；当前无文档模型，不实现 undo/redo 契约；
+- 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 需改多入口唯一性；该迁移是独立 T02b；
+- 第一批实施顺序：T01 契约 → T02 ActionConditions/Commands 模块（TDD）→ T03 键表/热键 → T02b 菜单迁移。
 
-DESIGN-0006 §11 还有 5 个待评审项（TitleKey、When 字面子集、变更载荷粒度、Undo 宽松规则、基础契约归属）；评审后再写实施计划。
+下一步：将 DESIGN-0006 0.3 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
