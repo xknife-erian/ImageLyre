@@ -13,7 +13,8 @@
 | 0.9 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.6：Resync 溢出信号、OnStop 等待当前回调、Evaluate 固定最后快照、ExecuteAsync 失败表、默认面 User、同菜单 CommandId 唯一、不做运行时别名、撤销场景收紧 |
 | 0.10 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.7：停止不等待回调改用 stopped 检查、条件 present+bool 与合并规则、Automation 显式 opt-in、Undo 标签可刷新、条件键命名空间、T02b 补 TryGet/helper |
 | 0.11 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.8：订阅方在途计数/资源释放协议、OnStop 等本服务回调、Resync 全量基线、TryGetActionCondition presence、三档 Surface 验收、模板三态 |
-| 0.12 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.9：stopped/in-flight 原子门、UI 异步续体生命周期、连续溢出 Resync 合并、清除停止/参数化残留 |
+| 0.12 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.9：stopped/in-flight 原子门、UI 异步续体生命周期、连续溢出 Resync 合并、清除停止/参数化残留 |
+| 0.13 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.10：服务侧 drainer 原子门、UI 续体令牌不计数、OnStop 5s 有界等待/管理器 15s 关系、LYRE-STOP-001 资源延迟释放 |
 
 ## 1 目标
 
@@ -160,16 +161,16 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 
 ## 10 ICommandRegistry 设计
 
-设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.9 待评审。三视角七轮评审的阻断与应改已落到 0.9：
+设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.10 待评审。三视角八轮评审的阻断与应改已落到 0.10：
 
 - 核心契约（命令、动作条件、KeyCombination 数据）放基础 `ImageLyre.Contracts`；基础契约不引 `System.Reactive`，`IObservable<T>` 用自有载荷；实现可用 Rx 但不暴露 `Subject`；
 - `When` 第一期只支持布尔表达式；动作条件服务同时负责状态与编译/求值，命令模块注册时编译并缓存引用键集，条件变化只重算受影响命令；
 - 命令/动作条件模块各自为 `Pico` Module；命令模块 `Require + After` 动作条件；无 IoC/Plugin 注入；菜单 `IMenuRegistry` 按 ADR-0010 仍是宿主 IoC 例外；
 - `CommandSurface`（User/Automation/All）默认 `User`，三档验收（User 仅 UI/Automation 仅 CLI·Agent/All 三处）；本期不注册参数化公共命令；`User` 命令必须有 `TitleKey`；Category/Description 必须键；新增 `GetAllCommands(surface)`/`TryGetActionCondition`；
-- 分派规则：写操作不等待观察者；条件与命令各一个串行 drainer，锁外算 diff/分发、异常隔离；同流不并发，跨流每流至多一个在途；条件队列按 key 合并/有界，溢出 Resync 重建全量基线（连续溢出合并）；订阅方 stopped/in-flight 原子门，OnStop 等待本服务当前回调；UI 异步续体检查 stopped/disposed；When 编译句柄在最后快照上求值；
+- 分派规则：写操作不等待观察者；条件与命令各一个串行 drainer，锁外算 diff/分发、异常隔离；同流不并发，跨流每流至多一个在途；条件队列按 key 合并/有界，溢出 Resync 重建全量基线（连续溢出合并）；服务侧 drainer 与订阅方均用 stopped/in-flight 原子门；OnStop 等待约 5s（小于管理器默认 15s），超时 LYRE-STOP-001 且资源延迟释放；UI 续体不计数、按令牌检查；When 编译句柄在最后快照上求值；
 - 注册句柄绑定注册代际，旧句柄不误删新命令；插件 `OnStart` 失败回滚，`OnStop` 取消/等待本插件在飞命令；
 - Undo/Redo 历史自闭环，标签保存本地化键/可刷新提供方，命令注销不使历史失效；当前无文档模型，不实现 undo/redo 契约；
 - 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；该迁移与 TryGet/helper 是独立 T02b；
 - 第一批实施顺序：T01 契约 → T02 ActionConditions/Commands 模块（TDD）→ T03 键表/热键 → T02b 菜单迁移。
 
-下一步：将 DESIGN-0006 0.9 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
+下一步：将 DESIGN-0006 0.10 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
