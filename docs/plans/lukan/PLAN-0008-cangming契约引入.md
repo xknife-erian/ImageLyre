@@ -3,7 +3,8 @@
 | 版本 | 日期 | 状态 | 作者 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
 | 0.1 | 2026-12-15 | 历史 | lukan | 按价值与依赖排出 cangming Platform/Shell 契约的引入顺序；先命令与快捷键，再长任务与反馈，再文件/凭据、输出/诊断、平台安全；契约抄录、不引 cangming 包；新状态流用 `IObservable` |
-| 0.2 | 2026-12-15 | 待评审 | lukan | 按插件形态统一原则补实现形态：命令/键表/上下文键优先做成模块契约，Shell/Feature 用 Require+Use 消费；IoC 只作登记例外；补充 DisplayName 本地化、System.Reactive、IHotkeyManager 与 IMenuRegistry 的前置决策 |
+| 0.2 | 2026-12-15 | 历史 | lukan | 按插件形态统一原则补实现形态：命令/键表/上下文键优先做成模块契约，Shell/Feature 用 Require+Use 消费；IoC 只作登记例外；补充 DisplayName 本地化、System.Reactive、IHotkeyManager 与 IMenuRegistry 的前置决策 |
+| 0.3 | 2026-12-15 | 待评审 | lukan | 首个单项 `ICommandRegistry` 分析完成（`docs/analyses/lukan/2026-12-15-ICommandRegistry引入分析.md`）：发现 cangming InMemory 不解析 When/不订阅上下文键；待设计决策后再写实施计划 |
 
 ## 1 目标
 
@@ -139,3 +140,14 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 - **T04–T07** 的忙/通知/文件/凭据同样按“能模块化就模块化、UI 适配才用 IoC 例外”执行。
 
 这节先作为评审补充；确认 D1–D5 后再把对应任务改写进 §4。
+## 9 ICommandRegistry 单项分析
+
+已先完成 P1 第一项的独立分析：[2026-12-15-ICommandRegistry引入分析](analyses/lukan/2026-12-15-ICommandRegistry引入分析.md)。结论摘要：
+
+- 值得引入；但 cangming `InMemoryCommandRegistry` 不解析 `When`、不订阅 `IContextKeyService`，`AvailableCommandsChanged` 只覆盖注册/注销；不能原样当完整实现；
+- 第一期建议实现 `When` 求值与上下文键订阅，`CanExecutePredicate` 只做查询时求值；不承诺任意 predicate 状态自动通知；
+- `AvailableCommandsChanged` 用 `IObservable<Unit>`，只在 `Shell.Contracts` 引 `System.Reactive`；
+- 菜单仍用 `TitleKey` 显示，`CommandDescriptor.DisplayName` 只作诊断/未来命令面板文本；`DefaultShortcut` 留给后续 `IKeybindingMap`；
+- 命令/键表/上下文键按一契约一模块，不通过 IoC；`IContextKeyService` 是否 Required/Optional 留设计阶段定。
+
+下一步：写 `ICommandRegistry` 设计文档，确定分析 §7 的 8 个决策后再写实施计划。
