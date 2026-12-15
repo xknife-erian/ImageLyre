@@ -13,7 +13,8 @@
 | 0.9 | 2026-12-15 | 历史 | lukan | 第七轮处置：stopped/in-flight 原子门；UI 异步续体生命周期；Resync 未发送前再次溢出的版本与基线合并；清除停止/参数化残留口径 |
 | 0.10 | 2026-12-15 | 历史 | lukan | 第八轮处置：服务侧 drainer 原子门；UI 续体不计数、按令牌；OnStop 有界等待与管理器 15s 超时关系；超时资源延迟释放与 LYRE-STOP-001 |
 | 0.11 | 2026-12-15 | 历史 | lukan | 第九轮处置：OnStop 按插件总预算而非每项等待；所有派生异步工作纳入 in-flight/令牌；明确 cangming 管理器强制超时/重建无 quiescence 为前置缺口，本期不启用运行期停用/重建 |
-| 0.12 | 2026-12-15 | 待评审 | lukan | 第十轮文字收口：通则写入 D16/§5.4/§6.3；总预算 deadline/CTS 传递到 §5.1/§5.4；管理器重启移出本期；登记 G-QUIESCE |
+| 0.12 | 2026-12-15 | 历史 | lukan | 第十轮文字收口：通则写入 D16/§5.4/§6.3；总预算 deadline/CTS 传递到 §5.1/§5.4；管理器重启移出本期；登记 G-QUIESCE |
+| 0.13 | 2026-12-15 | 待评审 | lukan | 第十一轮处置：令牌仅限串行/租约；跨线程异步必须计数或租约；在飞命令纳入延迟释放；§10/§11 停止验收项补齐 |
 
 ## 1 目标与范围
 
@@ -40,7 +41,7 @@
 | D13 | 命令 ID 是稳定公共身份：现有官方 ID 原样保留；新插件按模板命名；本期不做运行期别名/迁移窗口；改名需保留旧 ID 或明确破坏性变更 |
 | D14 | 本期公共可发现命令必须能无参执行；参数化命令的元数据/发现/跨进程参数模型不在本期，不注册公共参数化命令 |
 | D15 | 事件语法：注册/注销事件必发；可用性 diff 由 drainer 相对上一次已分发快照计算；注册/注销后如集合变化再发 AvailabilityChanged；条件变化只发 AvailabilityChanged |
-| D16 | 停止语义对两个服务对称：drainer 在调用观察者前在同一门内检查 stopped 并登记 active，OnStop 同门置 stopped，等待本服务 active 归零（含已登记未进入的回调）；订阅方入口同锁检查 stopped 并登记 in-flight，OnStop 同锁退订后等待 in-flight 归零才释放资源；所有派生异步工作（Post/InvokeAsync、Task.Run、定时器、fire-and-forget）必须计入 in-flight 或携带 stopped/disposed 令牌，UI 续体采用令牌且不计数；OnStop 采用每插件总预算（默认 5s，覆盖所有 active/in-flight/命令等待，不是每项各 5s），超时记 LYRE-STOP-001、资源延迟到计数归零再释放；错误/强制管理器超时与重建不在本期契约保证内（G-QUIESCE 见 §9）；之后写入/注册/注销/句柄释放安全 no-op，查询返回最后快照，流不 OnError 且不再推送，未派发事件丢弃；回调不得阻塞，OnStop 不得从回调内调用；After 只约束启动 |
+| D16 | 停止语义对两个服务对称：drainer 在调用观察者前在同一门内检查 stopped 并登记 active，OnStop 同门置 stopped，等待本服务 active 归零（含已登记未进入的回调）；订阅方入口同锁检查 stopped 并登记 in-flight，OnStop 同锁退订后等待 in-flight 归零才释放资源；派生异步工作必须二选一：与 OnStop/Dispose 串行（同一 UI Dispatcher 或持同一租约）时用 stopped/disposed 令牌，跨线程工作必须计入 in-flight 或持锁内租约/引用计数；OnStop 采用每插件总预算（默认 5s，覆盖所有 active/in-flight/命令等待，不是每项各 5s），超时记 LYRE-STOP-001、资源延迟到计数归零再释放；错误/强制管理器超时与重建不在本期契约保证内（G-QUIESCE 见 §9）；之后写入/注册/注销/句柄释放安全 no-op，查询返回最后快照，流不 OnError 且不再推送，未派发事件丢弃；回调不得阻塞，OnStop 不得从回调内调用；After 只约束启动 |
 | D17 | 诊断走 `Cangming.Logs` 固定码；运行期缺失键按 CommandId+Key 去重；语法错误在注册/编译期暴露；超时/强制停止记 `LYRE-STOP-001` |
 | D18 | 命令与动作条件各自独立 Module；动作条件契约独立命名空间；UI 本地化解析需能区分缺键（T02b 补 TryGet/helper） |
 
@@ -193,7 +194,7 @@ IObservable<CommandRegistryChange> AvailableCommandsChanged { get; }
 
 - 条件服务与命令服务各有一个**单一 drainer**（实现层共享 helper）：锁内只改状态/版本并入队；drainer 锁外按序号处理；调用观察者前在同一门检查 stopped 并登记 active（已登记未进入也计入），OnStop 同门置 stopped 并等待 active 归零；观察者回调按序、同流不并发；写操作不等观察者；快照同步权威；服务 OnStop 等待 active 结束（订阅方另等待自身在途处理器）；
 - 观察者异常捕获并记日志，不影响其他观察者，不 OnError；观察者快照；分发中新增订阅下一次生效，分发中退订时当前一次可能仍送达；订阅方处理器入口必须在同一锁/原子操作下检查 stopped 并登记 in-flight（stopped 为真直接返回且不访问资源）；订阅方 OnStop 在同一锁下置 stopped/退订，再等待 in-flight 归零才释放资源；服务 OnStop 等待本服务当前回调；所有等待受插件 OnStop 的同一 deadline/CTS 约束（见 §6.3）；
-- 跨流不保证互斥：每条流内至多一个在途，同时订阅条件流与命令流的消费者最多有两个并发在途（每条流一个），必须自行串行化；订阅方等待两条流的在途处理器返回后再释放资源；**处理器派生的一切异步工作（Post/InvokeAsync、Task.Run、定时器、fire-and-forget async/Task）必须二选一：计入订阅方 in-flight 直到完成，或携带 stopped/disposed 令牌并在每次访问资源前检查；UI 续体属后者（令牌、不计数）**；窗口/页面 Dispose 按 OnStop 的停止顺序执行且不等待 UI 队列中的续体；不持锁调 When/谓词/Equals/观察者；
+- 跨流不保证互斥：每条流内至多一个在途，同时订阅条件流与命令流的消费者最多有两个并发在途（每条流一个），必须自行串行化；订阅方等待两条流的在途处理器返回后再释放资源；**处理器派生的一切异步工作（Post/InvokeAsync、Task.Run、定时器、fire-and-forget async/Task）必须二选一：与 OnStop/Dispose 串行（同一 UI Dispatcher 或持同一租约）时用 stopped/disposed 令牌；跨线程工作必须计入订阅方 in-flight 直到完成，或持锁内租约/引用计数（释放方先置 stopped 再等租约归零），不得只靠布尔令牌；UI 续体属串行令牌、不计数**；窗口/页面 Dispose 按 OnStop 的停止顺序执行且不等待 UI 队列中的续体；不持锁调 When/谓词/Equals/观察者；
 - 条件服务队列有界（默认 1024 个待派发 key），按 key 合并保留最新值（`Set/Removed` 以最后一次写入为准）；状态是 `(present, bool)`，等值按该二元组；`Set(false)` 作用于缺失键产生 `Set`（present 变 true），`Remove` 只对 present 键产生 `Removed`；合并后的最终态与上次已分发态相同则不补发，否则按最后一次写入的 Kind 发；溢出时不丢语义：清空待派发 key 并置 `Resync` 标志，drainer 下一批只发一个 `ActionConditionChanged("", false, Resync)`，记 `LYRE-COND-002`；`Resync` 是全量基线重建：在溢出版本 N 丢弃 ≤N 的待派发键，发 Resync 后把“上次已分发态”置为版本 N 的完整快照；>N 的写入仍按版本入队，在 Resync 后与新基线比较，不允许被 Resync 吞掉；若 Resync 尚未发送再次溢出（版本 M>N），不叠加 Resync：清空 ≤M 的待派发键、合并为一个待发 Resync、目标版本/最终基线推进到 M；Resync 已开始分发时，新溢出排队为下一次 Resync；消费者（命令模块）收到 Resync 后对全部引用键重算可用集合/diff；快照权威；命令模块条件意图可合并，注册/注销意图为低频、保留顺序；命令服务队列停止时丢弃未派发事件；
 - `IActionConditionExpression.Evaluate` 在一次状态快照上读取全部引用键；bool 值无自定义 Equals；`&&/||` 可短路但无副作用，求值结果等于在全快照上的布尔结果；
 - 条件值域第一期只有 bool；`SetActionCondition`/`GetActionCondition` 用 bool，缺键 Get 返回 false；内部状态以 `(present, bool)` 区分缺失与 present false（事件 Kind 可区分）；`When` 中 `!missing` 为 true（missing 按 false），但被引用而缺失的键按 CommandId+Key 记一次 `LYRE-CMD-004`；`missing || true` 仍为 true 且记缺失诊断；
@@ -249,8 +250,8 @@ primary := "(" expr ")" | true | false | key
 
 ### 6.3 提供方停止语义
 
-- 条件服务与命令服务都按 D16：停止时同门置 stopped 阻止新回调开始、等待 active 归零，之后写/注册/注销/句柄释放安全 no-op，查询最后快照，流不 OnError 且不再推送，队列未派发事件丢弃；跨流订阅方在其 OnStop 同一锁置 stopped/退订并等待自己的在途处理器返回后才释放资源；每条流至多一个在途、跨流可各有一个；处理器派生的一切异步工作必须计入 in-flight 或携带 stopped/disposed 令牌（UI 续体属令牌、不计数）；
-- 停止等待有界：**一次插件 OnStop 使用单一总预算（默认 5s，覆盖所有服务 active/订阅 in-flight/在飞命令等待/清理）**，不是每项各等 5s；插件 OnStop 创建唯一 deadline/CancellationTokenSource，服务/订阅/helper 的等待 API 都必须接收该 deadline 或剩余时间，所有等待共享它；预算小于管理器默认 15s，宿主/管理器注入更短停止超时时须同步缩短或校验；超时记 `LYRE-STOP-001`，置 stopped 并停止调度，**不释放仍被 active/in-flight 访问的资源**，资源延迟到计数归零再释放；回调超时是契约违反；
+- 条件服务与命令服务都按 D16：停止时同门置 stopped 阻止新回调开始、等待 active 归零，之后写/注册/注销/句柄释放安全 no-op，查询最后快照，流不 OnError 且不再推送，队列未派发事件丢弃；跨流订阅方在其 OnStop 同一锁置 stopped/退订并等待自己的在途处理器返回后才释放资源；每条流至多一个在途、跨流可各有一个；处理器派生的一切异步工作必须按 §5.4：串行线程可用 stopped/disposed 令牌，跨线程必须计入 in-flight 或租约/引用计数；在飞命令也要计入延迟释放；
+- 停止等待有界：**一次插件 OnStop 使用单一总预算（默认 5s，覆盖所有服务 active/订阅 in-flight/在飞命令等待/清理）**，不是每项各等 5s；插件 OnStop 创建唯一 deadline/CancellationTokenSource，服务/订阅/helper 的等待 API 都必须接收该 deadline 或剩余时间，所有等待共享它；预算小于管理器默认 15s，宿主/管理器注入更短停止超时时须同步缩短或校验；超时记 `LYRE-STOP-001`，置 stopped 并停止调度，**不释放仍被 active/in-flight/在飞命令访问的资源**，资源延迟到 active/in-flight/在飞命令全部归零再释放；总预算只决定 OnStop 何时返回，不决定资源何时释放；回调/命令超时是契约违反；
 - 本期不启用运行期单个插件停用/重建：cangming 当前管理器在停止超时后仍置 Stopped、重建时先建新实例再无任条件 Dispose 旧实例，不满足上述 quiescence 前提；需要在实施前修管理器（等待/拒绝旧实例释放）或由插件实现延迟释放，登记为 G-QUIESCE；宿主关停仅按协作式停止处理，强制管理器超时/Dispose 不在本期保证内；
 - After 只约束启动，停止顺序不保证；Commands 在 ActionConditions 先停时仍可安全退订；提供方先停于 Feature 时 Feature 后释放命令句柄安全；
 - 服务停止后已有编译句柄的 `Evaluate` 固定在最后快照上求值；`TryCompileCondition`/`EvaluateCondition` 停止后返回 false（service stopped）；消费者不得假设还能收到通知；
@@ -339,7 +340,7 @@ cangming `DefaultPluginManager` 当前在停止超时后继续把插件置 Stopp
 6. 主题三选一：当前主题有选中态，快捷入口结果一致；
 7. 命令失败/取消/超时/长任务：取消不按失败弹错，超时按失败反馈；有进度/取消；
 8. 三档面验收：User 仅 UI，Automation 仅 CLI/Agent，All 在菜单/面板/Agent 均可见；新装插件模板/README 有 User/Automation/All 三态示例；本期无公共参数化命令；
-9. 提供方先停/消费者后停：无异常、可安全退订；本服务等待当前回调，订阅方等待自己的在途处理器后才释放资源；每条流至多一个在途，跨流两条可并行；
+9. 提供方先停/消费者后停：无异常、可安全退订；本服务等待当前回调，订阅方等待自己的在途处理器后才释放资源；每条流至多一个在途，跨流两条可并行；阻塞回调/长命令超过 5s 预算时 OnStop 后资源保持到 active/in-flight/在飞命令归零；后台任务与定时器按 in-flight/租约；LYRE-STOP-001 可见；
 10. 语言切换后命令分类/描述/标题与撤销/重做标签不出现裸键或旧语言，缺键按规则回退。
 
 ## 12 扩展规则

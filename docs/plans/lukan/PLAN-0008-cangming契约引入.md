@@ -16,7 +16,8 @@
 | 0.12 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.9：stopped/in-flight 原子门、UI 异步续体生命周期、连续溢出 Resync 合并、清除停止/参数化残留 |
 | 0.13 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.10：服务侧 drainer 原子门、UI 续体令牌不计数、OnStop 5s 有界等待/管理器 15s 关系、LYRE-STOP-001 资源延迟释放 |
 | 0.14 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.11：OnStop 按插件总预算 BUDGET；全部派生异步工作纳入；cangming 管理器 quiescence 登记为运行期停用/重建前置缺口 |
-| 0.15 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.12：异步通则/截止时间传递写进正文、G-QUIESCE 登记、管理器重启移出本期 |
+| 0.15 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.12：异步通则/截止时间传递写进正文、G-QUIESCE 登记、管理器重启移出本期 |
+| 0.16 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.13：跨线程异步用 in-flight/租约、在飞命令纳入延迟释放、停止验收补齐 |
 
 ## 1 目标
 
@@ -163,16 +164,16 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 
 ## 10 ICommandRegistry 设计
 
-设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.12 待评审。三视角十轮评审的阻断与应改已落到 0.12：
+设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.13 待评审。三视角十一轮评审的阻断与应改已落到 0.13：
 
 - 核心契约（命令、动作条件、KeyCombination 数据）放基础 `ImageLyre.Contracts`；基础契约不引 `System.Reactive`，`IObservable<T>` 用自有载荷；实现可用 Rx 但不暴露 `Subject`；
 - `When` 第一期只支持布尔表达式；动作条件服务同时负责状态与编译/求值，命令模块注册时编译并缓存引用键集，条件变化只重算受影响命令；
 - 命令/动作条件模块各自为 `Pico` Module；命令模块 `Require + After` 动作条件；无 IoC/Plugin 注入；菜单 `IMenuRegistry` 按 ADR-0010 仍是宿主 IoC 例外；
 - `CommandSurface`（User/Automation/All）默认 `User`，三档验收（User 仅 UI/Automation 仅 CLI·Agent/All 三处）；本期不注册参数化公共命令；`User` 命令必须有 `TitleKey`；Category/Description 必须键；新增 `GetAllCommands(surface)`/`TryGetActionCondition`；
-- 分派规则：写操作不等待观察者；条件与命令各一个串行 drainer，锁外算 diff/分发、异常隔离；同流不并发，跨流每流至多一个在途；条件队列按 key 合并/有界，溢出 Resync 重建全量基线（连续溢出合并）；服务侧 drainer 与订阅方均用 stopped/in-flight 原子门；OnStop 按插件总预算（默认 5s，覆盖所有等待）、超时 LYRE-STOP-001 且资源延迟释放；UI 续体不计数、按令牌，所有派生异步工作都纳入 in-flight/令牌；When 编译句柄在最后快照上求值；
+- 分派规则：写操作不等待观察者；条件与命令各一个串行 drainer，锁外算 diff/分发、异常隔离；同流不并发，跨流每流至多一个在途；条件队列按 key 合并/有界，溢出 Resync 重建全量基线（连续溢出合并）；服务侧 drainer 与订阅方均用 stopped/in-flight 原子门；OnStop 按插件总预算（默认 5s，覆盖所有等待）、超时 LYRE-STOP-001 且资源延迟释放；UI 续体不计数、按令牌，跨线程异步用 in-flight/租约，在飞命令纳入延迟释放；When 编译句柄在最后快照上求值；
 - 注册句柄绑定注册代际，旧句柄不误删新命令；插件 `OnStart` 失败回滚，`OnStop` 取消/等待本插件在飞命令；
 - Undo/Redo 历史自闭环，标签保存本地化键/可刷新提供方，命令注销不使历史失效；当前无文档模型，不实现 undo/redo 契约；
 - 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；该迁移与 TryGet/helper 是独立 T02b；
 - 第一批实施顺序：T01 契约 → T02 ActionConditions/Commands 模块（TDD）→ T03 键表/热键 → T02b 菜单迁移。\n- 前置缺口 G-QUIESCE（不在本期实现）：运行期单插件停用/重建须解决 cangming 管理器的 quiescence（强制停止超时/重建不得 Dispose 仍在回调或命令中的旧实例，或由插件实现延迟释放）；本期只做协作式宿主关停，不启用运行期停用/重建。
 
-下一步：将 DESIGN-0006 0.12 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
+下一步：将 DESIGN-0006 0.13 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
