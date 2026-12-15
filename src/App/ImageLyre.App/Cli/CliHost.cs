@@ -151,8 +151,9 @@ public static class CliHost
     /// <remarks>
     /// 每个插件占一个四行区块，字段依次为 Id、名称、状态与是否 Feature；状态取插件实例的 <c>State</c>，
     /// Feature 判定取 <see cref="IPicoFeatures"/> 标记接口，汇总行同时给出插件总数与 Feature 数。
-    /// 启动前注册一个本地化实例供壳插件解析：CLI 自己的输出不走本地化，但插件启动链要求宿主容器里有
-    /// <see cref="ILocalizationService"/>，否则壳插件会在 <c>OnStartAsync</c> 落 Failed。
+    /// 启动前注册本地化实例与菜单注册表供壳插件解析：CLI 自己的输出不走本地化，但插件启动链要求宿主容器里有
+    /// <see cref="ILocalizationService"/> 与 <see cref="IMenuRegistry"/>，否则壳插件会在 <c>OnStartAsync</c> 落 Failed；
+    /// 壳不再用 catch 吞掉菜单注册失败，因此无界面宿主也必须补齐菜单注册表。
     /// </remarks>
     private static async Task<int> WritePluginsAsync(
         TextWriter output,
@@ -161,11 +162,16 @@ public static class CliHost
     {
         var localization = new LocalizationService();
         localization.AddSource(new AppStringSource());
+        var menus = new MenuRegistry();
 
         IHost host = BootstrapHostBuilder.Build(
             loggerFactory,
             HostMode.Headless,
-            services => services.AddSingleton<ILocalizationService>(localization),
+            services =>
+            {
+                services.AddSingleton<ILocalizationService>(localization);
+                services.AddSingleton<IMenuRegistry>(menus);
+            },
             args: []);
         try
         {

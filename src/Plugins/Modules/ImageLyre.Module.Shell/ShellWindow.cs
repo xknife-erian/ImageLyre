@@ -26,7 +26,7 @@ namespace ImageLyre.Module.Shell;
 /// <summary>M1 的壳窗口：菜单栏、工具栏容器、视口容器、辅助面板容器与带状态栏槽位的底栏。</summary>
 /// <remarks>
 /// <para>
-/// 窗口由 <see cref="ShellModule.Build"/> 在 Avalonia 就绪后构造，构造期先贡献四个一级槽位，再创建四个共享同一
+/// 窗口由 <see cref="ShellModule.Module"/> 在 Avalonia 就绪后构造，构造期先贡献四个一级槽位，再创建四个共享同一
 /// <see cref="ISlotManager"/> 的 <c>SlotPanel</c>；因此“取到壳体”等价于“槽位已贡献”，宿主随后才能附着 Feature。
 /// </para>
 /// <para>
@@ -40,7 +40,8 @@ namespace ImageLyre.Module.Shell;
 /// <c>Post</c> 到 UI 线程逐项改 <c>Text</c>/<c>Header</c>，不重建窗口或控件树。M1 只有中英两套文案，更多语言由后续任务扩资源源。
 /// </para>
 /// <para>
-/// 生命周期：窗口关闭后由宿主调用 <see cref="Dispose"/> 退订四个 <c>SlotPanel</c> 的槽位事件与本地化事件；
+/// 生命周期：窗口由壳插件的停止路径在 UI 线程调用 <see cref="Dispose"/>，退订本地化/菜单事件并释放四个
+/// <c>SlotPanel</c> 的槽位引用；<see cref="Dispose"/> 不调用窗口的 <c>Close</c>，也不关闭宿主主窗体，
 /// M1 不提供运行期摘除附着物，控件树随窗口销毁由 Avalonia 统一回收。
 /// </para>
 /// <para>
@@ -62,7 +63,7 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     private readonly ILocalizationService _localization;
     private readonly ISlotManager _slotManager;
     private readonly IMenuRegistry _menuRegistry;
-    private readonly IHabitService? _habits;
+    private readonly Lazy<IHabitService>? _habits;
     private readonly ToolbarSlotPanel _toolbarPanel;
     private readonly ViewportSlotPanel _viewportPanel;
     private readonly DockPaneSlotPanel _panel;
@@ -89,6 +90,10 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     internal ShellWindow(ShellModuleContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        if (!Dispatcher.UIThread.CheckAccess())
+            throw new InvalidOperationException(
+                "壳窗口只能在 Avalonia UI 线程上构造；请在宿主 BuildShell 的 UI 线程取壳。");
 
         _slotManager = context.SlotManager;
         _localization = context.Localization;
@@ -129,8 +134,9 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
             return;
 
         double scaling = GetRenderScaling();
+        IHabitService habits = _habits.Value;
 
-        if (WindowGeometry.TryRestore(_habits, TryGetWorkingArea(), scaling, out WindowGeometry? geometry)
+        if (WindowGeometry.TryRestore(habits, TryGetWorkingArea(), scaling, out WindowGeometry? geometry)
             && geometry is { } restored)
         {
             Width = restored.Width;
@@ -152,14 +158,15 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         if (_habits is null)
             return;
 
+        IHabitService habits = _habits.Value;
         WindowGeometry? geometry = WindowGeometry.Capture(
             WindowState, Width, Height, Position, GetRenderScaling());
 
         if (geometry is null)
             return;
 
-        geometry.Save(_habits);
-        _habits.Flush();
+        geometry.Save(habits);
+        habits.Flush();
     }
 
     /// <summary>读取当前渲染缩放；取不到或值非法时按 1 处理。</summary>
@@ -247,12 +254,18 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     /// <summary>退订槽位事件与本地化事件，释放对槽位管理器和本地化服务的引用。</summary>
     /// <remarks>
     /// 控件树在窗口关闭时由 Avalonia 回收，本方法只负责事件退订；重复调用被 <c>_disposed</c> 挡住，
-    /// 因此不会重复退订，也不会在关闭后继续刷新文案。
+    /// 因此不会重复退订，也不会在关闭后继续刷新文案；首次调用必须发生在 Avalonia UI 线程，
+    /// 由壳插件的停止路径通过 <c>Dispatcher.UIThread.InvokeAsync</c> 切回，其他线程调用时明确抛出。
     /// </remarks>
+    /// <exception cref="InvalidOperationException">在非 UI 线程上首次调用。</exception>
     public void Dispose()
     {
         if (_disposed)
             return;
+
+        if (!Dispatcher.UIThread.CheckAccess())
+            throw new InvalidOperationException(
+                "ShellWindow.Dispose 只能在 Avalonia UI 线程上调用；壳插件停止路径负责切回 UI 线程。");
 
         _disposed = true;
         _localization.LanguageChanged -= OnLanguageChanged;
@@ -314,7 +327,7 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     /// <summary>贡献工具栏、视口、辅助面板与状态栏四个一级槽位。</summary>
     /// <param name="registry">槽位管理器提供的注册面。</param>
     /// <remarks>
-    /// 四个槽位只在窗口构造期各贡献一次；<see cref="ShellModule.Build"/> 用 <see cref="Lazy{T}"/> 缓存窗口，
+    /// 四个槽位只在窗口构造期各贡献一次；<see cref="ShellModule.Module"/> 用 <see cref="Lazy{T}"/> 缓存窗口，
     /// 重复取壳不会重复执行这里，因此不会触发 <c>SlotManager</c> 的重名异常。
     /// </remarks>
     private static void ContributeSlots(IAttachmentRegistry registry)

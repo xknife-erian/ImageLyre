@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Plugins\Modules\ImageLyre.Module.Shell\ImageLyre.Module.Shell.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Localization\ImageLyre.Localization.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Shell.Menus\ImageLyre.Shell.Menus.csproj" />
   </ItemGroup>
 
 </Project>

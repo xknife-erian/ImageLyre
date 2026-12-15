@@ -117,9 +117,9 @@
       {
         "implementation": "ShellModule",
         "target": "IThemeService",
-        "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModule.cs",
-        "callSite": "ShellModule.ResolveThemeService",
-        "reason": "仅桌面 UI 宿主注册的主题服务；菜单点击时解析，T04 收进 context",
+        "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModuleContext.cs",
+        "callSite": "ShellModuleContext.ThemeService",
+        "reason": "仅桌面 UI 宿主注册的主题服务；菜单点击时经 context 属性解析",
         "task": "T04"
       }
     ]
@@ -135,12 +135,6 @@
     }
   ],
   "buildDebt": [
-    {
-      "type": "ShellModule",
-      "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModule.cs",
-      "reason": "UI 型 Module 用 Build 产出窗口；T04 改为 Module 属性单实例，Build 参数当前 M1 不使用",
-      "task": "T04"
-    },
     {
       "type": "PreferencesServiceModule",
       "file": "src/Plugins/Modules/ImageLyre.Module.PreferenceService/PreferencesServiceModule.cs",
@@ -186,14 +180,6 @@
       "contract": "IPerformanceMonitor",
       "reason": "Performance 返回 T；T07 迁移为 Lazy<IPerformanceMonitor>",
       "task": "T07"
-    },
-    {
-      "type": "ShellModuleContext",
-      "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModuleContext.cs",
-      "issue": "module-property-returns-T",
-      "contract": "IHabitService",
-      "reason": "Habits 返回 T 且 catch 未注入降级为 null；T04 移除 catch 并迁移 Lazy<IHabitService>",
-      "task": "T04"
     },
     {
       "type": "PreferencesServiceModule",
@@ -297,19 +283,6 @@
         ],
         "reason": "现有 README 只有既有四节；T07 补插件补充节",
         "task": "T07"
-      },
-      {
-        "plugin": "ImageLyre.Module.Shell",
-        "readme": "src/Plugins/Modules/ImageLyre.Module.Shell/README.md",
-        "missingSections": [
-          "提供什么",
-          "宿主基础设施例外",
-          "释放什么",
-          "测试接缝",
-          "已知缺口"
-        ],
-        "reason": "现有 README 只有既有四节；T04 补插件补充节",
-        "task": "T04"
       },
       {
         "plugin": "ImageLyre.Module.Platform",

@@ -1,15 +1,15 @@
 # UnitTest.ImageLyre.UI.Headless
 
-本工程是第 10 套测试，也是本仓第一套真实 UI 测试：用 `Avalonia.Headless` 在无窗口平台上创建真实的 `ShellWindow`，覆盖标题与「文件」菜单头、菜单 Popup 子项、中英切换与关窗，把壳窗口的装配从只能靠进程冒烟与人工点窗口，变成可重复的进程内断言。
+本工程是第 10 套测试，也是本仓第一套真实 UI 测试：用 `Avalonia.Headless` 在无窗口平台上创建真实的 `ShellWindow`，覆盖标题与「文件」菜单头、菜单 Popup 子项、中英切换与关窗，以及 T04 的多次取壳同实例、无/有 `IHabitService` 建窗、非 UI 线程求值失败、非 UI 线程停止切回 UI 线程释放窗口与 `OnDispose` 不触碰 UI，把壳窗口的装配与停止从只能靠进程冒烟与人工点窗口，变成可重复的进程内断言。
 
 ## 意义
 
-守住 T02/T03 的 UI 自动化边界：壳插件经 `ShellModule.Build()` 交出的确实是 `ShellWindow`，标题取自宿主本地化服务的 `lyre.shell.window.title`，菜单栏能渲染出「文件」顶层；`file.Open()` 后 AtomUI Popup 确实打开并渲染三个子项；切到 `en-US` 后标题与菜单头变为英文，切回 `zh-CN` 后恢复；`Close()` 触发 `Closed`。其中菜单展开与中英切换替代了原先由桌面进程环境变量驱动的两个菜单/语言冒烟钩子；`LYRE_SMOKE_CLOSE_MS` 与 `LYRE_SMOKE_GOVERNANCE` 仍由 QA 冒烟脚本覆盖。
+守住 T02/T03 与 T04 的 UI 自动化边界：壳插件经 `ShellModule.Build()` 交出的确实是同一个 `ShellWindow`，标题取自宿主本地化服务的 `lyre.shell.window.title`，菜单栏能渲染出「文件」顶层；`file.Open()` 后 AtomUI Popup 确实打开并渲染三个子项；切到 `en-US` 后标题与菜单头变为英文，切回 `zh-CN` 后恢复；`Close()` 触发 `Closed`；`ShellModule.StopServiceAsync()` 撤销主题菜单并在 UI 线程释放窗口，`OnDispose` 在后台线程只释放非 UI 句柄。其中菜单展开与中英切换替代了原先由桌面进程环境变量驱动的两个菜单/语言冒烟钩子；`LYRE_SMOKE_CLOSE_MS` 与 `LYRE_SMOKE_GOVERNANCE` 仍由 QA 冒烟脚本覆盖。
 
 ## 边界（不放什么）
 
 - 不放生产代码或业务逻辑：测试只消费现有工程，不为测试把类型改成公开，也不复制壳的布局实现。
-- 不启动完整 HostPlan：headless 会话里 `Application.Current.ApplicationLifetime` 为 `null`，`DesktopStartup.RunAsync` 需要 `IClassicDesktopStyleApplicationLifetime`，且完整 Bootstrap 还需要插件目录与 `release.manifest.json`。本工程用 `ShellModule` 的真实注入（`SlotManager`、`LocalizationService`、`MenuRegistry`、`IIoCManager`）+ `Build()` 取壳，等价于 `MainWindowFactory.BuildShell()` 的取壳调用；**插件扫描与 HostPlan 取壳是登记缺口**，不在这里假装覆盖。
+- 不启动完整 HostPlan：headless 会话里 `Application.Current.ApplicationLifetime` 为 `null`，`DesktopStartup.RunAsync` 需要 `IClassicDesktopStyleApplicationLifetime`，且完整 Bootstrap 还需要插件目录与 `release.manifest.json`。本工程用 `ShellModule` 的真实注入（`IModulesManager`、`SlotManager`、`LocalizationService`、`MenuRegistry`、`IIoCManager`，其中模块管理器可按用例提供 `IHabitService`）+ `Build()` 取壳，等价于宿主启动与 `MainWindowFactory.BuildShell()` 的取壳调用；**插件扫描与 HostPlan 取壳是登记缺口**，不在这里假装覆盖。
 - 不引入 `Avalonia.Headless.XUnit`：它编译依赖 `xunit.v3.extensibility.core 3.2.2`，与仓内 xunit.v3 4.0.3 在 discovery 阶段抛 `MissingMethodException`；本工程只用 `Avalonia.Headless` 12.2.0 + `HeadlessUnitTestSession` + 普通 `[Fact]`（T01 实测结论，见 `PLAN-0005`）。
 - 不覆盖关窗延时与治理面板：`LYRE_SMOKE_CLOSE_MS` 与 `LYRE_SMOKE_GOVERNANCE` 仍由 `scripts/qa` 的冒烟脚本驱动真实进程；治理面板自动化另立任务。
 - 不做截图、像素或渲染性能断言：`UseHeadlessDrawing=true`，只断言控件树与文案。
