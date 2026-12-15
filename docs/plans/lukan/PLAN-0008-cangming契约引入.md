@@ -2,7 +2,8 @@
 
 | 版本 | 日期 | 状态 | 作者 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| 0.1 | 2026-12-15 | 待评审 | lukan | 按价值与依赖排出 cangming Platform/Shell 契约的引入顺序；先命令与快捷键，再长任务与反馈，再文件/凭据、输出/诊断、平台安全；契约抄录、不引 cangming 包；新状态流用 `IObservable` |
+| 0.1 | 2026-12-15 | 历史 | lukan | 按价值与依赖排出 cangming Platform/Shell 契约的引入顺序；先命令与快捷键，再长任务与反馈，再文件/凭据、输出/诊断、平台安全；契约抄录、不引 cangming 包；新状态流用 `IObservable` |
+| 0.2 | 2026-12-15 | 待评审 | lukan | 按插件形态统一原则补实现形态：命令/键表/上下文键优先做成模块契约，Shell/Feature 用 Require+Use 消费；IoC 只作登记例外；补充 DisplayName 本地化、System.Reactive、IHotkeyManager 与 IMenuRegistry 的前置决策 |
 
 ## 1 目标
 
@@ -107,3 +108,34 @@
 若想先拿到最直接的体验收益，可以先做 **T06 文件对话框 + 凭据**：它能立刻补 Preference 里的路径手输和密码不落 TOML 两个缺口，随后再回到 P1。
 
 P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和可调布局落地后另立计划。
+## 8 0.2 补充：实现形态与前置决策
+
+`PLAN-0009` 确立了「默认依赖走模块契约、`ISupportUsingIoC`/`ISupportUsingPlugin` 只作例外」后，本计划的 P1 不能只写“契约抄录 + 实现”，实现形态也要先定：
+
+### 8.1 实现形态
+
+- 契约放 `ImageLyre.Shell.Contracts/Commands` 与 `/Keybinding`；不引 Avalonia/AtomUI；
+- `ICommandRegistry`、`IKeybindingMap`、`IContextKeyService` 各由一个插件模块提供（一个模块对外提供一个模块契约；`IKeybindingMap` 可硬依赖 `ICommandRegistry` 以装载默认绑定）；
+- Shell 与各 Feature 通过 `DeclareDependencies` 的 `Require/Optional` + context `Use/UseOptional` 消费，不通过 `IIoCManager.Resolve` 取这些模块契约；
+- 菜单迁移到 `CommandId` 前，先确认 `IMenuRegistry` 是否仍为宿主服务/IoC 例外（见 `PLAN-0009` T02b）；在此之前只做脚本/菜单项的 `CommandId` 预留，不改壳菜单取 `IMenuRegistry` 的方式；
+- `IHotkeyManager` 是 Avalonia 输入适配，先登记为宿主 UI 服务例外或独立 UI 模块，二者选一，不悄悄用 IoC 绕过；
+- `IPluginManager` 只用于已有清单扫描（Preference）、不用于解析命令/键表。
+
+### 8.2 前置决策
+
+| 编号 | 问题 | 建议 |
+| :--- | :--- | :--- |
+| D1 | `CommandDescriptor.DisplayName` 是否承担本地化 | 保留 cangming 的字符串字段；菜单显示仍用 `MenuItemDefinition.TitleKey`，命令名先作诊断/命令面板显示；若需运行时切换，另存 `TitleKey` 或重注册，不在 T01 擅自改契约形状 |
+| D2 | 是否在 Shell 契约工程引 `System.Reactive` | `AvailableCommandsChanged`/`KeybindingsChanged` 使用 `IObservable<Unit>`；同意只在 `ImageLyre.Shell.Contracts` 引入，基础 `ImageLyre.Contracts` 保持无 Rx；版本集中到 `Directory.Packages.props` |
+| D3 | `IHotkeyManager` 的位置 | 先作为 UI 宿主适配（登记 IoC 例外）；等窗口输入抽象稳定后再评估是否做成模块，不为了统一强塞进模块 |
+| D4 | `IMenuRegistry` 是否模块化 | 由 `PLAN-0009` T02b 决定；PLAN-0008 的壳菜单 CommandId 迁移排在该结论之后 |
+| D5 | 命令/键表/上下文键的模块边界 | 三个模块或一个组合模块？优先一契约一模块，避免一个模块对外多套契约；实现可从 cangming InMemory 抄起，但状态/生命周期需 TDD 锁定 |
+
+### 8.3 对任务的影响
+
+- **T01** 仍可先做契约，依赖 D2 的结论；契约层不引入 Avalonia；
+- **T02** 改为先交付命令注册表、键表、上下文键三个实现模块及 TDD，再由独立任务迁壳/Feature 菜单；
+- **T03** 的 `ISupportUsingIoC`/`IHotkeyManager` 位置按 D3 登记，不把 IoC 作为默认路径；
+- **T04–T07** 的忙/通知/文件/凭据同样按“能模块化就模块化、UI 适配才用 IoC 例外”执行。
+
+这节先作为评审补充；确认 D1–D5 后再把对应任务改写进 §4。
