@@ -2,7 +2,7 @@
 
 ## 意义
 
-本工程承载**与界面无关**的插件契约：服务接口、命令与结果的 DTO、状态流。它是插件之间唯一的公共面，也是 CLI 宿主与后台批处理不必触碰 UI 程序集的原因——凡是能用 `ILocalizationService` 这样不含界面类型的方式表达的能力，都归这里。M1 阶段自有的两个本地化接口之外，另**抄录**了 `IPlatformCapabilities` 与 `IPerformanceMonitor` 两个架构级契约（`Platform/` 与 `Diagnostics/` 目录）：上游 cangming 的契约库尚不成熟，引用依赖会让本仓无法就地改签名，因此复制进来按本产品口径裁剪与演进；`Governance/` 目录承载 G2 的只读治理快照、依赖节点、诊断与受限状态，消费方同时包含桌面壳、Feature 与无界面 CLI，因此不能放进只服务壳的 `ImageLyre.Shell.Contracts`；`Preferences/` 目录承载首选项契约（`IPreferencesService`、`IPreferenceModifier`、`IPaletteOrientedPreferencesService`、`IPreferenceManifest`、`PreferencePaletteParams` 族等），按「先搬后修」自上游 `Rays.Core.Preferences` 抄录并去掉 `IService`、静态保存模式等宿主耦合；域模型留在 `ImageLyre.Domains`。
+本工程承载**与界面无关**的插件契约：服务接口、命令与结果的 DTO、状态流。它是插件之间唯一的公共面，也是 CLI 宿主与后台批处理不必触碰 UI 程序集的原因——凡是能用 `ILocalizationService` 这样不含界面类型的方式表达的能力，都归这里。M1 阶段自有的两个本地化接口之外，另**抄录**了 `IPlatformCapabilities` 与 `IPerformanceMonitor` 两个架构级契约（`Platform/` 与 `Diagnostics/` 目录）：上游 cangming 的契约库尚不成熟，引用依赖会让本仓无法就地改签名，因此复制进来按本产品口径裁剪与演进；`Governance/` 目录承载 G2 的只读治理快照、依赖节点、诊断与受限状态，消费方同时包含桌面壳、Feature 与无界面 CLI，因此不能放进只服务壳的 `ImageLyre.Shell.Contracts`；`Preferences/` 目录承载首选项契约（`IPreferencesService`、`IPreferenceModifier`、`IPaletteOrientedPreferencesService`、`IPreferenceManifest`、`PreferencePaletteParams` 族等），按「先搬后修」自上游 `Rays.Core.Preferences` 抄录并去掉 `IService`、静态保存模式等宿主耦合；`Habits/` 目录承载用户习惯契约（`IHabitService`），键复用 `PreferenceKey` 但数据独立落在 `%LOCALAPPDATA%/ImageLyre/habits.toml`，由 `ImageLyre.Module.HabitService` 实现；域模型留在 `ImageLyre.Domains`。
 
 ## 边界（不放什么）
 
@@ -11,6 +11,7 @@
 - 不放机制包类型：不引用 `Cangming.PicoPlugins` 与 `Cangming.Toolkit`，附着物词汇在 `ImageLyre.Shell.Attachments`；
 - 不放会变的数据模型：领域对象在 `ImageLyre.Domains`，本工程的契约只增不改；
 - 不放首选项实现与首选项界面：`Preferences/` 只声明服务接口、默认记录、来源与选项板元数据，`DefaultPreferencesService` 与 TOML 读写落在 `src/Plugins/Modules/ImageLyre.Module.PreferenceService`，窗口与编辑器留给后续的界面插件；选项板参数只描述「用什么控件、标题是什么、边界是多少」，不含控件类型，也不含密码——明文 TOML 不存密码，密码走凭据服务；
+- 不放习惯实现与持久化：`Habits/` 只声明 `IHabitService`，`DefaultHabitService` 与 `habits.toml` 读写落在 `src/Plugins/Modules/ImageLyre.Module.HabitService`；习惯不设默认记录、不发事件、不做逐键迁移，损坏文件由实现改名留档后从空状态开始；
 - 不放治理实现：`Governance/` 只声明不可变 DTO、接口与诊断码，`PluginGovernance`、诊断 sink 实现与清单读取器落在 `src/Infrastructure/ImageLyre.Governance`；治理快照的集合只读，读取允许任意线程，消费方不得原地修改。
 - 不自造一次性契约：早先的 `ImageLyre.Contracts.Demo`（`IClock`、`IGreeter`）已取消——那种接口在 M1 结束后没人维护，还要在验收里专门删除，等于用一个必然废弃的接口去验证一个长期机制；现在这两个契约是长期能力，会随产品一起长；
 - 不引用 cangming 的契约包：契约以源码抄录而不是包引用，因为抄录后本仓要能不断优化升级，包引用会把契约的演进权交回上游；`Cangming.Shell`、`Cangming.Platform` 的实现包更一律不进。

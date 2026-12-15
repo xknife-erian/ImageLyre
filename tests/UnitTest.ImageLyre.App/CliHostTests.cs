@@ -89,7 +89,7 @@ public sealed class CliHostTests
         text.Should().Contain("状态: Failed");
         text.Should().Contain("状态: Running");
         text.Should().Contain("Feature: 否");
-        text.Should().Contain("共 5 个插件，其中 Feature 0 个");
+        text.Should().Contain("共 6 个插件，其中 Feature 0 个");
         text.Should().NotContain("HasUiRoute");
         error.ToString().Should().Contain("HasUiRoute=False");
         error.ToString().Should().Contain("能力插件 2 个");
@@ -115,7 +115,7 @@ public sealed class CliHostTests
         root.GetProperty("warnings").GetArrayLength().Should().Be(0);
         root.GetProperty("error").ValueKind.Should().Be(JsonValueKind.Null);
         JsonElement data = root.GetProperty("data");
-        data.GetProperty("plugins").GetArrayLength().Should().Be(8);
+        data.GetProperty("plugins").GetArrayLength().Should().Be(9);
         data.GetProperty("restricted").GetProperty("isRestricted").GetBoolean().Should().BeFalse();
         data.GetProperty("capturedAt").GetString().Should().NotBeNullOrWhiteSpace();
     }

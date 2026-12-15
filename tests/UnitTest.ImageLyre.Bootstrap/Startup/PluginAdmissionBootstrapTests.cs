@@ -12,14 +12,14 @@ namespace ImageLyre.Bootstrap.Tests.Startup;
 
 /// <summary>用真实 App 进程守住文件准入：干净作用域、禁用跨重启、恢复、损坏状态策略与非法环境变量。</summary>
 /// <remarks>
-/// 本类不直接构造 Bootstrap Host，而是运行已构建的 <c>ImageLyre.App.exe --plugins</c>；这样五个真实插件、
+/// 本类不直接构造 Bootstrap Host，而是运行已构建的 <c>ImageLyre.App.exe --plugins</c>；这样六个真实插件、
 /// 真实扫描前缀和真实状态文件都在同一进程里走一遍，避免测试替身把准入过滤测成假通过。
 /// </remarks>
 public sealed class PluginAdmissionBootstrapTests
 {
     private const string PluginId = "lyre.test.broken";
 
-    [Fact(DisplayName = "1.干净用户目录下准入初始化不写 state/installed，五个插件照常启动")]
+    [Fact(DisplayName = "1.干净用户目录下准入初始化不写 state/installed，六个插件照常启动")]
     public async Task Test001()
     {
         using var scope = new AdmissionScope();
@@ -27,7 +27,7 @@ public sealed class PluginAdmissionBootstrapTests
         AppRun run = await RunPluginsAsync(scope, "FailStartup");
 
         run.ExitCode.Should().Be(0, run.AllOutput);
-        ParsePluginCount(run).Should().Be(5);
+        ParsePluginCount(run).Should().Be(6);
         Directory.Exists(scope.StateRoot).Should().BeFalse("纯启动不得创建 state");
         Directory.Exists(scope.InstalledRoot).Should().BeFalse("纯启动不得创建 installed");
         Directory.Exists(Path.Combine(scope.PluginRoot, "scan-cache")).Should().BeTrue("启动仍应生成 scan-cache");
@@ -47,7 +47,7 @@ public sealed class PluginAdmissionBootstrapTests
         AppRun run = await RunPluginsAsync(scope, "FailStartup");
 
         run.ExitCode.Should().Be(0, run.AllOutput);
-        ParsePluginCount(run).Should().Be(4);
+        ParsePluginCount(run).Should().Be(5);
         run.StandardOutput.Should().NotContain(PluginId);
         Directory.Exists(scope.InstalledRoot).Should().BeFalse();
     }
@@ -63,7 +63,7 @@ public sealed class PluginAdmissionBootstrapTests
         denied.Outcome.Should().Be(AdmissionWriteOutcome.Success, denied.Message);
         AppRun deniedRun = await RunPluginsAsync(scope, "FailStartup");
         deniedRun.ExitCode.Should().Be(0, deniedRun.AllOutput);
-        ParsePluginCount(deniedRun).Should().Be(4);
+        ParsePluginCount(deniedRun).Should().Be(5);
         deniedRun.StandardOutput.Should().NotContain(PluginId);
 
         FilePluginAdmissionPolicy reopened = await CreatePolicyAsync(scope);
@@ -73,7 +73,7 @@ public sealed class PluginAdmissionBootstrapTests
         allowed.Outcome.Should().Be(AdmissionWriteOutcome.Success, allowed.Message);
         AppRun run = await RunPluginsAsync(scope, "FailStartup");
         run.ExitCode.Should().Be(0, run.AllOutput);
-        ParsePluginCount(run).Should().Be(5);
+        ParsePluginCount(run).Should().Be(6);
         run.StandardOutput.Should().Contain(PluginId);
     }
 
@@ -89,7 +89,7 @@ public sealed class PluginAdmissionBootstrapTests
 
         AppRun allowed = await RunPluginsAsync(scope, "AllowAll");
         allowed.ExitCode.Should().Be(0, allowed.AllOutput);
-        ParsePluginCount(allowed).Should().Be(5);
+        ParsePluginCount(allowed).Should().Be(6);
 
         AppRun denied = await RunPluginsAsync(scope, "DenyAll");
         denied.ExitCode.Should().Be(0, denied.AllOutput);
