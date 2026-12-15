@@ -4,7 +4,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 0.1 | 2026-12-15 | 历史 | lukan | 按价值与依赖排出 cangming Platform/Shell 契约的引入顺序；先命令与快捷键，再长任务与反馈，再文件/凭据、输出/诊断、平台安全；契约抄录、不引 cangming 包；新状态流用 `IObservable` |
 | 0.2 | 2026-12-15 | 历史 | lukan | 按插件形态统一原则补实现形态：命令/键表/上下文键优先做成模块契约，Shell/Feature 用 Require+Use 消费；IoC 只作登记例外；补充 DisplayName 本地化、System.Reactive、IHotkeyManager 与 IMenuRegistry 的前置决策 |
-| 0.3 | 2026-12-15 | 待评审 | lukan | 首个单项 `ICommandRegistry` 分析完成（`docs/analyses/lukan/2026-12-15-ICommandRegistry引入分析.md`）：发现 cangming InMemory 不解析 When/不订阅上下文键；待设计决策后再写实施计划 |
+| 0.3 | 2026-12-15 | 历史 | lukan | 首个单项 `ICommandRegistry` 分析完成（`docs/analyses/lukan/2026-12-15-ICommandRegistry引入分析.md`）：发现 cangming InMemory 不解析 When/不订阅上下文键；待设计决策后再写实施计划 |
+| 0.4 | 2026-12-15 | 待评审 | lukan | `ICommandRegistry` 设计落地：DESIGN-0006（核心契约进基础 Contracts、IObservable 自有载荷无 Rx、命令/上下文键各自为 Module、When 实现、Undo/Redo 边界）；下一步实施计划 |
 
 ## 1 目标
 
@@ -151,3 +152,15 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 - 命令/键表/上下文键按一契约一模块，不通过 IoC；`IContextKeyService` 是否 Required/Optional 留设计阶段定。
 
 下一步：写 `ICommandRegistry` 设计文档，确定分析 §7 的 8 个决策后再写实施计划。
+## 10 ICommandRegistry 设计
+
+设计已落：[DESIGN-0006 命令注册表与上下文键](design/lukan/DESIGN-0006-命令注册表与上下文键.md) 0.1 待评审。核心决策：
+
+- 命令核心契约（`ICommandRegistry`、`CommandDescriptor`、`CommandResult`、`IContextKeyService`、`KeyCombination` 数据）放 `ImageLyre.Contracts`，UI 无关；
+- 基础契约不引 `System.Reactive`，`IObservable<T>` 使用 ImageLyre 自己的变更载荷（`CommandRegistryChange`/`ContextKeyChanged`）；
+- 命令/上下文键各自为 Module（`ImageLyre.Module.Commands`、`ImageLyre.Module.ContextKeys`），默认模块契约、无 IoC/Plugin 注入；
+- 第一期实现 `When` 求值与上下文键订阅；`CanExecutePredicate` 只在查询时求值，不承诺任意 predicate 自动通知；
+- `ICommandRegistry` 不持有 Undo/Redo 历史；带 `CommandId` 的历史条目必须在注册表中可解析，文档内部条目可无命令身份；
+- 菜单 `IMenuRegistry` 按 ADR-0010 保持宿主基础设施 IoC 例外；菜单/快捷键集成不在本设计内。
+
+DESIGN-0006 §11 还有 5 个待评审项（TitleKey、When 字面子集、变更载荷粒度、Undo 宽松规则、基础契约归属）；评审后再写实施计划。
