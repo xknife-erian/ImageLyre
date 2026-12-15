@@ -2,14 +2,15 @@
 
 ## 用途
 
-仓库内可复跑的 QA 入口：三份静态检查脚本、两份冒烟脚本、两份主题截图/采样脚本与一份系统明暗跟随脚本。静态脚本只读、不修改文件；冒烟脚本会启动实际宿主；`theme-capture` 会启动主程序并截一张终态图；`theme-follow` 会临时切换当前用户系统明暗并恢复。每项结果打印 `PASS`/`FAIL`/`NOT-COVERED` 并给出原因，任一项失败时退出码为 1；`verify-theme`/`theme-visual` 的脚本自身错误为 2，`theme-capture` 的人工退路为 3。所有脚本都从 `$PSScriptRoot` 反推仓库根，不依赖当前工作目录，也不写死盘符。
+仓库内可复跑的 QA 入口：四份静态检查脚本、两份冒烟脚本、两份主题截图/采样脚本与一份系统明暗跟随脚本。静态脚本只读、不修改文件；冒烟脚本会启动实际宿主；`theme-capture` 会启动主程序并截一张终态图；`theme-follow` 会临时切换当前用户系统明暗并恢复。每项结果打印 `PASS`/`FAIL`/`NOT-COVERED` 并给出原因，任一项失败时退出码为 1；`verify-theme`/`theme-visual` 的脚本自身错误为 2，`theme-capture` 的人工退路为 3。所有脚本都从 `$PSScriptRoot` 反推仓库根，不依赖当前工作目录，也不写死盘符。
 
-## 八份脚本的分工
+## 九份脚本的分工
 
 | 脚本 | 作用 | 关键断言 / 输出 |
 | :--- | :--- | :--- |
 | `verify-m1.ps1` | M1 七类静态检查 | 引用方向、机制层词表、通配引用计数、工程 README、平台专属符号、壳契约纯度、Bootstrap 无 UI 引用 |
 | `verify-theme.ps1` | Lyre Lab 主题边界静态检查 | 主题 Token 白名单、壳颜色字面量、非壳插件主题切换 API；`-SelfTest` 验证误报/漏报 |
+| `verify-plugins.ps1` | 插件形态门禁骨架 | IoC/Plugin 白名单（实现类型 + 目标 + 文件/调用点）、Build/上下文/属性/README 债务基线、README 必备节；`-Strict` 将已登记债务升级为失败；`-SelfTest` 验证误报/漏报 |
 | `smoke-m1.ps1` | M1 回归与 Feature 注册 | 无界面 `--plugins` 的 Feature 0、About 与 Plugins 注册、桌面 2 个 Feature；菜单展开与中英切换由 `tests/UnitTest.ImageLyre.UI.Headless` 的 headless 测试覆盖 |
 | `verify-g2.ps1` | G2 治理静态检查 | 治理契约纯度、治理工程依赖、三份 schema、发行清单与分发项、命令 Id 唯一、面板工程 README/边界 |
 | `smoke-g2.ps1` | G2 治理 CLI 与受限模式 | `plugins`/`platform` JSON、`plugins --text`、治理钩子、临时移出 Platform.dll 的受限与恢复 |
@@ -17,7 +18,7 @@
 | `theme-visual.ps1` | 按采样 JSON 验图 | 18 点相对坐标、±通道容差/邻域、对比度阈值；输出 PASS/FAIL/NOT-COVERED 汇总 |
 | `theme-follow.ps1` | 运行时系统明暗跟随 | 临时切换 `AppsUseLightTheme` 并广播，截 before/after、比像素、查 `theme.commit`，finally 恢复注册表 |
 
-四份旧脚本保持原分工；`verify-theme` 守卫主题边界，`theme-capture`/`theme-visual` 只做截图与验图，不重复 M1/G2 检查。`verify-m1`、`verify-theme` 与 `verify-g2` 都不改文件。`smoke-m1` 与 `smoke-g2` 的桌面启动统一显式传 `--dev`，走进程内启动画面；CLI 命令保持原参数。`smoke-g2` 的受限用例是唯一会临时改名的步骤：把输出目录里的 `ImageLyre.Module.Platform.dll` 改名为 `.bak`，在 `finally` 中恢复；恢复失败同样写 `FAIL` 并以 1 退出。
+四份旧脚本保持原分工；`verify-theme` 守卫主题边界，`verify-plugins` 守卫插件形态，`theme-capture`/`theme-visual` 只做截图与验图，不重复 M1/G2 检查。`verify-m1`、`verify-theme`、`verify-g2` 与 `verify-plugins` 都不改文件。`verify-plugins` 只读 `src/Plugins` 与 `scripts/qa/verify-plugins-rules.json`，不重复 `verify-m1` 的引用方向检查。`smoke-m1` 与 `smoke-g2` 的桌面启动统一显式传 `--dev`，走进程内启动画面；CLI 命令保持原参数。`smoke-g2` 的受限用例是唯一会临时改名的步骤：把输出目录里的 `ImageLyre.Module.Platform.dll` 改名为 `.bak`，在 `finally` 中恢复；恢复失败同样写 `FAIL` 并以 1 退出。
 
 ## 运行顺序与前置
 
@@ -28,6 +29,7 @@ dotnet build src/ImageLyre.slnx --nologo
 
 pwsh scripts/qa/verify-m1.ps1
 pwsh scripts/qa/verify-theme.ps1
+pwsh scripts/qa/verify-plugins.ps1
 pwsh scripts/qa/theme-capture.ps1 -OutDir artifacts/theme-t07 -Appearance Dark
 pwsh scripts/qa/theme-capture.ps1 -OutDir artifacts/theme-t07 -Appearance Light
 pwsh scripts/qa/theme-visual.ps1 -FramesDir artifacts/theme-t07
@@ -58,6 +60,17 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 3. **插件主题 API 黑名单**：扫描 `src/Plugins` 下除 `ImageLyre.Module.Shell` 外的插件源码，禁止 `WithInitialTheme`、`ApplyAsync`、`ApplyThemeAsync`、`Inherit=false`、`IAtomUIThemeService` 与 `IThemeManager` 的 `Apply*` 切换成员；`SharedTokenResource`、`ThemeConfigProvider` 与 `UseAntDesign` 取值包提及不受影响。只读 `IThemeManager` 类型本身不判违规，切换调用才判。
 
 `-SelfTest` 在系统临时目录构造最小文件，对三条检查各放一个违规与一个合法样例，断言违规被报、合法不报；自测失败退出 2，不触碰仓库文件。
+
+## 插件形态门禁（verify-plugins）
+
+白名单、债务与 README 字段是 `scripts/qa/verify-plugins-rules.json` 的可执行数据，不是埋在脚本里的数组；JSON 的 `source` 字段标明同源于 `PLAN-0009` T03 与 `DESIGN-0005` §3.2、§3.3、§6。设计或计划变化时同步 JSON、`verify-plugins.ps1` 与本文件。
+
+1. **IoC/Plugin 白名单**：扫描 `src/Plugins` 下 `ISupportUsingIoC`/`ISupportUsingPlugin` 实现类型、每个 `Resolve<T>` 目标与 `IPluginManager.Plugins` 扫描点，按实现类型 + 允许目标类型/文件/调用点登记。`Resolve<T>` 目标必须限于宿主基础设施固定例外（`ILocalizationService`、`IMenuRegistry`、`IPluginGovernance`、`IThemeService`）；当前 10 处 `Resolve`、4 个 `ISupportUsingIoC` 实现与 `PreferencesServiceModule` 的 1 个扫描点在基线内。新增未登记实现、目标、扫描点，或已登记插件内新增 `Resolve<模块契约>`，都 FAIL。
+2. **Build 覆盖/债务**：扫描产品 Module 的 `Build(params object[] args)` 覆盖；当前 Shell/PreferenceService/HabitService 3 处登记为已知债务，JSON 写归属 T04/T05/T06 与原因；未登记 Build 覆盖 FAIL。
+3. **上下文/属性形态**：扫描 context 的 `Use`/`UseOptional` 与 Module 是否 `UseContext`；当前 5 处模块契约属性返回 `T`、2 处 Module 无 context 登记为债务（归属 T04–T07）；新增未登记偏差 FAIL。不要求必须有 `OnStop`/`OnDispose`。
+4. **README 必备节**：按 `DESIGN-0005` 的既有四节 + 插件补充节（提供什么、宿主基础设施例外、释放什么、测试接缝、已知缺口）并集检查产品插件 README；当前 8 个产品插件共 40 个缺节登记为债务，不因历史欠账直接 FAIL；新增或未登记插件缺节 FAIL。
+
+默认（非 `-Strict`）只把已登记债务报为 warning，当前仓库应 PASS；`-Strict` 在债务非 0 时退出 1，供 T08 升级判断。`-SelfTest` 在系统临时目录构造合法样本与未登记 IoC 目标/实现、未登记 Build、未登记上下文属性或 Module 无 context、新增插件 README 缺节等违规，另断言 `Module.Broken` 与 `tests` 夹具不误报、已登记债务只报 warning、`-Strict` 会升级；自测失败退出 2。退出码：`0` 无 FAIL 且未触发 Strict；`1` 有 FAIL 或 Strict 下债务非 0；`2` 脚本自身错误、缺配置或自测失败。脚本不检查插件间引用方向（`verify-m1` 已有）、动态生命周期、槽位/本地化源移除。
 
 ## 主题截图与采样（theme-capture / theme-visual）
 
@@ -105,6 +118,7 @@ T01b 已把「视图」菜单接进主题：基础段与暗色条件段各写 `M
 - 退出码 `0`：所有项 PASS。
 - 退出码 `1`：至少一项 FAIL，或旧脚本执行异常；`verify-theme` 的违规、`theme-visual` 的 FAIL、`theme-follow` 未跟随/新增 `theme.commit` 也走 1。
 - 退出码 `2`：`verify-theme`/`theme-visual` 的脚本自身错误或自测失败，或 `theme-capture`/`theme-follow` 的前置错误；不会把违规误报成脚本错误。
+- `verify-plugins`：默认仅未登记偏差退出 `1`，已登记债务报 warning 并退出 `0`；`-Strict` 下债务非 0 也退出 `1`；规则缺失、脚本错误或自测失败退出 `2`。
 - 退出码 `3`：`theme-capture` 的人工退路（非 Windows、找不到窗体、PrintWindow 失败/全黑），或 `theme-follow` 的注册表不可读/不可写/恢复失败/广播失败；此时必须按打印步骤手工处理，不能拿旧 PNG 冒充。
 - `smoke-g2` 的受限用例无论断言是否失败都先恢复 Platform.dll；恢复后额外用 `--plugins` 断言 `lyre.capability.platform` 仍可见。
 - `verify-g2` 的命令 Id 用正则近似扫描源码中的 `CommandId:`/`CommandId=` 字面量；重复或缺少 `lyre.plugins.refresh`、`lyre.help.about` 都失败。
@@ -112,4 +126,4 @@ T01b 已把「视图」菜单接进主题：基础段与暗色条件段各写 `M
 
 ## 边界变化时改哪份文档
 
-先改对应计划的检查项与 `DESIGN-0001` 的检查口径；主题边界先改 `DESIGN-0003` §4.4/§5.1–§5.3/§6.5/§9 与 `PLAN-0003` T06，再改 `theme-token-allowlist.json`、`verify-theme.ps1` 头注释与检查函数；主题截图/采样先改 `PLAN-0003` T07 与 `theme-sampling.json` 的采样点/期望，再改 `theme-capture.ps1`、`theme-visual.ps1`、`theme-visual-rules.json`；系统跟随先改 `PLAN-0006` T04 与 `theme-follow.ps1`，最后改本文件。脚本只做验证，不在脚本里修补产品代码。不要写死仓库盘符或当前目录。
+先改对应计划的检查项与 `DESIGN-0001` 的检查口径；主题边界先改 `DESIGN-0003` §4.4/§5.1–§5.3/§6.5/§9 与 `PLAN-0003` T06，再改 `theme-token-allowlist.json`、`verify-theme.ps1` 头注释与检查函数；插件形态先改 `PLAN-0009` T03/T04–T08 与 `DESIGN-0005` §3.2/§3.3/§6，再改 `verify-plugins-rules.json`、`verify-plugins.ps1` 与本文件；主题截图/采样先改 `PLAN-0003` T07 与 `theme-sampling.json` 的采样点/期望，再改 `theme-capture.ps1`、`theme-visual.ps1`、`theme-visual-rules.json`；系统跟随先改 `PLAN-0006` T04 与 `theme-follow.ps1`，最后改本文件。脚本只做验证，不在脚本里修补产品代码。不要写死仓库盘符或当前目录。

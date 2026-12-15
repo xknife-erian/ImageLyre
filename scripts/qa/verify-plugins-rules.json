@@ -1,0 +1,368 @@
+{
+  "source": "PLAN-0009 §2/§3/§4 T03 与 DESIGN-0005 §3.2、§3.3、§6；本文件是插件形态门禁的可执行基线，设计或计划变化时同步本文件、verify-plugins.ps1 与 scripts/qa/README.md。ioc/pluginScans 是合法例外白名单，buildDebt/contextDebt/readmeDebt 是带归属任务的已知债务。",
+  "hostServices": [
+    "ILocalizationService",
+    "IMenuRegistry",
+    "IPluginGovernance",
+    "IThemeService"
+  ],
+  "excludedPlugins": [
+    {
+      "type": "BrokenModule",
+      "project": "src/Plugins/Modules/ImageLyre.Module.Broken",
+      "reason": "故障样本构造即抛，不入模板与门禁（PLAN-0009 §3）",
+      "task": "T01"
+    }
+  ],
+  "ioc": {
+    "implementations": [
+      {
+        "type": "AboutFeature",
+        "file": "src/Plugins/Features/ImageLyre.Feature.About/AboutFeature.cs",
+        "reason": "实现 ISupportUsingIoC，只经 context 解析宿主服务",
+        "task": "T07"
+      },
+      {
+        "type": "PluginsFeature",
+        "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeature.cs",
+        "reason": "实现 ISupportUsingIoC，只经 context 解析宿主服务",
+        "task": "T07"
+      },
+      {
+        "type": "PreferenceFeature",
+        "file": "src/Plugins/Features/ImageLyre.Feature.Preference/PreferenceFeature.cs",
+        "reason": "实现 ISupportUsingIoC，只经 context 解析宿主服务",
+        "task": "T07"
+      },
+      {
+        "type": "ShellModule",
+        "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModule.cs",
+        "reason": "实现 ISupportUsingIoC；主题服务取用围栏待 T04 收进 context",
+        "task": "T04"
+      }
+    ],
+    "calls": [
+      {
+        "implementation": "AboutFeature",
+        "target": "ILocalizationService",
+        "file": "src/Plugins/Features/ImageLyre.Feature.About/AboutFeatureContext.cs",
+        "callSite": "AboutFeatureContext.Localization",
+        "reason": "宿主本地化服务；强类型 context 属性解析",
+        "task": "T07"
+      },
+      {
+        "implementation": "AboutFeature",
+        "target": "IMenuRegistry",
+        "file": "src/Plugins/Features/ImageLyre.Feature.About/AboutFeatureContext.cs",
+        "callSite": "AboutFeatureContext.Menus",
+        "reason": "宿主菜单注册表；强类型 context 属性解析",
+        "task": "T07"
+      },
+      {
+        "implementation": "PluginsFeature",
+        "target": "IPluginGovernance",
+        "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
+        "callSite": "PluginsFeatureContext.Governance",
+        "reason": "宿主只读治理快照；强类型 context 属性解析",
+        "task": "T07"
+      },
+      {
+        "implementation": "PluginsFeature",
+        "target": "ILocalizationService",
+        "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
+        "callSite": "PluginsFeatureContext.Localization",
+        "reason": "宿主本地化服务；强类型 context 属性解析",
+        "task": "T07"
+      },
+      {
+        "implementation": "PluginsFeature",
+        "target": "IMenuRegistry",
+        "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
+        "callSite": "PluginsFeatureContext.Menus",
+        "reason": "宿主菜单注册表；强类型 context 属性解析",
+        "task": "T07"
+      },
+      {
+        "implementation": "PreferenceFeature",
+        "target": "ILocalizationService",
+        "file": "src/Plugins/Features/ImageLyre.Feature.Preference/PreferenceFeatureContext.cs",
+        "callSite": "PreferenceFeatureContext.Localization",
+        "reason": "宿主本地化服务；强类型 context 属性解析",
+        "task": "T07"
+      },
+      {
+        "implementation": "PreferenceFeature",
+        "target": "IMenuRegistry",
+        "file": "src/Plugins/Features/ImageLyre.Feature.Preference/PreferenceFeatureContext.cs",
+        "callSite": "PreferenceFeatureContext.Menus",
+        "reason": "宿主菜单注册表；强类型 context 属性解析",
+        "task": "T07"
+      },
+      {
+        "implementation": "ShellModule",
+        "target": "ILocalizationService",
+        "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModuleContext.cs",
+        "callSite": "ShellModuleContext.Localization",
+        "reason": "宿主本地化服务；强类型 context 属性解析",
+        "task": "T04"
+      },
+      {
+        "implementation": "ShellModule",
+        "target": "IMenuRegistry",
+        "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModuleContext.cs",
+        "callSite": "ShellModuleContext.Menus",
+        "reason": "宿主菜单注册表；强类型 context 属性解析",
+        "task": "T04"
+      },
+      {
+        "implementation": "ShellModule",
+        "target": "IThemeService",
+        "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModule.cs",
+        "callSite": "ShellModule.ResolveThemeService",
+        "reason": "仅桌面 UI 宿主注册的主题服务；菜单点击时解析，T04 收进 context",
+        "task": "T04"
+      }
+    ]
+  },
+  "pluginScans": [
+    {
+      "implementation": "PreferencesServiceModule",
+      "file": "src/Plugins/Modules/ImageLyre.Module.PreferenceService/PreferencesServiceModule.cs",
+      "member": "IPluginManager.Plugins",
+      "callSite": "PreferencesServiceModule.Build",
+      "reason": "默认首选项清单扫描，只读 IPreferenceManifest 契约成员；T05 保留并登记",
+      "task": "T05"
+    }
+  ],
+  "buildDebt": [
+    {
+      "type": "ShellModule",
+      "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModule.cs",
+      "reason": "UI 型 Module 用 Build 产出窗口；T04 改为 Module 属性单实例，Build 参数当前 M1 不使用",
+      "task": "T04"
+    },
+    {
+      "type": "PreferencesServiceModule",
+      "file": "src/Plugins/Modules/ImageLyre.Module.PreferenceService/PreferencesServiceModule.cs",
+      "reason": "Build 实参是测试路径通道；T05 移除并改 context/测试接缝",
+      "task": "T05"
+    },
+    {
+      "type": "HabitServiceModule",
+      "file": "src/Plugins/Modules/ImageLyre.Module.HabitService/HabitServiceModule.cs",
+      "reason": "Build 实参是测试路径通道；T06 移除并改 context/测试接缝",
+      "task": "T06"
+    }
+  ],
+  "contextDebt": [
+    {
+      "type": "PerformanceModuleContext",
+      "file": "src/Plugins/Modules/ImageLyre.Module.Performance/PerformanceModuleContext.cs",
+      "issue": "module-property-returns-T",
+      "contract": "IPlatformCapabilities",
+      "reason": "Capabilities 返回 T；T07 迁移为 Lazy<IPlatformCapabilities> 并同步调用点/测试",
+      "task": "T07"
+    },
+    {
+      "type": "PreferenceFeatureContext",
+      "file": "src/Plugins/Features/ImageLyre.Feature.Preference/PreferenceFeatureContext.cs",
+      "issue": "module-property-returns-T",
+      "contract": "IPreferencesService",
+      "reason": "Preferences 返回 T；T07 迁移为 Lazy<IPreferencesService>",
+      "task": "T07"
+    },
+    {
+      "type": "PluginsFeatureContext",
+      "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
+      "issue": "module-property-returns-T",
+      "contract": "IPlatformCapabilities",
+      "reason": "Platform 返回 T；T07 迁移为 Lazy<IPlatformCapabilities>",
+      "task": "T07"
+    },
+    {
+      "type": "PluginsFeatureContext",
+      "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
+      "issue": "module-property-returns-T",
+      "contract": "IPerformanceMonitor",
+      "reason": "Performance 返回 T；T07 迁移为 Lazy<IPerformanceMonitor>",
+      "task": "T07"
+    },
+    {
+      "type": "ShellModuleContext",
+      "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModuleContext.cs",
+      "issue": "module-property-returns-T",
+      "contract": "IHabitService",
+      "reason": "Habits 返回 T 且 catch 未注入降级为 null；T04 移除 catch 并迁移 Lazy<IHabitService>",
+      "task": "T04"
+    },
+    {
+      "type": "PreferencesServiceModule",
+      "file": "src/Plugins/Modules/ImageLyre.Module.PreferenceService/PreferencesServiceModule.cs",
+      "issue": "module-without-context",
+      "reason": "无专用 context 与 Module 属性；T05 新增 ModuleContext，路径/插件管理器/服务进 context",
+      "task": "T05"
+    },
+    {
+      "type": "HabitServiceModule",
+      "file": "src/Plugins/Modules/ImageLyre.Module.HabitService/HabitServiceModule.cs",
+      "issue": "module-without-context",
+      "reason": "无专用 context 与 Module 属性；T06 新增 ModuleContext，路径/服务进 context",
+      "task": "T06"
+    }
+  ],
+  "readme": {
+    "requiredSections": [
+      {
+        "id": "意义",
+        "pattern": "^意义$",
+        "kind": "existing"
+      },
+      {
+        "id": "边界",
+        "pattern": "^边界(?:（[^）]*）)?$",
+        "kind": "existing"
+      },
+      {
+        "id": "依赖方向",
+        "pattern": "^依赖方向",
+        "kind": "existing"
+      },
+      {
+        "id": "边界变化",
+        "pattern": "^边界变化",
+        "kind": "existing"
+      },
+      {
+        "id": "提供什么",
+        "pattern": "^提供什么",
+        "kind": "supplement"
+      },
+      {
+        "id": "宿主基础设施例外",
+        "pattern": "^宿主基础设施",
+        "kind": "supplement"
+      },
+      {
+        "id": "释放什么",
+        "pattern": "^释放什么",
+        "kind": "supplement"
+      },
+      {
+        "id": "测试接缝",
+        "pattern": "^测试接缝",
+        "kind": "supplement"
+      },
+      {
+        "id": "已知缺口",
+        "pattern": "^已知缺口",
+        "kind": "supplement"
+      }
+    ],
+    "debt": [
+      {
+        "plugin": "ImageLyre.Feature.About",
+        "readme": "src/Plugins/Features/ImageLyre.Feature.About/README.md",
+        "missingSections": [
+          "提供什么",
+          "宿主基础设施例外",
+          "释放什么",
+          "测试接缝",
+          "已知缺口"
+        ],
+        "reason": "现有 README 只有既有四节；T07 补插件补充节并与窗口停止行为同步",
+        "task": "T07"
+      },
+      {
+        "plugin": "ImageLyre.Feature.Plugins",
+        "readme": "src/Plugins/Features/ImageLyre.Feature.Plugins/README.md",
+        "missingSections": [
+          "提供什么",
+          "宿主基础设施例外",
+          "释放什么",
+          "测试接缝",
+          "已知缺口"
+        ],
+        "reason": "现有 README 只有既有四节；T07 补插件补充节",
+        "task": "T07"
+      },
+      {
+        "plugin": "ImageLyre.Feature.Preference",
+        "readme": "src/Plugins/Features/ImageLyre.Feature.Preference/README.md",
+        "missingSections": [
+          "提供什么",
+          "宿主基础设施例外",
+          "释放什么",
+          "测试接缝",
+          "已知缺口"
+        ],
+        "reason": "现有 README 只有既有四节；T07 补插件补充节",
+        "task": "T07"
+      },
+      {
+        "plugin": "ImageLyre.Module.Shell",
+        "readme": "src/Plugins/Modules/ImageLyre.Module.Shell/README.md",
+        "missingSections": [
+          "提供什么",
+          "宿主基础设施例外",
+          "释放什么",
+          "测试接缝",
+          "已知缺口"
+        ],
+        "reason": "现有 README 只有既有四节；T04 补插件补充节",
+        "task": "T04"
+      },
+      {
+        "plugin": "ImageLyre.Module.Platform",
+        "readme": "src/Plugins/Modules/ImageLyre.Module.Platform/README.md",
+        "missingSections": [
+          "提供什么",
+          "宿主基础设施例外",
+          "释放什么",
+          "测试接缝",
+          "已知缺口"
+        ],
+        "reason": "模块保持；README 补充节并入 T07 文档收口，同时清掉已删 Feature.Diagnostics 的提及",
+        "task": "T07"
+      },
+      {
+        "plugin": "ImageLyre.Module.Performance",
+        "readme": "src/Plugins/Modules/ImageLyre.Module.Performance/README.md",
+        "missingSections": [
+          "提供什么",
+          "宿主基础设施例外",
+          "释放什么",
+          "测试接缝",
+          "已知缺口"
+        ],
+        "reason": "现有 README 只有既有四节；T07 补插件补充节",
+        "task": "T07"
+      },
+      {
+        "plugin": "ImageLyre.Module.PreferenceService",
+        "readme": "src/Plugins/Modules/ImageLyre.Module.PreferenceService/README.md",
+        "missingSections": [
+          "提供什么",
+          "宿主基础设施例外",
+          "释放什么",
+          "测试接缝",
+          "已知缺口"
+        ],
+        "reason": "现有 README 只有既有四节；T05 补插件补充节",
+        "task": "T05"
+      },
+      {
+        "plugin": "ImageLyre.Module.HabitService",
+        "readme": "src/Plugins/Modules/ImageLyre.Module.HabitService/README.md",
+        "missingSections": [
+          "提供什么",
+          "宿主基础设施例外",
+          "释放什么",
+          "测试接缝",
+          "已知缺口"
+        ],
+        "reason": "现有 README 只有既有四节；T06 补插件补充节",
+        "task": "T06"
+      }
+    ]
+  }
+}
