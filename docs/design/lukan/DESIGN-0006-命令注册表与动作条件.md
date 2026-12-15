@@ -325,7 +325,11 @@ cangming `DefaultPluginManager` 当前在停止超时后继续把插件置 Stopp
 - 注册表：重复 ID、非法 TitleKey/Surfaces/Category/Description、非法 When、句柄代际/旧句柄不误删、注销幂等、执行不存在/不可执行、异常包装、取消/超时分类、注销中执行快照、Surface 过滤、GetAll/GetAvailable；
 - 事件：注册可用/不可用、注销、条件变化、Registered→AvailabilityChanged、条件变化只 AvailabilityChanged、并发写者 diff 与快照一致、无重复/丢失；
 - 并发：条件服务/命令服务各 drainer、同流不并发、跨流消费者自行同步/每流一个在途、观察者异常隔离、分发中退订、When 原子快照、队列按 key 合并/有界/溢出 Resync 后基线重建、连续溢出合并、停止丢弃未派发；
-- 提供方停止：Commands 先于 Feature 停止、ActionConditions 先于 Commands 停止、停止后写/注册/查询/Execute/句柄释放/退订安全；\n- 停止网关：阻塞观察者/订阅处理器与并发 OnStop 的 stopped/active/in-flight 原子门（已登记未进入也计入）；OnStop 返回后不再开始新回调；资源在阻塞回调完成前不释放；\n- 停止预算：一次插件 OnStop 内多个服务/订阅/命令等待共享同一 deadline/CTS，互不各自计时；5s 超时产生 LYRE-STOP-001，资源保持到 active/in-flight/在飞命令全部归零；\n- 派生异步：Task.Run/定时器/租约在停止后不访问资源，跨线程必须计数/租约，UI 续体按令牌；长命令超过 5s 预算、OnStop 返回后命令才完成时资源未释放；\n- G-QUIESCE 负向验收：本期不测管理器重启/重建，不得把它当作已保证路径；
+- 提供方停止：Commands 先于 Feature 停止、ActionConditions 先于 Commands 停止、停止后写/注册/查询/Execute/句柄释放/退订安全；
+- 停止网关：阻塞观察者/订阅处理器与并发 OnStop 的 stopped/active/in-flight 原子门（已登记未进入也计入）；OnStop 返回后不再开始新回调；资源在阻塞回调完成前不释放；
+- 停止预算：一次插件 OnStop 内多个服务/订阅/命令等待共享同一 deadline/CTS，互不各自计时；5s 超时产生 LYRE-STOP-001，资源保持到 active/in-flight/在飞命令全部归零；
+- 派生异步：Task.Run/定时器/租约在停止后不访问资源，跨线程必须计数/租约，UI 续体按令牌；长命令超过 5s 预算、OnStop 返回后命令才完成时资源未释放；
+- G-QUIESCE 负向验收：本期不测管理器重启/重建，不得把它当作已保证路径；
 - 模块：ActionConditions/Commands Module/Require/After、OnStop 退订、真实启动解析、无非默认 IoC；
 - 插件生命周期：OnStart 失败回滚、OnStop 取消/等待在飞命令、句柄释放；
 - 本地化：TitleKey/Surfaces/Category/Description 回退链、缺键 TryGet/helper、语言切换场景；
