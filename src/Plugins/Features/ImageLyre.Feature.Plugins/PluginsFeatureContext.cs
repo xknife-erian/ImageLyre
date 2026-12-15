@@ -36,8 +36,10 @@ internal sealed class PluginsFeatureContext : BaseFeatureContext
             "宿主未注册 IMenuRegistry：插件面板无法注册插件菜单。");
 
     /// <summary>平台能力；提供者缺席时为 <see langword="null"/>，只影响运行页 OS 行。</summary>
-    public IPlatformCapabilities? Platform => UseOptional<IPlatformCapabilities>()?.Value;
+    /// <remarks>返回 <see cref="Lazy{T}"/>，属性本身不求值；面板在显式刷新时读取 <c>.Value</c>。</remarks>
+    public Lazy<IPlatformCapabilities>? Platform => UseOptional<IPlatformCapabilities>();
 
     /// <summary>性能监控；提供者缺席时为 <see langword="null"/>，运行页五项读数显示不可用。</summary>
-    public IPerformanceMonitor? Performance => UseOptional<IPerformanceMonitor>()?.Value;
+    /// <remarks>返回 <see cref="Lazy{T}"/>，属性本身不求值；面板在显式刷新时读取 <c>.Value</c>。</remarks>
+    public Lazy<IPerformanceMonitor>? Performance => UseOptional<IPerformanceMonitor>();
 }

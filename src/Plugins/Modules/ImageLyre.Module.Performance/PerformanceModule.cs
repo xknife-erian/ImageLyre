@@ -16,7 +16,8 @@ namespace ImageLyre.Module.Performance;
 /// </para>
 /// <para>
 /// 构造函数只装配上下文；服务实例通过 <see cref="Module"/> 惰性创建，传给监控器的是
-/// <c>() =&gt; _context.Capabilities</c>，因此在构造函数与注入阶段都不会求值平台依赖。
+/// <c>() =&gt; _context.Capabilities.Value</c>，因此在构造函数、注入阶段与 `Module` 求值时都不会
+/// 提前求值平台依赖。
 /// </para>
 /// </remarks>
 [Plugin(id: "lyre.capability.performance", name: "性能监控")]
@@ -37,7 +38,7 @@ public sealed class PerformanceModule : BasePicoModule<IPerformanceMonitor>
 
     /// <summary>按需创建并缓存性能监控器。</summary>
     protected override IPerformanceMonitor Module =>
-        _monitor ??= new PerformanceMonitor(() => _context.Capabilities);
+        _monitor ??= new PerformanceMonitor(() => _context.Capabilities.Value);
 
     /// <summary>声明对平台能力的硬依赖与启动先后。</summary>
     /// <param name="modules">依赖声明构建器。</param>

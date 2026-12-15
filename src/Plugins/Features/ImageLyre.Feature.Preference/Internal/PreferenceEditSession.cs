@@ -27,13 +27,13 @@ internal enum PreferenceSaveOutcome
 /// </remarks>
 internal sealed class PreferenceEditSession
 {
-    private readonly IPreferencesService _service;
+    private readonly Lazy<IPreferencesService> _service;
 
     private IReadOnlyList<PreferenceEntry> _page = [];
 
     /// <summary>创建保存会话。</summary>
-    /// <param name="service">首选项服务，不可为 <see langword="null"/>。</param>
-    public PreferenceEditSession(IPreferencesService service)
+    /// <param name="service">首选项服务的延迟访问器，不可为 <see langword="null"/>；构造与换页不立即求值。</param>
+    public PreferenceEditSession(Lazy<IPreferencesService> service)
     {
         ArgumentNullException.ThrowIfNull(service);
         _service = service;
@@ -65,7 +65,7 @@ internal sealed class PreferenceEditSession
 
         try
         {
-            return _service.MultiModifyPreference(_page)
+            return _service.Value.MultiModifyPreference(_page)
                        ? PreferenceSaveOutcome.Saved
                        : PreferenceSaveOutcome.Failed;
         }

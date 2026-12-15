@@ -20,6 +20,8 @@
     <ProjectReference Include="..\..\src\Plugins\Features\ImageLyre.Feature.About\ImageLyre.Feature.About.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Shell.Menus\ImageLyre.Shell.Menus.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Localization\ImageLyre.Localization.csproj" />
+    <!-- 复用现有 headless 夹具启动 AtomUI/Avalonia 无窗口会话，验证窗口停止与释放语义。 -->
+    <ProjectReference Include="..\UnitTest.ImageLyre.UI.Headless\UnitTest.ImageLyre.UI.Headless.csproj" />
   </ItemGroup>
 
 </Project>

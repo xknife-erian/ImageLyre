@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using Avalonia.Threading;
 using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Support;
 using FluentAssertions;
@@ -8,13 +9,30 @@ using ImageLyre.Feature.About;
 using ImageLyre.Localization;
 using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Menus;
+using ImageLyre.UI.Headless.Tests;
 using Xunit;
 
 namespace UnitTest.ImageLyre.Feature.About;
 
 /// <summary>关于 Feature 的菜单注册与中英双语文案口径。</summary>
-public sealed class AboutFeatureTests
+public sealed class AboutFeatureTests : HeadlessUiTestBase
 {
+    private static AboutWindow GetWindow(AboutFeature feature)
+    {
+        FieldInfo field = typeof(AboutFeature)
+            .GetField("_window", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        return (AboutWindow)field.GetValue(feature)!;
+    }
+
+    private static AboutWindow OpenWindow(AboutFeature feature, MenuRegistry menus)
+    {
+        MenuItemDefinition item = menus.GetItems("help").Single(entry => entry.Id == "about");
+        item.Invoke!().GetAwaiter().GetResult();
+
+        return GetWindow(feature);
+    }
+
     private static async Task<(AboutFeature Feature, MenuRegistry Menus)> CreateStartedAsync()
     {
         var localization = new LocalizationService();
@@ -118,6 +136,132 @@ public sealed class AboutFeatureTests
         zhClose.Should().Be("关闭");
         enClose.Should().Be("Close");
         copyright.Should().Be("© 2022-2026 稀布老咖。保留所有权利。");
+    }
+
+    [Fact(DisplayName = "6.启动中菜单项注册失败时回滚已注册的帮助菜单")]
+    public async Task Test006()
+    {
+        // Arrange
+        var localization = new LocalizationService();
+        var menus = new MenuRegistry();
+        menus.RegisterMenu(new MenuDefinition("blocker", "blocker.menu", 0));
+        menus.RegisterItem(new MenuItemDefinition(
+            "blocker", "blocker.about", "blocker.about", 0, CommandId: "lyre.help.about"));
+        var feature = new AboutFeature();
+        await ((ISupportUsingIoC)feature).InjectAsync(new Lazy<IIoCManager>(new FakeIoC(localization, menus)));
+
+        // Act
+        Func<Task> start = () => feature.StartServiceAsync();
+        var failure = await start.Should().ThrowAsync<InvalidOperationException>();
+
+        // Assert
+        failure.Which.Message.Should().Contain("lyre.help.about");
+        menus.Menus.Select(menu => menu.Id).Should().Equal("blocker");
+        menus.GetItems("help").Should().BeEmpty();
+    }
+
+    [Fact(DisplayName = "7.OnStop 在 UI 线程关闭已打开的关于窗口")]
+    public async Task Test007()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (AboutFeature feature, MenuRegistry menus) = CreateStartedAsync().GetAwaiter().GetResult();
+            AboutWindow window = OpenWindow(feature, menus);
+            window.IsVisible.Should().BeTrue();
+
+            // Act
+            bool stopped = feature.StopServiceAsync().GetAwaiter().GetResult();
+
+            // Assert
+            stopped.Should().BeTrue();
+            Dispatcher.UIThread.RunJobs();
+            window.IsVisible.Should().BeFalse();
+
+            feature.Dispose();
+        });
+    }
+
+    [Fact(DisplayName = "8.非 UI 线程触发 OnStop 也切回 UI 线程关闭关于窗口")]
+    public async Task Test008()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (AboutFeature feature, MenuRegistry menus) = CreateStartedAsync().GetAwaiter().GetResult();
+            AboutWindow window = OpenWindow(feature, menus);
+            bool stopped = false;
+            Exception? stopError = null;
+
+            // Act
+            var stopThread = new Thread(() =>
+            {
+                try
+                {
+                    stopped = feature.StopServiceAsync().GetAwaiter().GetResult();
+                }
+                catch (Exception ex)
+                {
+                    stopError = ex;
+                }
+            })
+            {
+                IsBackground = true,
+            };
+
+            stopThread.Start();
+            while (stopThread.IsAlive)
+            {
+                Dispatcher.UIThread.RunJobs();
+                Thread.Yield();
+            }
+            stopThread.Join();
+
+            // Assert
+            stopError.Should().BeNull();
+            stopped.Should().BeTrue();
+            window.IsVisible.Should().BeFalse();
+
+            feature.Dispose();
+        });
+    }
+
+    [Fact(DisplayName = "9.OnDispose 不触碰 UI，已打开的关于窗口保持打开")]
+    public async Task Test009()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (AboutFeature feature, MenuRegistry menus) = CreateStartedAsync().GetAwaiter().GetResult();
+            AboutWindow window = OpenWindow(feature, menus);
+            Exception? disposeError = null;
+
+            // Act
+            var disposeThread = new Thread(() =>
+            {
+                try
+                {
+                    feature.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    disposeError = ex;
+                }
+            })
+            {
+                IsBackground = true,
+            };
+            disposeThread.Start();
+            disposeThread.Join(TimeSpan.FromSeconds(5)).Should().BeTrue("OnDispose 不应等待 UI 线程");
+            Dispatcher.UIThread.RunJobs();
+
+            // Assert
+            disposeError.Should().BeNull();
+            window.IsVisible.Should().BeTrue("OnDispose 不得触碰窗口或 Dispatcher");
+
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        });
     }
 
 #nullable disable

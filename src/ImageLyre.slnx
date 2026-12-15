@@ -47,6 +47,7 @@
     <Project Path="../tests/UnitTest.ImageLyre.Capabilities/UnitTest.ImageLyre.Capabilities.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.Shell.Menus/UnitTest.ImageLyre.Shell.Menus.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.Feature.About/UnitTest.ImageLyre.Feature.About.csproj" />
+    <Project Path="../tests/UnitTest.ImageLyre.Feature.Plugins/UnitTest.ImageLyre.Feature.Plugins.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.Governance/UnitTest.ImageLyre.Governance.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.UI.Desktop/UnitTest.ImageLyre.UI.Desktop.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.UI.Headless/UnitTest.ImageLyre.UI.Headless.csproj" />

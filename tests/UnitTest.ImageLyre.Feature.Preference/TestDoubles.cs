@@ -1,5 +1,8 @@
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using Cangming.PicoPlugins;
 using Cangming.PicoPlugins.Core;
+using Cangming.PicoPlugins.Core.Modules;
 using ImageLyre.Contracts;
 using ImageLyre.Contracts.Preferences;
 using ImageLyre.Shell.Contracts.Menus;
@@ -35,6 +38,7 @@ internal static class TestPreferences
 internal sealed class FakePreferencesService : IPreferencesService
 {
     private readonly List<IReadOnlyList<PreferenceEntry>> _saveCalls = [];
+    private readonly List<PreferenceEntry> _palettePreferences = [];
 
     /// <summary>每次 <see cref="MultiModifyPreference"/> 收到的偏好集合，按调用顺序。</summary>
     public IReadOnlyList<IReadOnlyList<PreferenceEntry>> SaveCalls => _saveCalls;
@@ -44,6 +48,12 @@ internal sealed class FakePreferencesService : IPreferencesService
 
     /// <summary>非空时 <see cref="MultiModifyPreference"/> 抛出该异常。</summary>
     public Exception? SaveException { get; set; }
+
+    /// <summary>进入选项板的首选项；默认空，供窗口构造测试预置。</summary>
+    public IReadOnlyList<PreferenceEntry> PalettePreferences => _palettePreferences;
+
+    /// <summary>添加一条进入选项板的首选项。</summary>
+    public void AddPalette(PreferenceEntry preference) => _palettePreferences.Add(preference);
 
     /// <summary>本桩从不触发更新事件。</summary>
     public event EventHandler<PreferencesChangedEventArgs>? PreferenceUpdated
@@ -84,10 +94,11 @@ internal sealed class FakePreferencesService : IPreferencesService
         => throw new NotSupportedException();
 
     /// <inheritdoc />
-    public IEnumerable<PreferenceKey> GetAllPaletteOrientedPreferenceKeys() => throw new NotSupportedException();
+    public IEnumerable<PreferenceKey> GetAllPaletteOrientedPreferenceKeys() =>
+        _palettePreferences.Select(preference => preference.PreferenceKey);
 
     /// <inheritdoc />
-    public IEnumerable<PreferenceEntry> GetAllPaletteOrientedPreferences() => throw new NotSupportedException();
+    public IEnumerable<PreferenceEntry> GetAllPaletteOrientedPreferences() => _palettePreferences;
 }
 
 /// <summary>只解析本地化与菜单两项的容器桩。</summary>
@@ -104,4 +115,28 @@ internal sealed class FakeIoC(ILocalizationService localization, IMenuRegistry m
 
     /// <inheritdoc />
     public T? ResolveKeyed<T>(object serviceKey) where T : notnull => default;
+}
+
+/// <summary>只提供首选项服务模块的模块管理器桩，其余契约一律视为缺席。</summary>
+internal sealed class FakeModulesManager(IPreferencesService preferencesService) : IModulesManager
+{
+    /// <inheritdoc />
+    public IImmutableList<(PluginInfo Info, IPicoPlugin Plugin)> Modules { get; } =
+        ImmutableList<(PluginInfo Info, IPicoPlugin Plugin)>.Empty;
+
+    /// <inheritdoc />
+    public bool IsAllModulesStarted => true;
+
+    /// <inheritdoc />
+    public IModuleBuilder<T>? FindModuleBuilder<T>() where T : class =>
+        typeof(T) == typeof(IPreferencesService)
+            ? (IModuleBuilder<T>)(object)new PreferenceServiceModuleBuilder(preferencesService)
+            : null;
+}
+
+/// <summary>首选项服务模块构建器桩。</summary>
+internal sealed class PreferenceServiceModuleBuilder(IPreferencesService service) : IModuleBuilder<IPreferencesService>
+{
+    /// <inheritdoc />
+    public Lazy<IPreferencesService> Build(params object[] args) => new(() => service);
 }

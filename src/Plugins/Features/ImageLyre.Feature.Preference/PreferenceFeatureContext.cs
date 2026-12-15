@@ -36,7 +36,7 @@ internal sealed class PreferenceFeatureContext : BaseFeatureContext
         ?? throw new InvalidOperationException(
             "宿主未注册 IMenuRegistry：首选项 Feature 无法注册工具菜单。");
 
-    /// <summary>首选项服务模块提供的实例。</summary>
+    /// <summary>首选项服务模块提供的实例，延迟求值。</summary>
     /// <exception cref="Cangming.PicoPlugins.Exceptions.PluginDontFoundException">提供者缺席。</exception>
-    public IPreferencesService Preferences => Use<IPreferencesService>().Value;
+    public Lazy<IPreferencesService> Preferences => Use<IPreferencesService>();
 }

@@ -85,8 +85,6 @@ internal sealed class PluginsPanel
         Grid.SetRow(tabs, 1);
         root.Children.Add(tabs);
         Root = root;
-
-        Refresh();
     }
 
     /// <summary>面板根控件，挂入 <c>DockPaneAttachment.Content</c>。</summary>
@@ -128,29 +126,9 @@ internal sealed class PluginsPanel
             [.. model.RuntimeRows.Select(FormatRuntime)]);
     }
 
-    private PerformanceSnapshot? TryPerformance()
-    {
-        try
-        {
-            return _performance()?.GetPerformanceSnapshot();
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private PerformanceSnapshot? TryPerformance() => _performance()?.GetPerformanceSnapshot();
 
-    private IPlatformCapabilities? TryPlatform()
-    {
-        try
-        {
-            return _platform();
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private IPlatformCapabilities? TryPlatform() => _platform();
 
     private string FormatPlugin(PluginPanelRow row) =>
         $"{row.Id} | {row.Name} | {row.State} | {row.IsModule} | {row.Origin} | " +

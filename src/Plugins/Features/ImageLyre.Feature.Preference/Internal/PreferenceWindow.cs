@@ -45,7 +45,7 @@ internal sealed class PreferenceWindow : AtomUIWindow
 {
     private static readonly ILogger s_logger = LogHub.For(typeof(PreferenceWindow));
 
-    private readonly IPreferencesService _service;
+    private readonly Lazy<IPreferencesService> _service;
     private readonly ILocalizationService _localization;
     private readonly PreferenceEditSession _session;
     private readonly AtomTreeView _treeView;
@@ -63,10 +63,10 @@ internal sealed class PreferenceWindow : AtomUIWindow
     private bool _disposed;
 
     /// <summary>创建一个首选项窗口。</summary>
-    /// <param name="service">首选项服务，用于读取选项板偏好与保存。</param>
+    /// <param name="service">首选项服务的延迟访问器，用于读取选项板偏好与保存；构造不立即求值。</param>
     /// <param name="localization">本地化服务，用于取文案并订阅语言切换。</param>
     /// <exception cref="ArgumentNullException">任一参数为 <see langword="null"/>。</exception>
-    public PreferenceWindow(IPreferencesService service, ILocalizationService localization)
+    public PreferenceWindow(Lazy<IPreferencesService> service, ILocalizationService localization)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(localization);
@@ -196,7 +196,7 @@ internal sealed class PreferenceWindow : AtomUIWindow
         _treeView.Items.Clear();
 
         IReadOnlyList<PreferenceTreeNode> nodes = PreferenceTreeBuilder.Build(
-            _service.GetAllPaletteOrientedPreferences(),
+            _service.Value.GetAllPaletteOrientedPreferences(),
             _localization.Get(PreferenceStringKeys.GeneralGroup));
 
         foreach (PreferenceTreeNode node in nodes)

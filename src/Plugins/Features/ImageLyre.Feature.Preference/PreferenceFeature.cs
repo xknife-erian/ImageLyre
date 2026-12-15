@@ -29,7 +29,9 @@ namespace ImageLyre.Feature.Preference;
 /// 首选项服务扫描插件清单，因此本 Feature 自己的 <see cref="IPreferenceManifest"/> 在那一刻已被插件管理器实例化。
 /// </para>
 /// <para>
-/// 生命周期：停止或释放时撤销菜单与菜单项注册；窗口按需创建，关闭即丢弃，不缓存控件。
+/// 生命周期：停止时撤销菜单与菜单项注册，并在 UI 线程关闭已打开的首选项窗口；释放时只撤销菜单与订阅，不触碰
+/// 窗口、控件或 Dispatcher。窗口按需创建，关闭即丢弃，不缓存控件；模块契约以 <see cref="Lazy{T}"/> 访问器
+/// 交给窗口与保存会话，避免在场字段长期缓存 <c>Use.Value</c>。
 /// </para>
 /// </remarks>
 [Plugin(id: "lyre.feature.preference", name: "首选项")]
@@ -106,13 +108,16 @@ public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, I
 
     /// <summary>首选项 Feature 依赖首选项服务模块。</summary>
     /// <param name="modules">依赖声明构建器。</param>
-    /// <remarks>声明为硬依赖：服务缺席时打开窗口没有意义，启动顺序也会因此保证服务先于本 Feature 启动。</remarks>
+    /// <remarks>
+    /// <c>Require</c> 只表达提供方必须存在与启动失败判据，不保证启动先后；本 Feature 启动期只登记菜单，首选项服务在
+    /// 打开窗口时经上下文的 <see cref="Lazy{T}"/> 求值，因此这里不声明 <c>After</c>。
+    /// </remarks>
     protected override void DeclareDependencies(IModuleDeclarationBuilder modules)
     {
         modules.Require<IPreferencesService>();
     }
 
-    /// <summary>注册文案源与「工具 → 首选项」菜单。</summary>
+    /// <summary>注册「工具 → 首选项」菜单与文案源；注册失败时回滚已登记资源。</summary>
     /// <returns>恒为 <see langword="true"/>。</returns>
     /// <remarks>注册顺序是先菜单、后菜单项，因为注册表拒绝向不存在的菜单挂项。</remarks>
     protected override Task<bool> OnStartAsync()
@@ -120,40 +125,44 @@ public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, I
         _localization = _context.Localization;
         _menus = _context.Menus;
 
-        _localization.AddSource(this);
-        _menuHandle = _menus.RegisterMenu(new MenuDefinition("tools", PreferenceStringKeys.MenuTools, 50));
-        _itemHandle = _menus.RegisterItem(new MenuItemDefinition(
-            "tools",
-            "preferences",
-            PreferenceStringKeys.MenuPreferences,
-            0,
-            ShowPreferencesAsync,
-            CommandId: "lyre.tools.preferences",
-            Gesture: "Ctrl+,"));
+        try
+        {
+            _menuHandle = _menus.RegisterMenu(new MenuDefinition("tools", PreferenceStringKeys.MenuTools, 50));
+            _itemHandle = _menus.RegisterItem(new MenuItemDefinition(
+                "tools",
+                "preferences",
+                PreferenceStringKeys.MenuPreferences,
+                0,
+                ShowPreferencesAsync,
+                CommandId: "lyre.tools.preferences",
+                Gesture: "Ctrl+,"));
+            _localization.AddSource(this);
 
-        s_logger.LogInformation("首选项 Feature 已启动，工具菜单已注册。");
-        return Task.FromResult(true);
+            s_logger.LogInformation("首选项 Feature 已启动，工具菜单已注册。");
+            return Task.FromResult(true);
+        }
+        catch
+        {
+            UnregisterMenus();
+            throw;
+        }
     }
 
-    /// <summary>停止时撤销菜单注册。</summary>
-    /// <returns>基类默认成功值。</returns>
-    protected override Task<bool> OnStopAsync()
+    /// <summary>停止时撤销菜单注册，并在 UI 线程关闭已打开的首选项窗口。</summary>
+    /// <returns>恒为 <see langword="true"/>；重复调用幂等。</returns>
+    protected override async Task<bool> OnStopAsync()
     {
         UnregisterMenus();
-        return base.OnStopAsync();
+        await CloseWindowAsync();
+
+        return true;
     }
 
-    /// <summary>释放时再次撤销注册并关闭已打开的首选项窗口。</summary>
+    /// <summary>释放时再次撤销注册；不关闭窗口、不触碰控件或 Dispatcher。</summary>
     protected override void OnDispose()
     {
         _disposed = true;
         UnregisterMenus();
-
-        if (_window is { } window)
-        {
-            _window = null;
-            Dispatcher.UIThread.Post(window.Close);
-        }
 
         base.OnDispose();
     }
@@ -216,6 +225,20 @@ public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, I
         }
 
         await window.ShowDialog(owner);
+    }
+
+    /// <summary>在 UI 线程关闭已打开的首选项窗口；重复调用与无窗口调用均安全。</summary>
+    private async Task CloseWindowAsync()
+    {
+        if (_window is not { } window)
+            return;
+
+        if (Dispatcher.UIThread.CheckAccess())
+            window.Close();
+        else
+            await Dispatcher.UIThread.InvokeAsync(window.Close);
+
+        _window = null;
     }
 
     /// <summary>撤销菜单与菜单项注册；重复调用幂等。</summary>

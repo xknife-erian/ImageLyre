@@ -25,7 +25,8 @@ namespace ImageLyre.Feature.About;
 /// 注册动作只发生在 <see cref="OnStartAsync"/>，此时壳窗口尚未构造，因此注册项一定会出现在首帧菜单里。
 /// </para>
 /// <para>
-/// 生命周期：停止或释放时撤销菜单与菜单项注册；窗口按需创建，关闭即丢弃，不缓存控件。
+/// 生命周期：停止时撤销菜单与菜单项注册，并在 UI 线程关闭已打开的关于窗口；释放时只撤销菜单与订阅，不触碰窗口、
+/// 控件或 Dispatcher。窗口按需创建，关闭即丢弃，不缓存控件。
 /// </para>
 /// </remarks>
 [Plugin(id: "lyre.feature.about", name: "关于")]
@@ -93,31 +94,39 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
         return Task.FromResult<IPicoPlugin>(this);
     }
 
-    /// <summary>注册关于文案源，并向菜单注册表贡献「帮助」与「关于」。</summary>
+    /// <summary>向菜单注册表贡献「帮助」与「关于」，并注册关于文案源；注册失败时回滚已登记资源。</summary>
     /// <returns>恒为 <see langword="true"/>。</returns>
     /// <remarks>
     /// 注册顺序是“先菜单、后菜单项”，因为注册表拒绝向不存在的菜单挂项；注册项在壳窗口构造前完成，
-    /// 因此首帧菜单即可见。
+    /// 因此首帧菜单即可见。菜单或文案源注册抛异常时释放本次已登记的菜单句柄并继续抛出。
     /// </remarks>
     protected override Task<bool> OnStartAsync()
     {
         _localization = _context.Localization;
         _menus = _context.Menus;
 
-        _localization.AddSource(this);
-        _menuHandle = _menus.RegisterMenu(new MenuDefinition("help", AboutStringKeys.MenuHelp, 100));
-        _itemHandle = _menus.RegisterItem(
-            new MenuItemDefinition(
-                "help",
-                "about",
-                AboutStringKeys.MenuAbout,
-                0,
-                ShowAboutAsync,
-                CommandId: "lyre.help.about",
-                Gesture: "F1"));
+        try
+        {
+            _menuHandle = _menus.RegisterMenu(new MenuDefinition("help", AboutStringKeys.MenuHelp, 100));
+            _itemHandle = _menus.RegisterItem(
+                new MenuItemDefinition(
+                    "help",
+                    "about",
+                    AboutStringKeys.MenuAbout,
+                    0,
+                    ShowAboutAsync,
+                    CommandId: "lyre.help.about",
+                    Gesture: "F1"));
+            _localization.AddSource(this);
 
-        s_logger.LogInformation("关于 Feature 已启动，帮助菜单已注册。");
-        return Task.FromResult(true);
+            s_logger.LogInformation("关于 Feature 已启动，帮助菜单已注册。");
+            return Task.FromResult(true);
+        }
+        catch
+        {
+            UnregisterMenus();
+            throw;
+        }
     }
 
     /// <summary>向工具条附一个「关于」按钮，与插件面板共用工具条槽位，演示多个 Feature 分别贡献。</summary>
@@ -136,25 +145,21 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
         registry.AttachToSlot(ShellSlots.Toolbar, button);
     }
 
-    /// <summary>停止时撤销菜单与菜单项注册。</summary>
-    /// <returns>基类默认成功值。</returns>
-    protected override Task<bool> OnStopAsync()
+    /// <summary>停止时撤销菜单与菜单项注册，并在 UI 线程关闭已打开的关于窗口。</summary>
+    /// <returns>恒为 <see langword="true"/>；重复调用幂等。</returns>
+    protected override async Task<bool> OnStopAsync()
     {
         UnregisterMenus();
-        return base.OnStopAsync();
+        await CloseWindowAsync();
+
+        return true;
     }
 
-    /// <summary>释放时再次撤销注册并关闭已打开的关于窗口。</summary>
+    /// <summary>释放时再次撤销注册；不关闭窗口、不触碰控件或 Dispatcher。</summary>
     protected override void OnDispose()
     {
         _disposed = true;
         UnregisterMenus();
-
-        if (_window is { } window)
-        {
-            _window = null;
-            Dispatcher.UIThread.Post(window.Close);
-        }
 
         base.OnDispose();
     }
@@ -207,6 +212,20 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
         }
 
         await window.ShowDialog(owner);
+    }
+
+    /// <summary>在 UI 线程关闭已打开的关于窗口；重复调用与无窗口调用均安全。</summary>
+    private async Task CloseWindowAsync()
+    {
+        if (_window is not { } window)
+            return;
+
+        if (Dispatcher.UIThread.CheckAccess())
+            window.Close();
+        else
+            await Dispatcher.UIThread.InvokeAsync(window.Close);
+
+        _window = null;
     }
 
     /// <summary>撤销菜单与菜单项注册；重复调用幂等。</summary>

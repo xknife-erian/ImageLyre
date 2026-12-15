@@ -85,11 +85,12 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
     private IPluginGovernance? _governance;
     private ILocalizationService? _localization;
     private IMenuRegistry? _menus;
+    private Lazy<IPlatformCapabilities>? _platform;
+    private Lazy<IPerformanceMonitor>? _performance;
     private PluginsPanel? _panel;
     private IDisposable? _menuHandle;
     private IDisposable? _itemHandle;
     private bool _subscribed;
-    private bool _disposed;
 
     /// <summary>创建一个只完成上下文装配的插件面板 Feature。</summary>
     /// <remarks>构造函数不求值治理、文案或菜单服务，也不创建控件。</remarks>
@@ -106,6 +107,7 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         modules.Optional<IPlatformCapabilities>();
         modules.Optional<IPerformanceMonitor>();
         modules.After<IPlatformCapabilities>();
+        modules.After<IPerformanceMonitor>();
     }
 
     /// <summary>保存宿主 IoC 的延迟引用。</summary>
@@ -122,22 +124,33 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         _localization = _context.Localization;
         _menus = _context.Menus;
 
-        _localization.AddSource(this);
-        _menuHandle = _menus.RegisterMenu(new MenuDefinition("plugins", PluginsStringKeys.MenuPlugins, 50));
-        _itemHandle = _menus.RegisterItem(new MenuItemDefinition(
-            "plugins",
-            "refresh",
-            PluginsStringKeys.MenuRefresh,
-            0,
-            RefreshGovernanceAsync,
-            CommandId: "lyre.plugins.refresh"));
+        try
+        {
+            _platform = _context.Platform;
+            _performance = _context.Performance;
+            _menuHandle = _menus.RegisterMenu(new MenuDefinition("plugins", PluginsStringKeys.MenuPlugins, 50));
+            _itemHandle = _menus.RegisterItem(new MenuItemDefinition(
+                "plugins",
+                "refresh",
+                PluginsStringKeys.MenuRefresh,
+                0,
+                RefreshGovernanceAsync,
+                CommandId: "lyre.plugins.refresh"));
 
-        _governance.Changed += OnGovernanceChanged;
-        _localization.LanguageChanged += OnLanguageChanged;
-        _subscribed = true;
+            _governance.Changed += OnGovernanceChanged;
+            _subscribed = true;
+            _localization.LanguageChanged += OnLanguageChanged;
+            _localization.AddSource(this);
 
-        s_logger.LogInformation("插件面板 Feature 已启动，插件菜单已注册。");
-        return Task.FromResult(true);
+            s_logger.LogInformation("插件面板 Feature 已启动，插件菜单已注册。");
+            return Task.FromResult(true);
+        }
+        catch
+        {
+            Unsubscribe();
+            UnregisterMenus();
+            throw;
+        }
     }
 
     /// <summary>停止时撤销菜单并退订治理与语言事件。</summary>
@@ -151,7 +164,6 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
     /// <summary>释放时再次退订与撤销菜单。</summary>
     protected override void OnDispose()
     {
-        _disposed = true;
         Unsubscribe();
         UnregisterMenus();
         base.OnDispose();
@@ -165,12 +177,14 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         if (_governance is null || _localization is null)
             throw new InvalidOperationException("插件面板尚未启动，不能附着控件。");
 
+        Lazy<IPlatformCapabilities>? platform = _platform;
+        Lazy<IPerformanceMonitor>? performance = _performance;
         _panel = new PluginsPanel(
             _localization,
             _governance,
-            () => _context.Platform,
-            () => _context.Performance);
-        _panel.Refresh();
+            () => platform?.Value,
+            () => performance?.Value);
+        _panel.Root.Loaded += (_, _) => RefreshPanel();
 
         var toolbar = new ToolbarButtonAttachment(
             _localization.Get(PluginsStringKeys.Refresh),
@@ -226,23 +240,40 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
     private Task RefreshGovernanceAsync()
     {
         _governance?.Refresh();
-        Dispatcher.UIThread.Post(() => _panel?.Refresh());
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_subscribed)
+                RefreshPanel();
+        });
         return Task.CompletedTask;
     }
 
     private void OnGovernanceChanged(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() =>
         {
-            if (!_disposed)
-                _panel?.Refresh();
+            if (_subscribed)
+                RefreshPanel();
         });
 
     private void OnLanguageChanged(object? sender, EventArgs e) =>
         Dispatcher.UIThread.Post(() =>
         {
-            if (!_disposed)
-                _panel?.Refresh();
+            if (_subscribed)
+                RefreshPanel();
         });
+
+    /// <summary>刷新面板并记录契约求值异常，不让单个提供者失败打断界面事件链。</summary>
+    private void RefreshPanel()
+    {
+        try
+        {
+            _panel?.Refresh();
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogError(ex, "插件面板刷新失败。");
+        }
+    }
 
     private void Unsubscribe()
     {

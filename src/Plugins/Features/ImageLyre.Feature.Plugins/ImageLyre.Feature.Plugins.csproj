@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <!-- 上下文属性形态与面板生命周期由新增测试工程直接断言。 -->
+    <InternalsVisibleTo Include="UnitTest.ImageLyre.Feature.Plugins" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- 面板控件走 Avalonia/AtomUI；只消费契约与治理模型，不引用任何 Module。 -->
     <PackageReference Include="Avalonia" />
     <PackageReference Include="AtomUI.Desktop.Controls" />

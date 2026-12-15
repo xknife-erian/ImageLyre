@@ -135,40 +135,7 @@
     }
   ],
   "buildDebt": [],
-  "contextDebt": [
-    {
-      "type": "PerformanceModuleContext",
-      "file": "src/Plugins/Modules/ImageLyre.Module.Performance/PerformanceModuleContext.cs",
-      "issue": "module-property-returns-T",
-      "contract": "IPlatformCapabilities",
-      "reason": "Capabilities 返回 T；T07 迁移为 Lazy<IPlatformCapabilities> 并同步调用点/测试",
-      "task": "T07"
-    },
-    {
-      "type": "PreferenceFeatureContext",
-      "file": "src/Plugins/Features/ImageLyre.Feature.Preference/PreferenceFeatureContext.cs",
-      "issue": "module-property-returns-T",
-      "contract": "IPreferencesService",
-      "reason": "Preferences 返回 T；T07 迁移为 Lazy<IPreferencesService>",
-      "task": "T07"
-    },
-    {
-      "type": "PluginsFeatureContext",
-      "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
-      "issue": "module-property-returns-T",
-      "contract": "IPlatformCapabilities",
-      "reason": "Platform 返回 T；T07 迁移为 Lazy<IPlatformCapabilities>",
-      "task": "T07"
-    },
-    {
-      "type": "PluginsFeatureContext",
-      "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
-      "issue": "module-property-returns-T",
-      "contract": "IPerformanceMonitor",
-      "reason": "Performance 返回 T；T07 迁移为 Lazy<IPerformanceMonitor>",
-      "task": "T07"
-    }
-  ],
+  "contextDebt": [],
   "readme": {
     "requiredSections": [
       {
@@ -217,72 +184,6 @@
         "kind": "supplement"
       }
     ],
-    "debt": [
-      {
-        "plugin": "ImageLyre.Feature.About",
-        "readme": "src/Plugins/Features/ImageLyre.Feature.About/README.md",
-        "missingSections": [
-          "提供什么",
-          "宿主基础设施例外",
-          "释放什么",
-          "测试接缝",
-          "已知缺口"
-        ],
-        "reason": "现有 README 只有既有四节；T07 补插件补充节并与窗口停止行为同步",
-        "task": "T07"
-      },
-      {
-        "plugin": "ImageLyre.Feature.Plugins",
-        "readme": "src/Plugins/Features/ImageLyre.Feature.Plugins/README.md",
-        "missingSections": [
-          "提供什么",
-          "宿主基础设施例外",
-          "释放什么",
-          "测试接缝",
-          "已知缺口"
-        ],
-        "reason": "现有 README 只有既有四节；T07 补插件补充节",
-        "task": "T07"
-      },
-      {
-        "plugin": "ImageLyre.Feature.Preference",
-        "readme": "src/Plugins/Features/ImageLyre.Feature.Preference/README.md",
-        "missingSections": [
-          "提供什么",
-          "宿主基础设施例外",
-          "释放什么",
-          "测试接缝",
-          "已知缺口"
-        ],
-        "reason": "现有 README 只有既有四节；T07 补插件补充节",
-        "task": "T07"
-      },
-      {
-        "plugin": "ImageLyre.Module.Platform",
-        "readme": "src/Plugins/Modules/ImageLyre.Module.Platform/README.md",
-        "missingSections": [
-          "提供什么",
-          "宿主基础设施例外",
-          "释放什么",
-          "测试接缝",
-          "已知缺口"
-        ],
-        "reason": "模块保持；README 补充节并入 T07 文档收口，同时清掉已删 Feature.Diagnostics 的提及",
-        "task": "T07"
-      },
-      {
-        "plugin": "ImageLyre.Module.Performance",
-        "readme": "src/Plugins/Modules/ImageLyre.Module.Performance/README.md",
-        "missingSections": [
-          "提供什么",
-          "宿主基础设施例外",
-          "释放什么",
-          "测试接缝",
-          "已知缺口"
-        ],
-        "reason": "现有 README 只有既有四节；T07 补插件补充节",
-        "task": "T07"
-      }
-    ]
+    "debt": []
   }
 }

@@ -30,7 +30,8 @@ public sealed class PreferenceEditSessionTests
     {
         // Arrange
         var preference = CreateBool("sample", false);
-        var session = new PreferenceEditSession(new FakePreferencesService());
+        var session = new PreferenceEditSession(
+            new Lazy<IPreferencesService>(() => new FakePreferencesService()));
 
         // Act
         session.SelectNode(Node(preference));
@@ -48,7 +49,7 @@ public sealed class PreferenceEditSessionTests
         var first = CreateBool("first", false);
         var second = CreateBool("second", true);
         var service = new FakePreferencesService();
-        var session = new PreferenceEditSession(service);
+        var session = new PreferenceEditSession(new Lazy<IPreferencesService>(() => service));
         session.SelectNode(Node(first, second));
 
         // Act
@@ -69,7 +70,7 @@ public sealed class PreferenceEditSessionTests
         var preference = CreateBool("sample", false);
         var expected = new InvalidOperationException("保存失败");
         var service = new FakePreferencesService { SaveException = expected };
-        var session = new PreferenceEditSession(service);
+        var session = new PreferenceEditSession(new Lazy<IPreferencesService>(() => service));
         session.SelectNode(Node(preference));
         preference.CurrentValue = true;
 
@@ -88,7 +89,7 @@ public sealed class PreferenceEditSessionTests
         // Arrange
         var preference = CreateBool("sample", false);
         var service = new FakePreferencesService { SaveResult = false };
-        var session = new PreferenceEditSession(service);
+        var session = new PreferenceEditSession(new Lazy<IPreferencesService>(() => service));
         session.SelectNode(Node(preference));
         preference.CurrentValue = true;
 
@@ -107,7 +108,7 @@ public sealed class PreferenceEditSessionTests
         // Arrange
         var preference = CreateBool("sample", false);
         var service = new FakePreferencesService();
-        var session = new PreferenceEditSession(service);
+        var session = new PreferenceEditSession(new Lazy<IPreferencesService>(() => service));
         session.SelectNode(Node(preference));
         preference.CurrentValue = true;
 
@@ -130,7 +131,7 @@ public sealed class PreferenceEditSessionTests
         var first = CreateBool("first", false);
         var second = CreateBool("second", false);
         var service = new FakePreferencesService();
-        var session = new PreferenceEditSession(service);
+        var session = new PreferenceEditSession(new Lazy<IPreferencesService>(() => service));
 
         // Act
         session.SelectNode(Node(first));
@@ -149,7 +150,7 @@ public sealed class PreferenceEditSessionTests
         // Arrange
         var preference = CreateBool("sample", false);
         var service = new FakePreferencesService { SaveException = new InvalidOperationException("第一次失败") };
-        var session = new PreferenceEditSession(service);
+        var session = new PreferenceEditSession(new Lazy<IPreferencesService>(() => service));
         session.SelectNode(Node(preference));
         session.Save().Should().Be(PreferenceSaveOutcome.Failed);
 
@@ -167,7 +168,7 @@ public sealed class PreferenceEditSessionTests
     {
         // Arrange
         var service = new FakePreferencesService();
-        var session = new PreferenceEditSession(service);
+        var session = new PreferenceEditSession(new Lazy<IPreferencesService>(() => service));
 
         // Act
         PreferenceSaveOutcome outcome = session.Save();
