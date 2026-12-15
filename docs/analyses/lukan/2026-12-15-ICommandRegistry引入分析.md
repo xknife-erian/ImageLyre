@@ -5,7 +5,7 @@
 | 日期 | 2026-12-15 |
 | 主题 | cangming `ICommandRegistry` 是否/如何引入 ImageLyre |
 | 状态 | 分析完成，待设计决策 |
-| 对应计划 | `docs/plans/lukan/PLAN-0008-cangming契约引入.md` P1 |\n| 设计裁决 | `docs/design/lukan/DESIGN-0006-命令注册表与动作条件.md` 0.3；本文件保留分析过程，早期关于契约归属/ Rx / When 字面子集的建议已被设计取代 |
+| 对应计划 | `docs/plans/lukan/PLAN-0008-cangming契约引入.md` P1 |\n| 设计裁决 | `docs/design/lukan/DESIGN-0006-命令注册表与动作条件.md` 1.0（已评审，三视角十二轮）；本文件保留分析过程，早期关于契约归属/Rx/When 字面子集的建议已被设计取代 |
 | 相关约束 | `PLAN-0009` 插件形态统一（默认模块契约、IoC 例外）；`PLAN-0008` D1–D5 |
 
 ## 1 结论摘要
