@@ -2,7 +2,9 @@ using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
 using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
+using Cangming.PicoPlugins.Exceptions;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Habits;
 using ImageLyre.Shell.Contracts.Menus;
 
 namespace ImageLyre.Module.Shell;
@@ -80,4 +82,26 @@ internal sealed class ShellModuleContext : BaseModuleContext
     public IMenuRegistry Menus => _ioc?.Value.Resolve<IMenuRegistry>()
         ?? throw new InvalidOperationException(
             "宿主未注册 IMenuRegistry：壳窗口无法取得菜单注册表，请检查 Bootstrap 容器的注册。");
+
+    /// <summary>用户习惯服务；提供者缺席时为 <see langword="null"/>，壳按默认几何打开窗口。</summary>
+    /// <remarks>
+    /// 这是模块契约，走 <see cref="ShellModule.DeclareDependencies"/> 里的 <c>Optional</c> 声明与本类的
+    /// <c>UseOptional</c> 解析，不经过 IoC 容器：首选项与习惯这类模块服务都不在宿主容器里注册。
+    /// 只在 <c>ShellWindow</c> 构造时取一次，缺席时窗口照常构造，几何恢复与保存都跳过。
+    /// 上下文尚未完成注入时（只做部分注入的测试夹具）按缺席处理，因为可选的几何记忆不应阻断窗口构造。
+    /// </remarks>
+    public IHabitService? Habits
+    {
+        get
+        {
+            try
+            {
+                return UseOptional<IHabitService>()?.Value;
+            }
+            catch (PluginIsNotLoadedYetException)
+            {
+                return null;
+            }
+        }
+    }
 }

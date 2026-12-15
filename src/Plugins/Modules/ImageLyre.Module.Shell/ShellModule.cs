@@ -4,6 +4,7 @@ using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
 using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
+using ImageLyre.Contracts.Habits;
 using ImageLyre.Shell.Contracts;
 using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Contracts.Theming;
@@ -15,9 +16,10 @@ namespace ImageLyre.Module.Shell;
 /// <remarks>
 /// <para>
 /// 壳是 M1 唯一的 UI 型 Module：它接收槽位管理器注入、贡献槽位、构造 <see cref="ShellWindow"/>，
-/// 并实现 <see cref="IWorkbenchShell"/> 让宿主把窗口挂到桌面。它不消费任何模块契约，
-/// 因此 <c>DeclareDependencies</c> 保持空声明；槽位管理器走 <see cref="ISupportSlotManager"/> 的独立注入通道，
-/// 本地化服务走 <see cref="ISupportUsingIoC"/> 从宿主容器解析，两者都不写进依赖声明，也不经 <c>Use&lt;T&gt;()</c> 取用。
+/// 并实现 <see cref="IWorkbenchShell"/> 让宿主把窗口挂到桌面。模块契约方面只可选依赖
+/// <see cref="IHabitService"/>（用户习惯服务，用于持久化窗口几何），提供者缺席时壳照常启动并按默认几何打开；
+/// 槽位管理器走 <see cref="ISupportSlotManager"/> 的独立注入通道，本地化服务走 <see cref="ISupportUsingIoC"/>
+/// 从宿主容器解析，两者都不写进依赖声明，也不经 <c>Use&lt;T&gt;()</c> 取用。
 /// </para>
 /// <para>
 /// 时序铁律：构造函数只装配上下文，不读任何依赖；两个 <c>InjectAsync</c> 重载都只保存延迟引用；
@@ -93,13 +95,15 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
     public override Lazy<IWorkbenchShell> Build(params object[] args) =>
         _shell ??= new Lazy<IWorkbenchShell>(() => new ShellWindow(_context));
 
-    /// <summary>壳没有模块依赖：窗口只使用注入的槽位管理器。</summary>
-    /// <param name="modules">依赖声明构建器，本方法不使用。</param>
-    /// <remarks>方法体保持空声明，不产生副作用；依赖展示与启动顺序都不需要壳参与。</remarks>
+    /// <summary>壳对 <see cref="IHabitService"/> 只做可选依赖，提供者缺席时窗口仍按默认几何打开。</summary>
+    /// <param name="modules">依赖声明构建器。</param>
+    /// <remarks>
+    /// 习惯服务只影响窗口几何的记忆，声明成 <c>Optional</c> 而非 <c>Require</c>：没有安装习惯插件的配置里壳必须照常启动。
+    /// 本方法会被读依赖与读顺序各调用一次，因此这里不能写任何副作用。
+    /// </remarks>
     protected override void DeclareDependencies(IModuleDeclarationBuilder modules)
     {
-        // 壳不消费任何模块契约：槽位管理器走 ISupportSlotManager 注入，不走依赖声明。
-        // 本方法会被读依赖与读顺序各调用一次，因此这里不能写任何副作用。
+        modules.Optional<IHabitService>();
     }
 
     /// <summary>启动时注册壳文案源，并记录一行日志；不构造任何控件。</summary>

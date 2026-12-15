@@ -11,6 +11,7 @@ using Cangming.Logs;
 using Cangming.PicoPlugins.Avalonias.Slots;
 using Cangming.PicoPlugins.Core.Features;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Habits;
 using ImageLyre.Module.Shell.Internal;
 using ImageLyre.Shell.Contracts;
 using ImageLyre.Shell.Contracts.Menus;
@@ -43,6 +44,11 @@ namespace ImageLyre.Module.Shell;
 /// M1 不提供运行期摘除附着物，控件树随窗口销毁由 Avalonia 统一回收。
 /// </para>
 /// <para>
+/// 窗口几何：构造时经可选的 <see cref="IHabitService"/> 读取 <c>window.main</c> 分组的四个值，合法时恢复
+/// <c>Width</c>/<c>Height</c>/<c>Left</c>/<c>Top</c> 并改为手动定位，非法、过小、离屏或服务缺席时保持 1280×800 居中；
+/// 关闭时只记录 Normal 状态的几何并刷一次盘，最大化、最小化与全屏跳过。
+/// </para>
+/// <para>
 /// 基类必须是 <c>AtomUI.Desktop.Controls.Window</c>，不能改回 <c>Avalonia.Controls.Window</c>：
 /// Avalonia 原生 Window 在 AtomUI 主题下没有 OverlayLayer，打开「文件」子菜单或任何 Popup 时会抛
 /// <c>InvalidOperationException: Unable to create IPopupImpl and no overlay layer is found for the target control</c>。
@@ -56,6 +62,7 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     private readonly ILocalizationService _localization;
     private readonly ISlotManager _slotManager;
     private readonly IMenuRegistry _menuRegistry;
+    private readonly IHabitService? _habits;
     private readonly ToolbarSlotPanel _toolbarPanel;
     private readonly ViewportSlotPanel _viewportPanel;
     private readonly DockPaneSlotPanel _panel;
@@ -95,6 +102,9 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         MinHeight = 600;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
+        _habits = context.Habits;
+        ApplyRestoredGeometry();
+
         _toolbarPanel = CreateToolbarPanel(_slotManager);
         _viewportPanel = new ViewportSlotPanel(_slotManager, _localization);
         _panel = new DockPaneSlotPanel(_slotManager, _localization);
@@ -103,8 +113,85 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         BuildMenu();
         Content = BuildLayout();
         Opened += OnFirstFrameOpened;
+        Closing += OnWindowClosing;
         _localization.LanguageChanged += OnLanguageChanged;
         _menuRegistry.Changed += OnMenuRegistryChanged;
+    }
+
+    /// <summary>有合法习惯记录时按记录恢复几何并改为手动定位；否则保留 1280×800 居中。</summary>
+    /// <remarks>
+    /// 只在构造期读一次习惯；记录缺失、非法、过小或与主屏工作区相交不足时都不改默认几何。
+    /// <c>RenderScaling</c> 在窗口挂到平台之前可能取不到真实值，取不到时按 1 处理，与几何类的归一化一致。
+    /// </remarks>
+    private void ApplyRestoredGeometry()
+    {
+        if (_habits is null)
+            return;
+
+        double scaling = GetRenderScaling();
+
+        if (WindowGeometry.TryRestore(_habits, TryGetWorkingArea(), scaling, out WindowGeometry? geometry)
+            && geometry is { } restored)
+        {
+            Width = restored.Width;
+            Height = restored.Height;
+            Position = restored.ToPixelPosition(scaling);
+            WindowStartupLocation = WindowStartupLocation.Manual;
+        }
+    }
+
+    /// <summary>关闭时记录 Normal 状态的窗口几何并刷盘。</summary>
+    /// <param name="sender">窗口，本方法不使用。</param>
+    /// <param name="e">关闭事件参数，本方法不使用。</param>
+    /// <remarks>
+    /// 习惯服务缺席时跳过；最大化、最小化与全屏时 <see cref="WindowGeometry.Capture"/> 返回 <see langword="null"/>，
+    /// 不把全屏尺寸写回。这是唯一写盘的地方，窗口拖动与缩放期间不写盘。
+    /// </remarks>
+    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_habits is null)
+            return;
+
+        WindowGeometry? geometry = WindowGeometry.Capture(
+            WindowState, Width, Height, Position, GetRenderScaling());
+
+        if (geometry is null)
+            return;
+
+        geometry.Save(_habits);
+        _habits.Flush();
+    }
+
+    /// <summary>读取当前渲染缩放；取不到或值非法时按 1 处理。</summary>
+    private double GetRenderScaling()
+    {
+        try
+        {
+            double scaling = RenderScaling;
+
+            return double.IsFinite(scaling) && scaling > 0 ? scaling : 1.0;
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogDebug(ex, "读取渲染缩放失败，窗口几何按 1 倍缩放处理。");
+
+            return 1.0;
+        }
+    }
+
+    /// <summary>读取主屏工作区的像素矩形；取不到时为 <see langword="null"/>，几何校验退化为尺寸校验。</summary>
+    private PixelRect? TryGetWorkingArea()
+    {
+        try
+        {
+            return Screens.Primary is { } primary ? primary.WorkingArea : null;
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogDebug(ex, "读取主屏工作区失败，窗口几何只做尺寸校验。");
+
+            return null;
+        }
     }
 
     /// <summary>首个可见帧之后写一次 <c>first.frame</c> 时间戳，退出每帧路径。</summary>
