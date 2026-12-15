@@ -15,7 +15,8 @@
 | 0.11 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.8：订阅方在途计数/资源释放协议、OnStop 等本服务回调、Resync 全量基线、TryGetActionCondition presence、三档 Surface 验收、模板三态 |
 | 0.12 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.9：stopped/in-flight 原子门、UI 异步续体生命周期、连续溢出 Resync 合并、清除停止/参数化残留 |
 | 0.13 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.10：服务侧 drainer 原子门、UI 续体令牌不计数、OnStop 5s 有界等待/管理器 15s 关系、LYRE-STOP-001 资源延迟释放 |
-| 0.14 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.11：OnStop 按插件总预算 BUDGET；全部派生异步工作纳入；cangming 管理器 quiescence 登记为运行期停用/重建前置缺口 |
+| 0.14 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.11：OnStop 按插件总预算 BUDGET；全部派生异步工作纳入；cangming 管理器 quiescence 登记为运行期停用/重建前置缺口 |
+| 0.15 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.12：异步通则/截止时间传递写进正文、G-QUIESCE 登记、管理器重启移出本期 |
 
 ## 1 目标
 
@@ -162,7 +163,7 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 
 ## 10 ICommandRegistry 设计
 
-设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.11 待评审。三视角九轮评审的阻断与应改已落到 0.11：
+设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.12 待评审。三视角十轮评审的阻断与应改已落到 0.12：
 
 - 核心契约（命令、动作条件、KeyCombination 数据）放基础 `ImageLyre.Contracts`；基础契约不引 `System.Reactive`，`IObservable<T>` 用自有载荷；实现可用 Rx 但不暴露 `Subject`；
 - `When` 第一期只支持布尔表达式；动作条件服务同时负责状态与编译/求值，命令模块注册时编译并缓存引用键集，条件变化只重算受影响命令；
@@ -172,6 +173,6 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 - 注册句柄绑定注册代际，旧句柄不误删新命令；插件 `OnStart` 失败回滚，`OnStop` 取消/等待本插件在飞命令；
 - Undo/Redo 历史自闭环，标签保存本地化键/可刷新提供方，命令注销不使历史失效；当前无文档模型，不实现 undo/redo 契约；
 - 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；该迁移与 TryGet/helper 是独立 T02b；
-- 第一批实施顺序：T01 契约 → T02 ActionConditions/Commands 模块（TDD）→ T03 键表/热键 → T02b 菜单迁移。\n- 前置缺口（不在本期实现）：运行期单插件停用/重建须解决 cangming 管理器的 quiescence（强制停止超时/重建不得 Dispose 仍在回调或命令中的旧实例，或由插件实现延迟释放）；本期只做协作式宿主关停，不启用运行期停用/重建。
+- 第一批实施顺序：T01 契约 → T02 ActionConditions/Commands 模块（TDD）→ T03 键表/热键 → T02b 菜单迁移。\n- 前置缺口 G-QUIESCE（不在本期实现）：运行期单插件停用/重建须解决 cangming 管理器的 quiescence（强制停止超时/重建不得 Dispose 仍在回调或命令中的旧实例，或由插件实现延迟释放）；本期只做协作式宿主关停，不启用运行期停用/重建。
 
-下一步：将 DESIGN-0006 0.11 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
+下一步：将 DESIGN-0006 0.12 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
