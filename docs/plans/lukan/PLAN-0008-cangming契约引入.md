@@ -8,7 +8,8 @@
 | 0.4 | 2026-12-15 | 历史 | lukan | `ICommandRegistry` 设计落地：DESIGN-0006（核心契约进基础 Contracts、IObservable 自有载荷无 Rx、命令/动作条件各自为 Module、When 实现、Undo/Redo 边界）；下一步实施计划 |
 | 0.5 | 2026-12-15 | 历史 | lukan | 条件状态服务定名 `IActionConditionStateService`，模块定名 `ImageLyre.Module.ActionConditions`；同步 DESIGN-0006 0.2 与分析引用 |
 | 0.6 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.3 处置三视角评审：契约进基础 Contracts 且无 Rx；When 第一期仅布尔、求值归动作条件服务；分派/键过滤/句柄代际/可发现性/本地化/Undo 自闭环；同步任务拆分与 §8 前置决策 |
-| 0.7 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.4：条件契约独立 `ActionConditions` 命名空间、编译句柄原子求值、单 drainer、事件语法、提供方停止语义、取消结果、CommandSurface/参数化命令、诊断码；计划任务/§2.2 同步 |
+| 0.7 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.4：条件契约独立 `ActionConditions` 命名空间、编译句柄原子求值、单 drainer、事件语法、提供方停止语义、取消结果、CommandSurface/参数化命令、诊断码；计划任务/§2.2 同步 |
+| 0.8 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 0.5：动作条件值域收窄 bool；命令/条件停止语义对称；事件 diff 由 drainer 负责；队列合并/有界；取消/超时分离；本期不注册参数化公共命令；Category/Description 回退与 TryGet 前置；CommandId 稳定性 |
 
 ## 1 目标
 
@@ -92,7 +93,7 @@
 | C 消费者 | 每个引入契约 | 至少一个真实调用点；不是“先建接口等以后用” |
 | D 失败路径 | 命令冲突、键表冲突、任务取消、文件取消、凭据失败、通知失败 | 均有确定性结果/诊断，不静默、不拖垮启动 |
 | E 主题 | 通知/状态栏/首选项设置页 | 亮/暗可读，无固定颜色字面量；`verify-theme` 不回退 |
-| F 纪律 | 构建/测试/QA | 0/0；既有 14 套 + 新增测试全绿；`verify-m1`/`verify-g2`/`verify-theme`/`smoke` 不回退 |
+| F 纪律 | 构建/测试/QA | 0/0；既有 15 套 + 新增测试全绿；`verify-m1`/`verify-g2`/`verify-theme`/`smoke` 不回退 |
 
 ## 6 风险
 
@@ -132,7 +133,7 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 
 | 编号 | 问题 | 建议 |
 | :--- | :--- | :--- |
-| D1 | `CommandDescriptor.DisplayName` 是否承担本地化 | 已定：`Visibility=User` 必须给 `TitleKey`；`DisplayName` 只作回退/诊断；UI 消费者渲染时用本地化服务解析，缺键回退 DisplayName，不展示裸键 |
+| D1 | `CommandDescriptor.DisplayName` 是否承担本地化 | 已定：`Surfaces` 含 `User` 必须给 `TitleKey`；`DisplayName` 只作回退/诊断；Category/Description 也需键并走回退链；UI 消费者渲染时用可判缺键的本地化解析（T02b 补 TryGet/helper），不展示裸键 |
 | D2 | 是否在契约工程引 `System.Reactive` | 已定：命令/动作条件在基础 `ImageLyre.Contracts` 不引 Rx，使用 BCL `IObservable<T>` + ImageLyre 变更载荷；实现可内部用 Rx；键表契约后续若需 Unit 再只在 Shell 契约引 |
 | D3 | `IHotkeyManager` 的位置 | 仍先作为 UI 宿主适配（登记 IoC 例外）；T03 前确认注入点/窗口事件；不为了统一强塞进模块 |
 | D4 | `IMenuRegistry` 是否模块化 | 已由 ADR-0010 定为宿主 IoC 例外；T02b 可迁移菜单但不改其来源；现有 CommandId 全局唯一需改成多入口规则并测试 |
@@ -155,16 +156,16 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 
 ## 10 ICommandRegistry 设计
 
-设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.4 待评审。三视角两轮评审的阻断与应改已落到 0.4：
+设计文档：[DESIGN-0006 命令注册表与动作条件](design/lukan/DESIGN-0006-命令注册表与动作条件.md) 0.5 待评审。三视角三轮评审的阻断与应改已落到 0.5：
 
 - 核心契约（命令、动作条件、KeyCombination 数据）放基础 `ImageLyre.Contracts`；基础契约不引 `System.Reactive`，`IObservable<T>` 用自有载荷；实现可用 Rx 但不暴露 `Subject`；
 - `When` 第一期只支持布尔表达式；动作条件服务同时负责状态与编译/求值，命令模块注册时编译并缓存引用键集，条件变化只重算受影响命令；
 - 命令/动作条件模块各自为 `Pico` Module；命令模块 `Require + After` 动作条件；无 IoC/Plugin 注入；菜单 `IMenuRegistry` 按 ADR-0010 仍是宿主 IoC 例外；
 - 可见性/参数/关键词/分类键进入命令描述符；`User` 命令必须有 `TitleKey`，`DisplayName` 只作回退；新增 `GetAllCommands()` 供面板灰显；
-- 分派规则：锁内只改状态，锁外观察者快照逐个异常隔离；不持锁调 When/谓词/Equals；流同步有序无回放；键过滤、diff/合并、重入排队；
+- 分派规则：写操作不等待观察者；锁内只改状态/版本并入队；条件与命令各一个串行 drainer，锁外算 diff/分发、异常隔离；同流不并发、跨流消费者自行同步；When 编译句柄在状态快照上原子求值；不持锁调 When/谓词；键过滤、条件队列按 key 合并/有界、重入排队；
 - 注册句柄绑定注册代际，旧句柄不误删新命令；插件 `OnStart` 失败回滚，`OnStop` 取消/等待本插件在飞命令；
 - Undo/Redo 历史自闭环，命令注销不使历史失效；当前无文档模型，不实现 undo/redo 契约；
 - 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 需改多入口唯一性；该迁移是独立 T02b；
 - 第一批实施顺序：T01 契约 → T02 ActionConditions/Commands 模块（TDD）→ T03 键表/热键 → T02b 菜单迁移。
 
-下一步：将 DESIGN-0006 0.3 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
+下一步：将 DESIGN-0006 0.5 交三视角复审，无阻断后写 ICommandRegistry 实施计划与任务书，再进入代码。
