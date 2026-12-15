@@ -133,6 +133,19 @@ IObservable<CommandRegistryChange> AvailableCommandsChanged { get; }
 
 ## 6 上下文键与 When
 
+### 6.0 设计目标
+
+`IContextKeyService` 是应用级、运行时的“上下文条件表”，不是命令注册表的子模块，也不是设置/习惯/事件总线。
+
+1. **统一条件源**：给命令、菜单、工具栏、快捷键、界面显隐提供同一份动态条件，例如 `editor.hasFocus`、`document.isDirty`、`selection.hasItems`、`user.isAdmin`；命令的 `When` 只读这一份条件，不在每个插件里再造判断源。
+2. **写读解耦**：壳、文档、Feature 写 key；命令注册表、菜单、界面只读/订阅；写者不需要知道谁在消费，消费者不需要知道谁在写；跨插件只通过 `IContextKeyService` 契约。
+3. **快照 + 变更流**：`GetContextKey`/`GetContextKey` 是查询时的权威快照；`ContextKeyChanged` 是 hot、无回放的变更流；消费者按快照查询、按流刷新；等值不推送，移除推 null。
+4. **简单、确定、可测试**：值是简单值（bool/enum/string/数值/null），dot 分层键有稳定命名；不求值命令、不执行业务、不抛业务异常；测试可以直接设置 key 来模拟焦点/文档/权限状态，不必造 UI。
+5. **无 UI 依赖**：服务和契约不引 Avalonia/AtomUI；可运行在无界面 Module/CLI；流不承诺 UI 线程，UI 消费者自行调度。
+6. **作用域明确**：第一期是一个应用级、描述“当前激活上下文”的条件表；没有多窗口/多编辑器的独立 scope。多窗口场景若需要每窗口独立条件，必须另立 scoped context，不能用全局 key 假装每窗口状态（这是后续扩展点，不在本期）。
+7. **生命周期与边界**：运行期临时状态，不持久化、不进入 Preferences/Habits；没有文档/编辑历史；大对象、敏感信息、高频遥测不放这里。key 若由插件写入，插件停止时应自行移除（当前 v1 不做运行期停用通知，登记缺口）。
+
+**非目标**：不保存“当前文档”内容、不充当命令历史、不做完整状态管理/依赖追踪、不做 UI 绑定框架、不做权限判定（权限另有 `IAuthorizationContext` 等契约）；`When` 只读条件，不执行命令。
 ### 6.1 IContextKeyService
 
 ```csharp
