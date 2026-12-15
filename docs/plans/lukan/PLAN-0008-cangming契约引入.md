@@ -19,7 +19,8 @@
 | 0.15 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.12：异步通则/截止时间传递写进正文、G-QUIESCE 登记、管理器重启移出本期 |
 | 0.16 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.13：跨线程异步用 in-flight/租约、在飞命令纳入延迟释放、停止验收补齐 |
 | 0.17 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.14：§10/§11 补原子门、共享 deadline、LYRE-STOP-001、派生异步、长命令、G-QUIESCE 负向验收 |
-| 0.18 | 2026-12-15 | 待评审 | lukan | DESIGN-0006 1.0 通过三视角十二轮评审；下一步写 ICommandRegistry 实施计划与任务书 |
+| 0.18 | 2026-12-15 | 历史 | lukan | DESIGN-0006 1.0 通过三视角十二轮评审；下一步写 ICommandRegistry 实施计划与任务书 |
+| 0.19 | 2026-12-15 | 待评审 | lukan | ICommandRegistry 实施计划已落 PLAN-0010 0.1（T01 Contracts、T02 ActionConditions、T03 Commands、T04 About 真实消费者、T05 收口），待评审后开工 |
 
 ## 1 目标
 
@@ -178,4 +179,4 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 - 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；该迁移与 TryGet/helper 是独立 T02b；
 - 第一批实施顺序：T01 契约 → T02 ActionConditions/Commands 模块（TDD）→ T03 键表/热键 → T02b 菜单迁移。\n- 前置缺口 G-QUIESCE（不在本期实现）：运行期单插件停用/重建须解决 cangming 管理器的 quiescence（强制停止超时/重建不得 Dispose 仍在回调或命令中的旧实例，或由插件实现延迟释放）；本期只做协作式宿主关停，不启用运行期停用/重建。
 
-下一步：写 ICommandRegistry 实施计划与任务书，再进入代码。
+下一步：评审 [PLAN-0010](PLAN-0010-命令注册表与动作条件实施.md) 0.1，通过后按 T01→T05 实施。
