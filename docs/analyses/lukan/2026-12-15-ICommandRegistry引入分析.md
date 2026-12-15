@@ -10,14 +10,14 @@
 
 ## 1 结论摘要
 
-1. `ICommandRegistry` 值得引入：ImageLyre 的菜单已经预留 `CommandId`/`Gesture`，但还没有命令注册、执行、可用性查询与变更流，菜单点击仍是 `MenuItemDefinition.Invoke` 直接委托。
+1. `ICommandRegistry` 值得引入：命令不是菜单的附属物；任何插件（Feature 或 Module）都可以把“可被显式触发的动作”注册成命令，菜单只是其中一个消费者。ImageLyre 的菜单已经预留 `CommandId`/`Gesture`，但还没有命令注册、执行、可用性查询与变更流，菜单点击仍是 `MenuItemDefinition.Invoke` 直接委托。
 2. **不能只把 cangming 的 `InMemoryCommandRegistry` 原样搬过来**：它不解析 `CommandDescriptor.When`，也不订阅 `IContextKeyService`；`AvailableCommandsChanged` 只在注册/注销时触发，不覆盖 `CanExecute` 状态变化。契约声明的语义比默认实现多。
 3. ImageLyre 第一期建议实现：
    - 注册/注销/执行/查询（复制 cangming 语义）；
    - `When` 表达式求值 + `IContextKeyService` 订阅，使上下文变化能驱动可用性；
    - `CanExecutePredicate` 只在查询时求值，不承诺任意外部状态的自动通知（见 §4.3）；
    - 不依赖 Avalonia；作为 `ImageLyre.Shell.Contracts` 契约与独立 Module 实现。
-4. 命令的显示名、菜单标题、快捷键是三个不同概念：菜单仍由 `MenuItemDefinition.TitleKey` 显示；`CommandDescriptor.DisplayName` 只作诊断/未来命令面板文本；快捷键归 `IKeybindingMap`，不在 `ICommandRegistry` 内处理。
+4. 命令与菜单/快捷键是三个不同概念：命令是“可执行动作的身份与执行面”，菜单是入口结构，快捷键是触发方式；菜单仍由 `MenuItemDefinition.TitleKey` 显示，`CommandDescriptor.DisplayName` 先作诊断/未来命令面板文本，快捷键归 `IKeybindingMap`。命令可以没有菜单、没有快捷键，也可以同时出现在多个入口。
 5. 第一批工作应先做契约与模块实现，壳/Feature 菜单迁到 `CommandId` 是后续集成，不要与命令注册表实现混在一个任务里。
 
 ## 2 现状盘点
@@ -102,7 +102,7 @@ public sealed record MenuItemDefinition(
 
 - 放 `ImageLyre.Shell.Contracts/Commands`；不引 Avalonia/AtomUI；
 - `AvailableCommandsChanged` 使用 `IObservable<Unit>`，需要 `System.Reactive`；建议只在 `ImageLyre.Shell.Contracts` 引入，`ImageLyre.Contracts` 保持无 Rx；
-- 契约直接抄 cangming 语义；不引入 `Cangming.*` 包依赖；
+- 契约语义抄 cangming；不引入 `Cangming.*` 包依赖；Keybinding/默认快捷键类型按归属拆分，命令核心不依赖 UI；
 - `CommandId` 命名沿用 ImageLyre 已有的 `lyre.*` 小写风格（`lyre.help.about`、`lyre.tools.preferences`），不改成 cangming 示例的 `File.Save`；ID 只作稳定身份，不作为显示文本。
 
 ### 4.2 模块边界
@@ -163,7 +163,7 @@ public sealed record MenuItemDefinition(
 2. **CanExecute 无通知源**：predicate 依赖的外部状态变化无法自动推流，第一期只能查询时求值 + 上下文键驱动；不要写成“全部状态变化都能通知”。
 3. **命令与菜单耦合**：命令注册表本身不依赖菜单；如果先改菜单再建命令服务，会出现两套执行入口；按 T01/T02 顺序拆开。
 4. **插件生命周期**：Feature/Module 的 `OnStart` 注册命令、`OnStop` 注销；重复 ID/注销失败要可诊断；不能把命令句柄丢掉。
-5. **Rx 依赖**：`Unit` 让 Shell.Contracts 带走 System.Reactive；需确认 CLI/基础契约是否接受；第一期把依赖限制在 Shell 契约。
+5. **Rx 依赖**：`Unit` 让 Shell.Contracts 带走 System.Reactive；若命令核心契约移到 `ImageLyre.Contracts`，改用基础契约自己的变更类型，避免 CLI/插件被迫带 Rx。
 6. **命名/本地化**：`lyre.*` 现有 ID 不要重命名；DisplayName 的本地化策略不能和菜单 TitleKey 混成两套真相。
 
 ## 7 待设计阶段决策
@@ -175,8 +175,20 @@ public sealed record MenuItemDefinition(
 5. 命令注册失败（重复 ID/非法命令）按插件启动失败还是命令不可用处理；
 6. 是否允许注销正在执行的命令（建议不取消、快照继续）；
 7. `ICommandRegistry` 是否与 `IKeybindingMap` 共用模块；建议分离，一契约一模块；
-8. 命令 ID 命名规范是否固定为 `lyre.<area>.<action>`，现有 ID 全部保留。
-
+8. 命令 ID 命名规范是否固定为 `lyre.<area>.<action>`，现有 ID 全部保留；
+9. 命令是否允许不带菜单/快捷键注册（后台/自动化命令）；建议允许；
+10. 命令核心契约放 `ImageLyre.Contracts` 还是 `ImageLyre.Shell.Contracts`；后台 Module/CLI 是否也要注册命令；
+11. 命令的“可发现性”是否需要隐藏/仅自动化标记；参数化命令是否进入命令面板。
 ## 8 下一步
 
 本分析不修改代码。下一份产物应是 `DESIGN-0005`（或独立设计小节）：确定 §7 的决策、契约字段/错误语义、`When` 求值器与模块依赖、测试边界；之后再写 ICommandRegistry 的实施计划与任务书。
+### 4.7 命令不是菜单命令：通用注册面
+
+作者明确：**不是只有菜单项才能是 command，任何定义成 command 的动作都可以注册**。这会改变契约归属与消费者边界：
+
+- 命令是**可被显式触发的动作**，不是菜单的同义词；菜单、工具栏、快捷键、命令面板、上下文菜单、自动化/CLI 都只是消费者；
+- 任何插件（不只是 Feature）都可以注册命令；后台 Module 可以注册没有菜单、没有快捷键的命令，供命令面板/自动化/CLI 或其他消费者调用；
+- 命令可以不注册菜单、不设置 Gesture；`ICommandRegistry` 不应依赖 `IMenuRegistry` 或 UI；
+- 命令仍有边界：它面向“显式调用”，不是插件之间的通用 RPC/服务定位器。插件间功能协作优先用模块契约；命令用于用户/自动化可调用的公开动作，跨插件调用它必须接受命令的可用性、参数与生命周期语义；
+- `DisplayName`/`Category`/`Description` 因而不是菜单标题的替代，而是命令可发现性的元数据；是否需要独立隐藏标记（例如仅内部自动化可用的命令）留到设计阶段；
+- 需要设计阶段决定命令核心契约的归属：`ImageLyre.Shell.Contracts`（UI 命令）还是 `ImageLyre.Contracts`（后台/CLI 也可注册）；这会决定 `IObservable<Unit>` 与 `System.Reactive` 是否进入基础契约。
