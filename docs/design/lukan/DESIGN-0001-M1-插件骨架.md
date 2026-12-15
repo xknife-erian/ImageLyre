@@ -102,13 +102,16 @@ M1 的目标是让插件机制在真实宿主上跑通，并证明 ADR-0001 §2.
 | `ImageLyre.Module.Platform` | `src/Plugins/Modules/ImageLyre.Module.Platform` | Module 插件 | 提供 `IPlatformCapabilities`：读 `RuntimeInformation` 组装能力矩阵，M1 只声明 Windows 的实测结果，其余平台按未知处理；持有 `PlatformModuleContext` |
 | `ImageLyre.Module.Performance` | `src/Plugins/Modules/ImageLyre.Module.Performance` | Module 插件 | 提供 `IPerformanceMonitor`：按需采样内存、线程与运行时长，`SnapshotUpdated` 返回永不触发的流；声明 `Require<IPlatformCapabilities>` 与 `After<IPlatformCapabilities>`，因为可采指标以平台能力为准；持有 `PerformanceModuleContext` |
 | `ImageLyre.Feature.About` | `src/Plugins/Features/ImageLyre.Feature.About` | Feature 插件 | 向 `IMenuRegistry` 注册「帮助 → 关于」，点击时打开只读的关于窗口（产品、版本、运行时、操作系统、许可证、版权）；实现 `ILocalizationSource` 提供中英文案；持有 `AboutFeatureContext`；引用 `ImageLyre.Shell.Contracts`、`ImageLyre.Contracts`、路线包与 AtomUI，不引用任何 Module 工程 |
+| `ImageLyre.Feature.Preference` | `src/Plugins/Features/ImageLyre.Feature.Preference` | Feature 插件 | 「工具 → 首选项」窗口：偏好树、编辑器、保存；依赖 `IPreferencesService`，实现 `IPreferenceManifest`/`ILocalizationSource`；持有 `PreferenceFeatureContext`；不引用任何 Module 工程 |
+| `ImageLyre.Module.PreferenceService` | `src/Plugins/Modules/ImageLyre.Module.PreferenceService` | Module 插件 | 提供 `IPreferencesService`；TOML 首选项读写与插件 manifest 扫描；持有 `PreferencesServiceModuleContext`；引用契约、机制与日志包，不引用 UI/其他插件 |
+| `ImageLyre.Module.HabitService` | `src/Plugins/Modules/ImageLyre.Module.HabitService` | Module 插件 | 提供 `IHabitService`；隐式状态 TOML 读写；持有 `HabitServiceModuleContext`；引用契约、机制与日志包，不引用 UI/其他插件 |
 | `ImageLyre.Module.Broken` | `src/Plugins/Modules/ImageLyre.Module.Broken` | Module 插件（测试） | 构造函数抛异常，验证构造失败隔离；不随产品发布 |
 
 `ImageLyre.App` 与 `ImageLyre.Bootstrap` 的分界只有一条：Bootstrap 处理“插件就绪之前”的机制启动，App 处理进程入口与生命周期转交；2026-11-25 起欢迎界面、主窗体挂载与桌面关停已由 `ImageLyre.UI.Desktop` 承载，App 不再编排这些步骤。App 是入口，不是界面宿主：主窗体由壳插件产出，Presentation 把它挂到桌面。
 
 目录按职责分三处，物理归置不改变层归属：`src/App/` 放进程入口与启动链（`ImageLyre.App`、`ImageLyre.Bootstrap`），`src/Infrastructure/` 放共享库，其中 `Contracts/` 子目录专放契约与领域（`ImageLyre.Domains`、`ImageLyre.Contracts`、`ImageLyre.Shell.Contracts`），其余共享实现留在 `Infrastructure/` 根下（`ImageLyre.Shell.Attachments`、`ImageLyre.Shell.Menus`、`ImageLyre.Localization`），`src/Plugins/Modules/` 与 `src/Plugins/Features/` 分别放 Module 与 Feature 插件。判据以本表“类型”列为准：Bootstrap 放在 App 目录下仍是 L1 的启动链而不是 L5；契约单独成子目录只是让“契约层不得引用 UI”在路径上可读，不改变依赖方向。
 
-每个工程旁边必须有 README.md，写四件事：意义、边界（不放什么）、依赖方向（引谁、被谁引）、边界变化时该改哪份文档。新建工程先写 README 再写代码，空工程同样要有 README，`ImageLyre.Domains` 是 M1 唯一的空工程，它的 README 就是“第一批领域对象出现前该不该往里放东西”的判据。没有 README 的工程视为未完成，验收 E 会逐工程检查。
+每个工程旁边必须有 README.md，写四件事：意义、边界（不放什么）、依赖方向（引谁、被谁引）、边界变化时该改哪份文档。插件工程还要有插件补充节：提供什么、宿主基础设施例外（类型+原因）、释放什么、测试接缝、已知缺口；依赖方向只链接到 `DeclareDependencies` 与 context，不复述完整清单。新建工程先写 README 再写代码，空工程同样要有 README，`ImageLyre.Domains` 是 M1 唯一的空工程，它的 README 就是“第一批领域对象出现前该不该往里放东西”的判据。没有 README 的工程视为未完成，验收 E 会逐工程检查。
 
 ### 3.2 依赖方向
 
@@ -434,46 +437,16 @@ cangming v1 的 `AttachToSlot` 在槽位不存在时抛 `InvalidOperationExcepti
 
 ### 3.6 上下文组织器
 
-每个插件持有自己的上下文类型，且只在内部使用。M1 的四个示范上下文如下，签名即约定：
+每个插件在构造函数里创建自己的上下文：`UseContext(new XxxContext())`，类型为 `internal sealed`，一插件一实例；不共享、不静态、不放进全局容器或缓存、不传给其他插件。Feature 的上下文派生 `BaseFeatureContext`，Module 的派生 `BaseModuleContext`。插件类通过 `ContextOf<XxxContext>()` 访问。
 
-```csharp
-// ImageLyre.Module.Platform
-internal sealed class PlatformModuleContext : BaseModuleContext
-{
-}
+依赖声明与取用固定为：
 
-// ImageLyre.Module.Performance
-internal sealed class PerformanceModuleContext : BaseModuleContext
-{
-    public Lazy<IPlatformCapabilities> Capabilities => Use<IPlatformCapabilities>();
-}
+- 模块契约：`DeclareDependencies` 的 `Require<T>()`/`Optional<T>()`，上下文用 `Use<T>()`/`UseOptional<T>()`；`Require` 不保证启动顺序，需先后时同时写 `After<T>()`；
+- 宿主基础设施（本地化、菜单注册表、治理、主题服务等组合根服务）：经 `ISupportUsingIoC` 注入 `Lazy<IIoCManager>`，上下文属性按类型解析；只允许固定宿主服务白名单，禁止用 IoC 取模块契约；
+- 插件管理器/槽位：`ISupportUsingPlugin`/`ISupportSlotManager` 单独注入，只保存 `Lazy`；
+- 上下文属性：模块契约必需返回 `Lazy<T>`、可选返回 `Lazy<T>?`；宿主服务返回 `T`。不得在上下文内 catch 后把“未注入”降级为 null；`UseOptional` 只有已声明、已注入且提供者缺席时才返回 null。
 
-// ImageLyre.Module.Shell
-internal sealed class ShellModuleContext : BaseModuleContext
-{
-    private Lazy<ISlotManager>? _slots;
-
-    /// <summary>由 ShellModule 的 ISupportSlotManager 注入点转发进来，此时还没到 Build。</summary>
-    public void SetSlotManager(Lazy<ISlotManager> slots) => _slots = slots;
-
-    /// <summary>贡献槽位用的注册面；实现不是 <see cref="IAttachmentRegistry"/> 时直接报错，不做降级。</summary>
-    public IAttachmentRegistry Registry => _slots?.Value as IAttachmentRegistry
-        ?? throw new InvalidOperationException("SlotManager 尚未注入或未实现 IAttachmentRegistry");
-}
-
-// ImageLyre.Feature.Diagnostics
-internal sealed class DiagnosticsFeatureContext : BaseFeatureContext
-{
-    public Lazy<IPlatformCapabilities> Capabilities => Use<IPlatformCapabilities>();
-
-    public Lazy<IPerformanceMonitor> Performance => Use<IPerformanceMonitor>();
-}
-```
-
-四条纪律与 ADR-0001 §2.8 一致：每个插件一个上下文且不共用；`Require` 配 `Use`、`Optional` 配 `UseOptional`；构造函数与注入阶段不求值；上下文不外传、不当服务定位器。壳是唯一自己持有槽位管理器引用的插件，因为它要贡献槽位，而 `BaseModuleContext` 本身不提供槽位面。
-
-壳拿槽位的路径必须照 cangming v1 的注入协议写，不能自造：`InjectSlotManager` 只遍历实现了 `ISupportSlotManager` 的插件，对它们调用 `InjectAsync(Lazy<ISlotManager>)`，`BasePicoModule` 并不实现该接口，`BaseModuleContext` 也没有 `SetSlotManager`；`SetSlotManager` 只存在于 `BaseFeatureContext`，服务的是 Feature。因此 `ShellModule` 的声明是 `BasePicoModule<IWorkbenchShell>, ISupportSlotManager`，注入只保存 `Lazy`，到 `Build()` 里再把 `ISlotManager` 转成 `IAttachmentRegistry` 调用 `ContributeSlot`——`ISlotManager` 本身没有 `ContributeSlot`，贡献面在 `SlotManager` 同时实现的 `IAttachmentRegistry` 上，直接写 `slots.ContributeSlot(...)` 编译不过。样本 `Sample.Module.Workbench.Avalonias/WorkbenchModule.cs` 用的就是这个写法。
-
+cangming 的 `BasePicoModule(BaseModuleContext)` 为 `private protected`，派生类用无参基类构造后再 `UseContext`。完整模板、生命周期、异常矩阵、Shell 的 UI Module 规则、测试接缝与迁移清单见 `DESIGN-0005` 与 `ADR-0010`；本节不再保留旧示例。
 ### 3.7 插件如何到达运行时
 
 M1 用主目录扫描，在 cangming 默认前缀表上追加 `ImageLyre.Module.` 与 `ImageLyre.Feature.` 两条；默认表里已有 `LEIAO.`、`Jupiter.`、`RAY.`、`NKnife.`、`Cangming.`、`Mercury.` 等九条前缀，因此 `Cangming.*.dll` 仍会被扫到并按非插件跳过，`ImageLyre.Shell.Contracts`、`ImageLyre.Contracts`、`ImageLyre.Domains`、`ImageLyre.Bootstrap`、`ImageLyre.App` 不匹配任何前缀，不进插件清单。
