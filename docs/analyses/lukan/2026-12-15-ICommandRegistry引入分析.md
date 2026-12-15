@@ -184,6 +184,20 @@ IUndoRedoCommands：当前文档的历史条目，每条引用一个 CommandId +
 - 宽松（推荐）：用户可触发、需要出现在命令面板/菜单/快捷键/菜单标题里的动作才注册为命令；内部编辑可以是文档本地历史条目，不进入全局命令目录。历史表可以同时容纳“带 CommandId 的条目”和“无命令身份的文档内部条目”。
 
 设计阶段应确认采用严格还是宽松；这决定 `IUndoRedoCommands` 历史表是否要求每条都必须有 `CommandId`，以及插件卸载时历史条目如何失效。
+### 4.9 命名评估：ICommandRegistry 是否贴切
+
+结论：**保留 `ICommandRegistry`，不重命名**。
+
+理由：
+
+- `Registry` 表达“登记、查重、查找”的容器语义，与作者定义的“ICommandRegistry 是 command 的容器”一致；`RegisterCommand`/`UnregisterCommand`/`GetCommand` 都符合这个词；
+- 命令可以由菜单、工具栏、快捷键、命令面板、Undo/Redo 历史表引用；这些消费者只认 CommandId，不改变容器名；
+- `ExecuteAsync`/`CanExecute`/`GetAvailableCommands` 让接口不只是“注册表”，但注册中心暴露执行与查询是惯例（VS Code、JetBrains 均用 command registry/service；注册中心是命令定义的权威来源）；
+- `ICommandCatalog` 更像只读清单，弱化动态注册/注销；`ICommandContainer` 太实现化；`ICommandService` 过于泛化且丢失“登记与查重”语义；
+- 它不是静态全局单例：实现是 `ImageLyre.Module.Commands` 模块提供的单例服务，名字叫 Registry 不等于 static；这一点要在 XML 注释与 README 写清；
+- `IUndoRedoCommands` 是文档历史能力，不是命令容器；历史条目引用命令的 CommandId，不改变 `ICommandRegistry` 的名字与职责。
+
+不需要为了 Undo/Redo 改名；需要的是在设计文档里明确“Registry 是命令定义/身份的权威容器，不是历史栈、不是菜单、不是快捷键”。
 ## 5 与现有模块/Feature 的影响面
 
 | 位置 | 影响 |
@@ -216,7 +230,7 @@ IUndoRedoCommands：当前文档的历史条目，每条引用一个 CommandId +
 8. 命令 ID 命名规范是否固定为 `lyre.<area>.<action>`，现有 ID 全部保留；
 9. 命令是否允许不带菜单/快捷键注册（后台/自动化命令）；建议允许；
 10. 命令核心契约放 `ImageLyre.Contracts` 还是 `ImageLyre.Shell.Contracts`；后台 Module/CLI 是否也要注册命令；
-11. 命令的“可发现性”是否需要隐藏/仅自动化标记；参数化命令是否进入命令面板；\n12. Undo/Redo 与命令注册表的关系：同意“注册表不持有历史，文档拥有历史，未来以 `lyre.edit.undo/redo` 路由到当前文档”的方向；当前无文档模型，本期不实现。\n13. Undo/Redo 历史条目是否必须引用 `ICommandRegistry` 中注册的 CommandId；是否允许文档本地无命令身份的历史条目（宽松 vs 严格）。
+11. 命令的“可发现性”是否需要隐藏/仅自动化标记；参数化命令是否进入命令面板；\n12. Undo/Redo 与命令注册表的关系：同意“注册表不持有历史，文档拥有历史，未来以 `lyre.edit.undo/redo` 路由到当前文档”的方向；当前无文档模型，本期不实现。\n13. Undo/Redo 历史条目是否必须引用 `ICommandRegistry` 中注册的 CommandId；是否允许文档本地无命令身份的历史条目（宽松 vs 严格）。\n14. 命名结论：保留 `ICommandRegistry`；实现为模块服务，不是静态全局对象。
 ## 8 下一步
 
 本分析不修改代码。下一份产物应是 `DESIGN-0005`（或独立设计小节）：确定 §7 的决策、契约字段/错误语义、`When` 求值器与模块依赖、测试边界；之后再写 ICommandRegistry 的实施计划与任务书。
