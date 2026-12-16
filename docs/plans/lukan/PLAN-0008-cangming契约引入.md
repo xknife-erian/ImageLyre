@@ -23,6 +23,7 @@
 | 0.19 | 2026-12-15 | 历史 | lukan | ICommandRegistry 实施计划已落 PLAN-0010 0.1（T01 Contracts、T02 ActionConditions、T03 Commands、T04 About 真实消费者、T05 收口），待评审后开工 |
 | 0.20 | 2026-12-16 | 历史 | lukan | PLAN-0010 1.1 完成：T01/T02 已落地（17 套 568 项、QA/smoke 全过）；T02b 菜单迁移、T03 键表/热键与后续契约仍待做 |
 | 0.21 | 2026-12-16 | 正在实施 | lukan | 作者确认 PLAN-0008 进入实施；T01/T02 已完成（PLAN-0010 1.2），T03 键表/热键与 T02b 菜单迁移待分配；P2–P6 未启动 |
+| 0.22 | 2026-12-16 | 正在实施 | lukan | T03 键表/热键核心由 PLAN-0011 1.2 完成（IKeybindingService/IKeyboardShortcutDispatcher、shortcuts.toml、Shell F1 适配）；旧 IKeybindingMap/IHotkeyManager/Preference 口径作废；新增 T03b ImageJ 映射/IX-13；T02b 前置已满足；P2–P6 未启动 |
 
 ## 1 目标
 
@@ -82,14 +83,17 @@
 
 明确不引：`IPreferencesManager`、`IUserStateMemory`、`ILocalizationService`、`IMenuService`、`IMenuItem`、`IThemeManager`、`ISettingsDefinitionProvider`、`IApplicationShell`、`IWorkbenchLifecycleManager`、`IPlatformCapabilities`、`IPerformanceMonitor`（已有/自建）。
 
+> 2026-12-16 口径更新：P1 的快捷键契约已按 `DESIGN-0007` 1.2 落成 Lyre 自有 `IKeybindingService`/`IKeyboardShortcutDispatcher`，不再以 cangming 的 `IKeybindingMap`/`IHotkeyManager`/`KeyChord`/Preference 动态键作为第一期目标；cangming 相关契约仅作差异参考。T03b 的 ImageJ 映射与 T02b 的菜单迁移分开跟踪。
+
 ## 4 任务
 
 | 任务 | 前置 | 产出 | 完成判据 |
 | :--- | :--- | :--- | :--- |
-| T01 命令/动作条件契约 | 无 | `ImageLyre.Contracts/Commands`、`/ActionConditions`、`/Input`：命令描述/执行/可用性/CommandSurface/取消结果、布尔 `When`、`IActionConditionStateService` + 编译表达式、键数据；`IObservable` 自有载荷与快照 | 构建 0/0；不引 Avalonia/AtomUI/System.Reactive；契约注释写清线程/回放/hot；不引 cangming 包 |
+| T01 命令/动作条件契约（已完成） | 无 | `ImageLyre.Contracts/Commands`、`/ActionConditions`、`/Keyboard`（原 `Input`）：命令描述/执行/可用性/CommandSurface/取消结果、布尔 `When`、`IActionConditionStateService` + 编译表达式、键数据；`IObservable` 自有载荷与快照 | 构建 0/0；不引 Avalonia/AtomUI/System.Reactive；契约注释写清线程/回放/hot；不引 cangming 包 |
 | T02 命令/动作条件模块实现 | T01 | `ImageLyre.Module.ActionConditions`（状态+When 编译/求值）与 `ImageLyre.Module.Commands`（注册表、键过滤、diff/合并、句柄代际、分发 helper）；壳/Feature 菜单迁移不在本任务 | 两个模块可按默认模块契约解析；重复/非法/句柄/分派/键过滤有 TDD；现有 15 套不回退 |
-| T02b 菜单与入口 CommandId 迁移 | T02、T03 | 壳/Feature 菜单从 `Invoke` 迁到 `CommandId`；Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；工具栏/命令面板同源；补 `ILocalizationService.TryGet`/helper 以支持命令标题/分类/描述缺键回退；插件模板/README 给出 User/Automation/All 三态命令面示例 | 四个入口行为一致；窗口/页面 Dispose/OnStop 后不执行异步 UI 续体、不访问已释放控件；语言切换标题/分类/描述/撤销标签不出现裸键或旧语言；命令不可用/动作条件变化能刷新菜单；无 Invoke 双轨；已有入口单实例行为不回归；三档 Surface 验收通过 |
-| T03 键表、热键适配与覆盖持久化 | T02 | `ImageLyre.Shell.Contracts/Keybinding` 契约 + 键表实现模块（`IKeybindingMap` 依赖命令注册表装载默认绑定）；Avalonia `IHotkeyManager` 宿主适配；用户覆盖存入 Preference（`shortcuts.*`） | 键表冲突确定性报错；应用内快捷键在窗口激活时生效；覆盖持久化并可重开；`DefaultShortcut` 为唯一默认来源 |
+| T02b 菜单与入口 CommandId 迁移（前置已满足，可开始） | T02、T03 core（PLAN-0011 已完成） | 壳/Feature 菜单从 `Invoke` 迁到 `CommandId`；Gesture 从 `IKeybindingService` 取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；工具栏/命令面板同源；补 `ILocalizationService.TryGet`/helper 以支持命令标题/分类/描述缺键回退；插件模板/README 给出 User/Automation/All 三态命令面示例 | 四个入口行为一致；窗口/页面 Dispose/OnStop 后不执行异步 UI 续体、不访问已释放控件；语言切换标题/分类/描述/撤销标签不出现裸键或旧语言；命令不可用/动作条件变化能刷新菜单；无 Invoke 双轨；已有入口单实例行为不回归；三档 Surface 验收通过 |
+| T03 键表、热键适配与覆盖持久化（核心已完成） | T02 | 由 PLAN-0011 1.2 完成：`ImageLyre.Shell.Contracts/Keybinding` 的 `IKeybindingService`/`IKeyboardShortcutDispatcher` 契约；`ImageLyre.Module.Keybindings` 与 `ImageLyre.Module.KeybindingDispatch` 两个模块；`shortcuts.toml` 专用存储；Shell 可选输入适配与 F1 真实触发；不引入 `IHotkeyManager`/`KeyChord`，不按命令写 Preference 动态键 | 键表冲突确定性报错；应用内快捷键在窗口激活时生效；用户覆盖持久化并可重开；`DefaultShortcut` 为唯一默认来源；以 PLAN-0011 §9 的 19 套 797 项、QA/smoke 与真实 F1 冒烟为验收证据；旧 cangming 形状、`IKeybindingMap` 与 Preference 口径由 DESIGN-0007 1.2 取代 |
+| T03b ImageJ 兼容映射与 IX-13 对照（待做） | T03 core；映射所需命令目录内容可用 | `lyre.imagej` 内建预设的完整命令映射；IX-13 的 20 个高频动作键位覆盖与 100% 改动对照；可选 Ctrl、`&` 多物理键、StartupMacros/toolset 导入的差异清单；不包含编辑器 UI | 对照表与映射数据可复核；按 IX-13 验收高频动作 ≥95%、改动 100% 可查；未支持项逐条列出，不声称已导入宏/toolset |
 | T04 后台任务与忙状态 | T01 可并行（不依赖命令） | `IBackgroundTaskManager`、`IBusyManager` 契约与实现（插件或基础设施）；状态栏/壳接进度 | 启动任务可取消、进度可见；完成/失败/超时有通知；TDD 覆盖队列/取消/并发 |
 | T05 通知与状态栏 | T04 | `INotificationService`（可加 `INotificationCenter`）、`IStatusBarManager` 的 AtomUI/壳适配；与壳状态栏槽位的关系写清 | Toast/通知历史/状态栏消息可用；不出现两套状态栏；亮/暗主题可读 |
 | T06 文件对话框与凭据 | 无（建议在 T01 前可独立做） | `IFileDialogManager` Avalonia 适配；`ICredentialStore` 平台适配；Preference 路径/密码编辑器接上 | 首选项文件/路径可选；密码类型不再落 TOML；凭据不写日志/不落偏好 |
@@ -106,7 +110,7 @@
 | C 消费者 | 每个引入契约 | 至少一个真实调用点；不是“先建接口等以后用” |
 | D 失败路径 | 命令冲突、键表冲突、任务取消、文件取消、凭据失败、通知失败 | 均有确定性结果/诊断，不静默、不拖垮启动 |
 | E 主题 | 通知/状态栏/首选项设置页 | 亮/暗可读，无固定颜色字面量；`verify-theme` 不回退 |
-| F 纪律 | 构建/测试/QA | 0/0；既有 15 套 + 新增测试全绿；`verify-m1`/`verify-g2`/`verify-theme`/`smoke` 不回退 |
+| F 纪律 | 构建/测试/QA | 0/0；当前 19 套 797 项 + 后续新增测试全绿；`verify-m1`/`verify-g2`/`verify-theme`/`smoke` 不回退 |
 
 ## 6 风险
 
@@ -121,10 +125,10 @@
 
 先开 **P1 命令/快捷键**：
 
-1. T01 命令/动作条件契约；
-2. T02 ActionConditions/Commands 模块实现；
-3. T03 键表、热键与覆盖持久化；
-4. T02b 菜单/入口 CommandId 迁移（依赖 T02/T03）。
+1. T01 命令/动作条件契约（已完成）；
+2. T02 ActionConditions/Commands 模块实现（已完成）；
+3. T03 键表、热键与覆盖持久化核心（已完成，见 PLAN-0011）；T03b ImageJ 映射与 IX-13 对照待做；
+4. T02b 菜单/入口 CommandId 迁移（T02、T03 core 前置已满足，可开始）。
 
 若想先拿到最直接的体验收益，可以先做 **T06 文件对话框 + 凭据**：它能立刻补 Preference 里的路径手输和密码不落 TOML 两个缺口，随后再回到 P1。
 
@@ -135,11 +139,11 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 
 ### 8.1 实现形态
 
-- 命令核心契约放 `ImageLyre.Contracts/Commands`，动作条件契约放独立 `ImageLyre.Contracts/ActionConditions`；键数据放 `ImageLyre.Contracts/Input`；命令/条件模型不引 Avalonia/AtomUI/System.Reactive；`KeyChord`/`IKeybindingMap`/`IHotkeyManager` 后续在 `ImageLyre.Shell.Contracts/Keybinding`；
-- 第一期：`IActionConditionStateService` 由 `ImageLyre.Module.ActionConditions` 提供，`ICommandRegistry` 由 `ImageLyre.Module.Commands` 提供；`IKeybindingMap` 后续独立模块；一个模块对外提供一个模块契约；
+- 命令核心契约放 `ImageLyre.Contracts/Commands`，动作条件契约放独立 `ImageLyre.Contracts/ActionConditions`；键数据放 `ImageLyre.Contracts/Keyboard`（2026-12-16 由 `Input` 更名）；命令/条件模型不引 Avalonia/AtomUI/System.Reactive；键表契约 `IKeybindingService`/`IKeyboardShortcutDispatcher` 按 `DESIGN-0007` 1.2 归 `ImageLyre.Shell.Contracts/Keybinding`，不引入 `IHotkeyManager`/`KeyChord`；
+- 第一期：`IActionConditionStateService` 由 `ImageLyre.Module.ActionConditions` 提供，`ICommandRegistry` 由 `ImageLyre.Module.Commands` 提供；键表核心由 `ImageLyre.Module.Keybindings` 与 `ImageLyre.Module.KeybindingDispatch` 两个模块提供（PLAN-0011 已完成）；一个模块对外提供一个模块契约；
 - Shell 与各 Feature 通过 `DeclareDependencies` 的 `Require/Optional` + context `Use/UseOptional` 消费，不通过 `IIoCManager.Resolve` 取这些模块契约；
 - `IMenuRegistry` 已按 `ADR-0010` 定为宿主基础设施 IoC 例外，不再等 `PLAN-0009` 决定；菜单迁 `CommandId` 是独立 T02b，不与命令模块实现混做；
-- `IHotkeyManager` 是 Avalonia 输入适配，先登记为宿主 UI 服务例外或独立 UI 模块，二者选一，不悄悄用 IoC 绕过；
+- `IHotkeyManager` 不作为命令快捷键入口；Shell 键盘事件由 `IKeyboardShortcutDispatcher` 与 Shell 输入适配器承担，系统级全局热键另行设计；不再以 IoC 绕过模块契约；
 - `IPluginManager` 只用于已有清单扫描（Preference）、不用于解析命令/键表。
 
 ### 8.2 前置决策
@@ -148,15 +152,15 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 | :--- | :--- | :--- |
 | D1 | `CommandDescriptor.DisplayName` 是否承担本地化 | 已定：`Surfaces` 含 `User` 必须给 `TitleKey`；`DisplayName` 只作回退/诊断；Category/Description 也需键并走回退链；UI 消费者渲染时用可判缺键的本地化解析（T02b 补 TryGet/helper），不展示裸键 |
 | D2 | 是否在契约工程引 `System.Reactive` | 已定：命令/动作条件在基础 `ImageLyre.Contracts` 不引 Rx，使用 BCL `IObservable<T>` + ImageLyre 变更载荷；实现可内部用 Rx；键表契约后续若需 Unit 再只在 Shell 契约引 |
-| D3 | `IHotkeyManager` 的位置 | 仍先作为 UI 宿主适配（登记 IoC 例外）；T03 前确认注入点/窗口事件；不为了统一强塞进模块 |
+| D3 | `IHotkeyManager` 的位置 | 已由 DESIGN-0007 1.2 取代：不引入 `IHotkeyManager` 作为命令入口，改由 `IKeyboardShortcutDispatcher` + Shell 输入适配器；系统级全局热键另立设计 |
 | D4 | `IMenuRegistry` 是否模块化 | 已由 ADR-0010 定为宿主 IoC 例外；T02b 可迁移菜单但不改其来源；现有 CommandId 全局唯一需改成多入口规则并测试 |
 | D5 | 命令/键表/动作条件的模块边界 | 已定：ActionConditions 与 Commands 两模块；键表后续独立；一契约一模块；实现可参考 cangming 但不得照抄裸 Subject/锁内谓词 |
 
 ### 8.3 对任务的影响
 
 - **T01** 仍可先做契约，依赖 D2 的结论；契约层不引入 Avalonia；
-- **T02** 先交付 ActionConditions 与 Commands 两个实现模块及 TDD；键表在 T03；壳/Feature 菜单在 T02b；
-- **T03** 的 `ISupportUsingIoC`/`IHotkeyManager` 位置按 D3 登记，不把 IoC 作为默认路径；
+- **T02** 先交付 ActionConditions 与 Commands 两个实现模块及 TDD；键表核心 T03 已由 PLAN-0011 完成；壳/Feature 菜单在 T02b；
+- **T03** 已按 DESIGN-0007/PLAN-0011 完成核心；`IHotkeyManager` 位置决定被取代，T03b ImageJ 映射与 T02b 菜单迁移分别跟踪；
 - **T04–T07** 的忙/通知/文件/凭据同样按“能模块化就模块化、UI 适配才用 IoC 例外”执行。
 
 ## 9 ICommandRegistry 单项分析
@@ -179,7 +183,7 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 - 注册句柄绑定注册代际，旧句柄不误删新命令；插件 `OnStart` 失败回滚，`OnStop` 取消/等待本插件在飞命令；
 - Undo/Redo 历史自闭环，标签保存本地化键/可刷新提供方，命令注销不使历史失效；当前无文档模型，不实现 undo/redo 契约；
 - 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；该迁移与 TryGet/helper 是独立 T02b；
-- 第一批实施顺序：T01 契约 → T02 ActionConditions/Commands 模块（TDD）→ T03 键表/热键 → T02b 菜单迁移。
+- 第一批实施顺序：T01 契约（已完成）→ T02 ActionConditions/Commands 模块（已完成）→ T03 键表/热键核心（已完成）→ T02b 菜单迁移（可开始）与 T03b ImageJ 映射（按命令目录内容推进）。
 - 前置缺口 G-QUIESCE（不在本期实现）：运行期单插件停用/重建须解决 cangming 管理器的 quiescence（强制停止超时/重建不得 Dispose 仍在回调或命令中的旧实例，或由插件实现延迟释放）；本期只做协作式宿主关停，不启用运行期停用/重建。
 
-下一步：按 PLAN-0010 已完成的 T01/T03 结果推进 T03 键表/热键与 T02b 菜单迁移；G-QUIESCE 仍为运行期停用/重建前置缺口。
+下一步：T03 键表/热键核心已完成，按 PLAN-0011 §9 验收；当前推进 T02b 菜单/入口 CommandId 迁移与 T03b ImageJ 映射/IX-13 对照；G-QUIESCE 仍为运行期停用/重建前置缺口。
