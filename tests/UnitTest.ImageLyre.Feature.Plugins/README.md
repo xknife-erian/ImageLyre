@@ -1,6 +1,6 @@
 # UnitTest.ImageLyre.Feature.Plugins
 
-`ImageLyre.Feature.Plugins` 的单元测试工程：菜单注册与停止撤销、`OnStartAsync` 失败回滚、可选契约缺席与异常传播、附件不捕获 context、以及面板首次加载/显式刷新时的契约求值。
+`ImageLyre.Feature.Plugins` 的单元测试工程：`lyre.plugins.refresh` 命令注册与菜单 `CommandId` 化、菜单/命令/订阅生命周期与停止撤销、`OnStartAsync` 失败回滚、`Require<ICommandRegistry>` 与可选契约声明、可选契约缺席与异常传播、附件不捕获 context、以及面板首次加载/显式刷新时的契约求值。
 
 ## 意义
 

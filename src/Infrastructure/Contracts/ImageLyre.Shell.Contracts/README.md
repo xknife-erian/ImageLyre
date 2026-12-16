@@ -4,6 +4,8 @@
 
 本工程承载**与界面有关的标识、菜单、主题与键表契约**：壳贡献的四个一级槽位名（`toolbar`、`viewport`、`panel`、`statusbar`）、主窗体标记接口，`Menus/` 下的菜单注册契约，`Theming/` 下的主题服务契约与画布 ARGB 常量，以及 `Keybinding/` 下的键表与键盘分发契约。Feature 需要知道"往哪个槽位挂内容"或命令快捷键如何查询与分发时引用这里，从而不必引用壳插件工程；壳实现换掉（换布局、换 UI 路线）时，槽位名、标记接口、菜单、主题与键表契约保持不变。它只放纯字符串、纯记录、枚举、异常与接口，不放控件、不放 AtomUI Token、不放机制类型。
 
+`Menus/` 的菜单项以 `CommandId` 为唯一动作身份，不保存动作回调与手势文本；顶层菜单 Id 全局唯一，同一菜单内 `ItemId` 与 `CommandId` 各自唯一、跨菜单允许同一 `CommandId`，注册表不依赖也不校验命令是否存在。菜单标题、可用性、手势与点击分别由本地化服务、`ICommandRegistry`、`IKeybindingService` 与壳窗口解析。
+
 ## 边界（不放什么）
 
 - 不放 Avalonia 与 AtomUI 类型：本工程连 `Control` 都不出现，槽位名是纯字符串，窗口标记是空接口，`LyreCanvasPalette` 只给 `uint` ARGB，实现约束写在注释里；
@@ -19,4 +21,12 @@
 
 ## 边界变化时改哪份文档
 
-先改 `docs/design/lukan/DESIGN-0001-M1-插件骨架.md` §4.2、§5.1、§5.2 与本文件，再改壳插件与引用方；新增一级槽位属于设计变更，必须在设计里先写清区域、承载类型、容量与顺序，再动代码。键表与分发契约变化先改 `docs/design/lukan/DESIGN-0007-快捷键与键表系统.md` §3.2、§4、§5 与本文件，再改对应模块与引用方；命令默认快捷键范围的变化先改 `docs/design/lukan/DESIGN-0006-命令注册表与动作条件.md`。若变化涉及"界面契约是否允许引用 Avalonia"，先按 `docs/adr/lukan/ADR-0001-插件机制架构基线.md` §2.4 与 §5.4 判定，不允许在实现里顺手开口子。
+先改 `docs/design/lukan/DESIGN-0001-M1-插件骨架.md` §4.2、§5.1、§5.2 与本文件，再改壳插件与引用方；新增一级槽位属于设计变更，必须在设计里先写清区域、承载类型、容量与顺序，再动代码。菜单契约变化先改 `docs/design/lukan/DESIGN-0008-菜单与入口CommandId迁移.md`，键表与分发契约变化先改 `docs/design/lukan/DESIGN-0007-快捷键与键表系统.md` §3.2、§4、§5 与本文件，再改对应模块与引用方；命令默认快捷键范围的变化先改 `docs/design/lukan/DESIGN-0006-命令注册表与动作条件.md`。若变化涉及"界面契约是否允许引用 Avalonia"，先按 `docs/adr/lukan/ADR-0001-插件机制架构基线.md` §2.4 与 §5.4 判定，不允许在实现里顺手开口子。
+
+## 怎么跑
+
+构建走 `dotnet build src/ImageLyre.slnx`；菜单契约测试直接执行：
+
+```powershell
+dotnet tests\UnitTest.ImageLyre.Shell.Menus\bin\Debug\net10.0\UnitTest.ImageLyre.Shell.Menus.dll
+```

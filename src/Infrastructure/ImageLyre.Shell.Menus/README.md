@@ -9,9 +9,10 @@
 ## 边界
 
 - 只做内存登记、按 `Order` 与注册先后排序、句柄撤销与 `Changed` 通知。
-- 不做渲染、不做本地化解析、不执行菜单动作；标题只存资源键，`Func<Task>` 由壳在点击时调用。
+- 不做渲染、不做本地化解析、不执行菜单动作；标题只存资源键，菜单项只保存 `CommandId`，不保存动作回调与手势文本，由壳经 `ICommandRegistry` 与 `IKeybindingService` 解析、置灰与执行。
+- 校验顶层菜单 Id 全局唯一与同一菜单内 `ItemId`、`CommandId` 各自唯一，跨菜单允许同一 `CommandId`，字段空白或重复的注册不留下部分条目也不触发 `Changed`。
 - 不引用 Avalonia、AtomUI、cangming 机制包或任何插件工程。
-- 命令 Id、快捷键、可用条件属于 G2 的命令注册表，不在本库范围。
+- 命令是否存在、消费面、可用性与快捷键属于 `ICommandRegistry` 与 `IKeybindingService`，本库不依赖它们，也不校验 `CommandId` 是否存在。
 
 ## 依赖方向
 
@@ -20,4 +21,12 @@
 
 ## 边界变化
 
-菜单贡献模型（例如加入命令 Id、`when` 条件、分组）变化时，先改 `DESIGN-0001` 的菜单贡献一节，再改本工程的 README 与实现；契约层变化按“只增不改”处理。
+菜单贡献模型（例如加入分组或更多字段）变化时，先改 `DESIGN-0008` 的菜单契约与本工程的 README 与实现；契约层变化按“只增不改”处理。
+
+## 怎么跑
+
+构建走 `dotnet build src/ImageLyre.slnx`；测试直接执行产出的程序集：
+
+```powershell
+dotnet tests\UnitTest.ImageLyre.Shell.Menus\bin\Debug\net10.0\UnitTest.ImageLyre.Shell.Menus.dll
+```

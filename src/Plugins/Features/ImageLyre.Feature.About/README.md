@@ -12,7 +12,7 @@
 - 关于窗口只读：产品、版本、运行时、操作系统、许可证与版权，没有配置项与交互。
 - 不引用任何 Module 工程；`ILocalizationService` 与 `IMenuRegistry` 都由 `AboutFeatureContext` 从宿主容器解析，`ICommandRegistry` 是模块契约，经 `Require`/`After` 与上下文的 `Use` 取得。
 - 文案在插件内部（中英两套），不集中到壳；语言切换由壳重建菜单、窗口自行刷新标签。
-- 窗口由 Feature 在菜单点击时创建，不缓存控件；停止时在 UI 线程关闭，`OnDispose` 不触碰窗口或 `Dispatcher`。
+- 窗口由 Feature 在命令执行时创建，不缓存控件；停止时在 UI 线程关闭，`OnDispose` 不触碰窗口或 `Dispatcher`。
 
 ## 依赖方向
 
@@ -20,7 +20,7 @@
 
 ## 边界变化时改哪份文档
 
-先改 `docs/design/lukan/DESIGN-0005-插件形态与依赖约定.md` §2.1/§2.4/§4/§6、`docs/design/lukan/DESIGN-0006-命令注册表与动作条件.md` §7.3/§8.1 与对应计划任务，再改本文件、`AboutFeature`/`AboutFeatureContext`/`AboutWindow` 与测试；新增关于项的信息（例如构建哈希、插件清单）先改本节与 `DESIGN-0001` 的菜单贡献说明；菜单全面 `CommandId` 迁移与快捷键键表由后续任务处理，不在本插件里自建第二套菜单或命令机制。
+先改 `docs/design/lukan/DESIGN-0005-插件形态与依赖约定.md` §2.1/§2.4/§4/§6、`docs/design/lukan/DESIGN-0006-命令注册表与动作条件.md` §7.3/§8.1 与对应计划任务，再改本文件、`AboutFeature`/`AboutFeatureContext`/`AboutWindow` 与测试；新增关于项的信息（例如构建哈希、插件清单）先改本节与 `DESIGN-0001` 的菜单贡献说明；菜单主链的 `CommandId` 迁移与键表手势已由 `PLAN-0012` T02b 完成，工具栏命令化（T02b-T）、命令面板（T02b-P）、三态命令面模板（T02b-S）与 ImageJ 映射（T03b）仍属后续任务，本插件不因此自建第二套菜单或命令机制。
 
 ## 提供什么
 
@@ -38,15 +38,23 @@
 
 ## 释放什么
 
-- `OnStartAsync` 注册菜单、文案源或命令失败时释放本次已登记的菜单句柄与命令句柄并向上抛出，由管理器把插件判为 Failed；文案源没有移除接口，属于已知缺口。
+- `OnStartAsync` 按“文案源 → 命令 → 菜单 → 菜单项”注册，任一步失败时按逆序释放已登记的命令句柄与菜单句柄并向上抛出，由管理器把插件判为 Failed；文案源没有移除接口，属于已知缺口。
 - `OnStopAsync` 先释放 `lyre.help.about` 命令注册句柄，再撤销「帮助」菜单与「关于」菜单项句柄，并在 UI 线程关闭已打开的 `AboutWindow`；非 UI 线程触发时通过 `Dispatcher.UIThread.InvokeAsync` 切回 UI 线程，只在自有窗口上调用 `Close`，不操作或关闭宿主主窗体。
 - `OnDispose` 只释放命令句柄与菜单句柄，不关闭窗口、不触碰控件或 `Dispatcher`；重复释放幂等，命令注册表已停止时句柄释放为安全无操作；`AboutWindow` 关闭时退订本地化事件。工具条附着物没有移除 API，停止后可能残留（见已知缺口）。
 
 ## 测试接缝
 
-- `tests/UnitTest.ImageLyre.Feature.About` 覆盖菜单注册/停止撤销、命令注册/描述符口径/注销、菜单与工具条入口经命令注册表执行、单实例开窗、中英文案完整性、`OnStartAsync` 失败回滚、`OnStopAsync` 在 UI 线程关闭窗口、非 UI 线程触发停止仍切 UI 线程、`OnDispose` 不触碰 UI；测试用 `FakeModulesManager` 与模块构建器桩提供记录调用的假命令注册表，headless 会话复用 `UnitTest.ImageLyre.UI.Headless` 的夹具，不启动真实插件宿主，不读写用户目录。
+- `tests/UnitTest.ImageLyre.Feature.About` 覆盖菜单注册/停止撤销、菜单项只声明 `CommandId` 且无动作回调、命令注册/描述符口径/注销、菜单与工具条入口经命令注册表执行、注册顺序与失败逆序回滚、单实例开窗、中英文案完整性、`OnStopAsync` 在 UI 线程关闭窗口、非 UI 线程触发停止仍切 UI 线程、`OnDispose` 不触碰 UI；测试用 `FakeModulesManager` 与模块构建器桩提供记录调用的假命令注册表，headless 会话复用 `UnitTest.ImageLyre.UI.Headless` 的夹具，不启动真实插件宿主，不读写用户目录。
 - 测试通过内部 `AboutWindow` 与 `_window` 反射观察真实窗口生命周期；失败用例先红后绿，交付前做改坏验证。
 - 不覆盖菜单渲染、点击手势与桌面主窗体创建，这些由 headless 壳测试与冒烟脚本覆盖。
+
+## 怎么跑
+
+构建走 `dotnet build src/ImageLyre.slnx`；测试直接执行产出的程序集：
+
+```powershell
+dotnet tests\UnitTest.ImageLyre.Feature.About\bin\Debug\net10.0\UnitTest.ImageLyre.Feature.About.dll
+```
 
 ## 已知缺口
 

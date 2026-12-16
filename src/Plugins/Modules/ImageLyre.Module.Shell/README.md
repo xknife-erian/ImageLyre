@@ -65,4 +65,14 @@ M1 的壳插件：以 `BasePicoModule<IWorkbenchShell>` 的 `Module` 属性（�
 - Canvas 内联文本、Panel、Modal 与 CommandPalette 尚无消费者；`ShellKeybindingAdapter.CreateContext` 的范围覆盖入口、非 QWERTY 布局与 AltGr 产生字符的平台语义、小键盘回车与 Avalonia 主回车无法区分，这些均未在真实窗口中验收。
 - 菜单命令失败、不可用与键表冲突的可见反馈尚未实现，当前只记录日志与 `CommandResult`；T02b-T 的工具栏命令化、T02b-P 的命令面板与 `Ctrl+K`、T02b-S 的三态命令面模板不在本期，壳不把日志当作产品级反馈。
 - 命令注册表或键表服务先停时壳只能使用最后快照；运行期插件停用/重建与 `G-QUIESCE` 仍是后续风险，本任务不新增运行期重建。
-- 桌面宿主必须实际装载 `ImageLyre.Module.Keybindings` 与 `ImageLyre.Module.KeybindingDispatch` 才能让 F1 经键表执行 `lyre.help.about`；壳的可选依赖只保证缺省宿主可启动，不保证 F1 有响应。菜单 `Gesture` 已从键表读取，但 ImageJ 全量映射与 T02b 后续入口仍不在本期。
+- 桌面宿主必须实际装载 `ImageLyre.Module.Keybindings` 与 `ImageLyre.Module.KeybindingDispatch` 才能让 F1 经键表执行 `lyre.help.about`；壳的可选依赖只保证缺省宿主可启动，不保证 F1 有响应。菜单手势已从键表读取，但 ImageJ 全量映射与 T02b 后续入口仍不在本期。
+- 顶层菜单标题解析失败或过滤后没有可见项时只以普通警告日志隐藏，不使用固定诊断码；`DESIGN-0008` D11 当前只定义了 `LYRE-MENU-001`–`004`。
+- 菜单手势当前按 `KeyCombination` 的通用 `Ctrl/Alt/Shift/Win` 文本显示，平台本地化手势文本留待后续任务。
+
+## 怎么跑
+
+构建走 `dotnet build src/ImageLyre.slnx`；测试直接执行产出的程序集：
+
+```powershell
+dotnet tests\UnitTest.ImageLyre.Module.Shell\bin\Debug\net10.0\UnitTest.ImageLyre.Module.Shell.dll
+```

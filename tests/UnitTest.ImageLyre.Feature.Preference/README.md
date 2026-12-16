@@ -1,6 +1,6 @@
 # UnitTest.ImageLyre.Feature.Preference
 
-`ImageLyre.Feature.Preference` 的单元测试：首选项树构建、编辑器种类映射、保存会话、菜单/文案注册，以及 T07 的 `Lazy<IPreferencesService>` 迁移、启动失败回滚与窗口生命周期。
+`ImageLyre.Feature.Preference` 的单元测试：首选项树构建、编辑器种类映射、保存会话、`lyre.tools.preferences` 命令注册与菜单 `CommandId` 化、`Ctrl+,` 默认快捷键，以及 T07 的 `Lazy<IPreferencesService>` 迁移、启动失败回滚与窗口生命周期。
 
 ## 意义
 
@@ -10,7 +10,7 @@
 
 - 不放真实首选项服务实现：TOML 往返、原子写与重复键由 `UnitTest.ImageLyre.Module.PreferenceService` 覆盖，本工程只用假服务验证调用契约。
 - 窗口生命周期用例在 headless 会话中创建真实 `PreferenceWindow`，只验证打开、停止关闭、非 UI 线程停止与释放语义，不做截图、主题或像素断言。
-- 不放真实菜单渲染与点击：菜单只验证注册表里的定义与撤销，壳渲染由桌面冒烟覆盖。
+- 不放真实菜单渲染与点击：菜单只验证注册表里的定义、`CommandId` 与撤销，命令通过手写假命令注册表验证注册/描述符/执行路径，壳渲染由桌面冒烟覆盖。
 - 不启动真实插件宿主，也不读写用户目录。
 
 ## 测试口径

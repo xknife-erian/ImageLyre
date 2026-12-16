@@ -4,7 +4,7 @@
 
 本工程承载**与界面无关**的插件契约：服务接口、命令与结果的 DTO、状态流。它是插件之间唯一的公共面，也是 CLI 宿主与后台批处理不必触碰 UI 程序集的原因——凡是能用 `ILocalizationService` 这样不含界面类型的方式表达的能力，都归这里。M1 阶段自有的两个本地化接口之外，另**抄录**了 `IPlatformCapabilities` 与 `IPerformanceMonitor` 两个架构级契约（`Platform/` 与 `Diagnostics/` 目录）：上游 cangming 的契约库尚不成熟，引用依赖会让本仓无法就地改签名，因此复制进来按本产品口径裁剪与演进；`Governance/` 目录承载 G2 的只读治理快照、依赖节点、诊断与受限状态，消费方同时包含桌面壳、Feature 与无界面 CLI，因此不能放进只服务壳的 `ImageLyre.Shell.Contracts`；`Preferences/` 目录承载首选项契约（`IPreferencesService`、`IPreferenceModifier`、`IPaletteOrientedPreferencesService`、`IPreferenceManifest`、`PreferencePaletteParams` 族等），按「先搬后修」自上游 `Rays.Core.Preferences` 抄录并去掉 `IService`、静态保存模式等宿主耦合；`Habits/` 目录承载用户习惯契约（`IHabitService` 与独立的 `HabitKey`，与 `PreferenceKey` 同形但不共享类型），数据独立落在 `%LOCALAPPDATA%/ImageLyre/habits.toml`，由 `ImageLyre.Module.HabitService` 实现；域模型留在 `ImageLyre.Domains`。
 
-`Commands/` 承载命令模型与注册表契约（`ICommandRegistry`、`CommandDescriptor`、`CommandResult`、`CommandRegistryChange`、`CommandSurface`），`ActionConditions/` 承载布尔动作条件服务、编译表达式与变更载荷（`IActionConditionStateService`、`IActionConditionExpression`、`ActionConditionChanged`），`Keyboard/` 只承载纯键数据（`KeyCombination`、`KeyCode`、`ModifierKeys`）。三组契约均为 UI 无关，不引 Avalonia、AtomUI、`System.Reactive` 或 `Cangming.*`，按 `DESIGN-0006` §3 归属本工程，统一供壳、CLI/Agent 与命令/动作条件模块消费：命令是通用动作身份，UI、命令面板与自动化入口只是同一命令的消费者。
+`Commands/` 承载命令模型、注册表契约与命令展示回退（`ICommandRegistry`、`CommandDescriptor`、`CommandResult`、`CommandRegistryChange`、`CommandSurface`、`CommandDisplayText`），`ActionConditions/` 承载布尔动作条件服务、编译表达式与变更载荷（`IActionConditionStateService`、`IActionConditionExpression`、`ActionConditionChanged`），`Keyboard/` 只承载纯键数据（`KeyCombination`、`KeyCode`、`ModifierKeys`）。三组契约均为 UI 无关，不引 Avalonia、AtomUI、`System.Reactive` 或 `Cangming.*`，按 `DESIGN-0006` §3 归属本工程，统一供壳、CLI/Agent 与命令/动作条件模块消费：命令是通用动作身份，UI、命令面板与自动化入口只是同一命令的消费者。`CommandDisplayText` 不改动命令描述符，也不返回裸资源键：标题、分类与描述分别按 `TitleKey → DisplayName`、`CategoryKey → Category`、`DescriptionKey → Description` 回退，键缺失或文案为空白时继续尝试非本地化文本，两者都不可用时返回 `false` 并输出空串。本地化契约的 `Get` 与 `TryGet` 共用同一解析路径与诊断口径：当前语言命中不记诊断；当前语言缺失时无论 `zh-CN` 回退是否命中都记录一次缺翻译诊断；两者都缺失时 `TryGet` 返回 `false` 且输出空串，`Get` 返回键名作为失败标记。
 
 ## 边界（不放什么）
 
@@ -31,4 +31,13 @@
 
 先改 `docs/design/lukan/DESIGN-0001-M1-插件骨架.md` §3.1、§5.6 与本文件，再同批改实现方与调用方；契约的破坏性变化须按 `docs/adr/lukan/ADR-0001-插件机制架构基线.md` §1.6 另开 ADR 并在新旧文件中互相登记，不允许在实现里顺手改签名。
 
-命令、动作条件与键数据契约的归属和边界变化时，先改 `docs/design/lukan/DESIGN-0006-命令注册表与动作条件.md` §3、§4、§6 与本文件，再同批改两个提供模块与消费方；契约 DTO 只允许新增可选 init 成员，新增 required 成员或改动语义须按该设计 §12 另开 ADR。
+命令、动作条件与键数据契约的归属和边界变化时，先改 `docs/design/lukan/DESIGN-0006-命令注册表与动作条件.md` §3、§4、§6 与本文件，再同批改两个提供模块与消费方；契约 DTO 只允许新增可选 init 成员，新增 required 成员或改动语义须按该设计 §12 另开 ADR。本地化回退、`TryGet` 诊断与命令展示文本口径变化时，先改 `docs/design/lukan/DESIGN-0008-菜单与入口CommandId迁移.md` 相关章节与本文件，再同批改实现、消费方与测试。
+
+## 怎么跑
+
+构建走 `dotnet build src/ImageLyre.slnx`；本地化契约测试与命令展示回退测试直接执行：
+
+```powershell
+dotnet tests\UnitTest.ImageLyre.Localization\bin\Debug\net10.0\UnitTest.ImageLyre.Localization.dll
+dotnet tests\UnitTest.ImageLyre.Module.Commands\bin\Debug\net10.0\UnitTest.ImageLyre.Module.Commands.dll
+```

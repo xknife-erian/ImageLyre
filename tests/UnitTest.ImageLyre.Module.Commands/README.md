@@ -1,6 +1,6 @@
 # UnitTest.ImageLyre.Module.Commands
 
-`ICommandRegistry` 契约与 `ImageLyre.Module.Commands` 服务插件的单元测试工程：注册字段校验与诊断码、句柄代际与注销幂等、查询与消费面过滤、`CanExecute` 与缺失键诊断、可用性事件语法与 diff、条件意图合并与 `Resync`、并发写者与快照一致、分发中嵌套、执行失败表、停止原子门与共享截止时间、订阅退订等待自身 in-flight，以及模块声明与生命周期。
+`ICommandRegistry` 契约、`CommandDisplayText` 命令展示回退与 `ImageLyre.Module.Commands` 服务插件的单元测试工程：注册字段校验与诊断码、句柄代际与注销幂等、查询与消费面过滤、`CanExecute` 与缺失键诊断、可用性事件语法与 diff、条件意图合并与 `Resync`、并发写者与快照一致、分发中嵌套、执行失败表、停止原子门与共享截止时间、订阅退订等待自身 in-flight、标题/分类/描述按资源键与回退文本解析且不返回裸键，以及模块声明与生命周期。
 
 ## 意义
 
@@ -11,7 +11,7 @@
 - 不放动作条件服务内部测试：条件字典、`When` 语法、条件队列与条件停止协议属于 `UnitTest.ImageLyre.Module.ActionConditions`，本工程只通过 `ActionConditionsModule` 的公开服务与测试替身验证命令模块对契约的使用。
 - 不放真实宿主扫描：不启动 App、不跑 Bootstrap、不初始化 `LogHub` 真实实现；模块声明用特性与类型断言，宿主输出由计划收口任务验证。
 - 不放真实时间等待：并发与阻塞用 `TaskCompletionSource` 与屏障驱动，停止截止时间通过内部 `CancellationToken` 与上下文预算注入，不写 `Thread.Sleep`、`Task.Delay` 或 `DateTime.Now`。
-- 不放 UI 与 IoC：不引用 Avalonia、AtomUI、菜单、本地化或治理服务；测试只使用内部构造、真实 `InjectAsync` 与 `InternalsVisibleTo` 接缝。
+- 不放 UI 与 IoC：不引用 Avalonia、AtomUI、菜单、本地化实现或治理服务；命令展示回退用例使用测试内假 `ILocalizationService`，其余测试只使用内部构造、真实 `InjectAsync` 与 `InternalsVisibleTo` 接缝。
 
 ## 测试口径
 
