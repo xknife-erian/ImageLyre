@@ -5,6 +5,10 @@ namespace ImageLyre.Shell.Menus;
 /// <summary>菜单注册表的默认实现：内存登记、按 Order 与注册先后排序、句柄撤销。</summary>
 /// <remarks>
 /// <para>
+/// 唯一性：顶层菜单 Id 全局唯一；同一菜单内菜单项 Id 与 CommandId 各自唯一，跨菜单允许同一 CommandId；字段空白校验与重复检查都在写入前完成，
+/// 失败不留下部分条目，也不触发 <see cref="Changed"/>。本类不依赖、也不校验命令是否存在。
+/// </para>
+/// <para>
 /// 线程安全：所有读写都在 <c>_gate</c> 内完成，读取返回快照；<see cref="Changed"/> 在锁外逐个调用并吞掉
 /// 订阅方异常，避免一个坏订阅方让注册失败或让其它订阅方漏收通知。
 /// </para>
@@ -63,10 +67,6 @@ public sealed class MenuRegistry : IMenuRegistry
             if (FindMenu(menu.Id) is not null)
                 throw new InvalidOperationException($"菜单 '{menu.Id}' 已注册，不能重复注册。");
 
-            if (!string.IsNullOrWhiteSpace(menu.CommandId) && CommandIdExists(menu.CommandId))
-                throw new InvalidOperationException(
-                    $"命令 Id '{menu.CommandId}' 已存在，不能重复注册菜单。");
-
             _menus.Add(new MenuEntry(menu, _nextSequence++));
         }
 
@@ -81,6 +81,7 @@ public sealed class MenuRegistry : IMenuRegistry
         ThrowIfBlank(item.MenuId, nameof(item), "菜单项所属菜单 Id 不能为空白。");
         ThrowIfBlank(item.Id, nameof(item), "菜单项 Id 不能为空白。");
         ThrowIfBlank(item.TitleKey, nameof(item), "菜单项标题键不能为空白。");
+        ThrowIfBlank(item.CommandId, nameof(item), "菜单项 CommandId 不能为空白。");
 
         lock (_gate)
         {
@@ -92,11 +93,12 @@ public sealed class MenuRegistry : IMenuRegistry
                 throw new InvalidOperationException(
                     $"菜单 '{item.MenuId}' 下已存在 Id 为 '{item.Id}' 的菜单项。");
 
-            if (!string.IsNullOrWhiteSpace(item.CommandId) && CommandIdExists(item.CommandId))
-            {
+            if (menu.Items.Any(candidate => string.Equals(
+                    candidate.Definition.CommandId,
+                    item.CommandId,
+                    StringComparison.Ordinal)))
                 throw new InvalidOperationException(
-                    $"命令 Id '{item.CommandId}' 已存在，不能重复注册菜单项。");
-            }
+                    $"菜单 '{item.MenuId}' 下已存在 CommandId 为 '{item.CommandId}' 的菜单项。");
 
             menu.Items.Add(new ItemEntry(item, _nextSequence++));
         }
@@ -149,11 +151,6 @@ public sealed class MenuRegistry : IMenuRegistry
 
     private MenuEntry? FindMenu(string menuId) =>
         _menus.FirstOrDefault(entry => entry.Definition.Id == menuId);
-
-    private bool CommandIdExists(string commandId) =>
-        _menus.Any(entry => string.Equals(entry.Definition.CommandId, commandId, StringComparison.Ordinal)) ||
-        _menus.SelectMany(entry => entry.Items)
-              .Any(entry => string.Equals(entry.Definition.CommandId, commandId, StringComparison.Ordinal));
 
     private void RaiseChanged()
     {

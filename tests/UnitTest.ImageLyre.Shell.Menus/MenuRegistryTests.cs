@@ -1,3 +1,4 @@
+using System.Reflection;
 using FluentAssertions;
 using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Menus;
@@ -12,11 +13,9 @@ public sealed class MenuRegistryTests
         string menuId,
         string id,
         int order = 0,
-        Func<Task>? invoke = null,
         string? commandId = null,
-        string? gesture = null,
         bool isEnabled = true) =>
-        new(menuId, id, $"lyre.test.{menuId}.{id}", order, invoke, commandId, gesture, isEnabled);
+        new(menuId, id, $"lyre.test.{menuId}.{id}", commandId ?? $"lyre.test.{menuId}.{id}", order, isEnabled);
 
     [Fact(DisplayName = "1.注册顶层菜单后按定义原样读回")]
     public void Test001()
@@ -205,7 +204,7 @@ public sealed class MenuRegistryTests
         items.Should().BeEmpty();
     }
 
-    [Fact(DisplayName = "13.重复 CommandId 被拒绝并指出冲突 Id")]
+    [Fact(DisplayName = "13.同一菜单内重复 CommandId 被拒绝并指出冲突 CommandId")]
     public void Test013()
     {
         // Arrange
@@ -220,7 +219,7 @@ public sealed class MenuRegistryTests
         act.Should().Throw<InvalidOperationException>().WithMessage("*lyre.help.about*");
     }
 
-    [Fact(DisplayName = "14.菜单项默认可用，IsEnabled=false 与快捷键原样保留")]
+    [Fact(DisplayName = "14.菜单项默认可用，IsEnabled=false 与 CommandId 原样读回")]
     public void Test014()
     {
         // Arrange
@@ -229,28 +228,138 @@ public sealed class MenuRegistryTests
 
         // Act
         registry.RegisterItem(Item("help", "default"));
-        registry.RegisterItem(Item("help", "disabled", gesture: "F1", isEnabled: false));
+        registry.RegisterItem(Item("help", "disabled", commandId: "lyre.test.disabled", isEnabled: false));
 
         // Assert
         MenuItemDefinition defaults = registry.GetItems("help").Single(item => item.Id == "default");
         defaults.IsEnabled.Should().BeTrue();
-        defaults.CommandId.Should().BeNull();
-        defaults.Gesture.Should().BeNull();
+        defaults.CommandId.Should().Be("lyre.test.help.default");
 
         MenuItemDefinition disabled = registry.GetItems("help").Single(item => item.Id == "disabled");
         disabled.IsEnabled.Should().BeFalse();
-        disabled.Gesture.Should().Be("F1");
+        disabled.CommandId.Should().Be("lyre.test.disabled");
     }
 
-    [Fact(DisplayName = "15.旧五参数构造仍可编译并保持默认 CommandId、Gesture 与可用状态")]
-    public void Test015()
+    [Theory(DisplayName = "15.菜单项的 MenuId、Id、TitleKey 或 CommandId 为空白时被拒绝且不留下条目")]
+    [InlineData("menuid")]
+    [InlineData("id")]
+    [InlineData("titlekey")]
+    [InlineData("commandid")]
+    public void Test015(string blankField)
     {
         // Arrange
-        var definition = new MenuItemDefinition("help", "legacy", "lyre.test.legacy", 0, () => Task.CompletedTask);
+        var registry = new MenuRegistry();
+        registry.RegisterMenu(new MenuDefinition("help", "lyre.test.help"));
+        string menuId = blankField == "menuid" ? " " : "help";
+        string id = blankField == "id" ? " " : "about";
+        string titleKey = blankField == "titlekey" ? " " : "lyre.test.help.about";
+        string commandId = blankField == "commandid" ? " " : "lyre.help.about";
+
+        // Act
+        Action act = () => registry.RegisterItem(new MenuItemDefinition(menuId, id, titleKey, commandId));
 
         // Assert
-        definition.CommandId.Should().BeNull();
-        definition.Gesture.Should().BeNull();
-        definition.IsEnabled.Should().BeTrue();
+        act.Should().Throw<ArgumentException>().WithParameterName("item");
+        registry.GetItems("help").Should().BeEmpty();
+    }
+
+    [Fact(DisplayName = "16.不同菜单允许注册相同 CommandId")]
+    public void Test016()
+    {
+        // Arrange
+        var registry = new MenuRegistry();
+        registry.RegisterMenu(new MenuDefinition("help", "lyre.test.help"));
+        registry.RegisterMenu(new MenuDefinition("file", "lyre.test.file"));
+
+        // Act
+        using IDisposable first = registry.RegisterItem(Item("help", "about", commandId: "lyre.help.about"));
+        using IDisposable second = registry.RegisterItem(Item("file", "about", commandId: "lyre.help.about"));
+
+        // Assert
+        registry.GetItems("help").Should().ContainSingle().Which.CommandId.Should().Be("lyre.help.about");
+        registry.GetItems("file").Should().ContainSingle().Which.CommandId.Should().Be("lyre.help.about");
+    }
+
+    [Fact(DisplayName = "17.同菜单 CommandId 重复的注册失败不留下部分条目也不触发 Changed")]
+    public void Test017()
+    {
+        // Arrange
+        var registry = new MenuRegistry();
+        registry.RegisterMenu(new MenuDefinition("help", "lyre.test.help"));
+        using IDisposable existing = registry.RegisterItem(Item("help", "about", commandId: "lyre.help.about"));
+        int changed = 0;
+        registry.Changed += (_, _) => changed++;
+
+        // Act
+        Action act = () => registry.RegisterItem(Item("help", "about-copy", commandId: "lyre.help.about"));
+
+        // Assert
+        act.Should().Throw<InvalidOperationException>().WithMessage("*lyre.help.about*");
+        registry.GetItems("help").Should().ContainSingle().Which.Id.Should().Be("about");
+        changed.Should().Be(0);
+    }
+
+    [Fact(DisplayName = "18.顶层菜单定义保留 Order 与 IsEnabled 并原样读回")]
+    public void Test018()
+    {
+        // Arrange
+        var registry = new MenuRegistry();
+        var definition = new MenuDefinition("help", "lyre.test.help", 10, false);
+
+        // Act
+        using IDisposable handle = registry.RegisterMenu(definition);
+
+        // Assert
+        registry.Menus.Should().ContainSingle().Which.Should().Be(definition);
+    }
+
+    [Fact(DisplayName = "19.成功注册菜单项只触发一次 Changed")]
+    public void Test019()
+    {
+        // Arrange
+        var registry = new MenuRegistry();
+        registry.RegisterMenu(new MenuDefinition("help", "lyre.test.help"));
+        int changed = 0;
+        registry.Changed += (_, _) => changed++;
+
+        // Act
+        using IDisposable handle = registry.RegisterItem(Item("help", "about"));
+
+        // Assert
+        changed.Should().Be(1);
+        registry.GetItems("help").Should().ContainSingle();
+    }
+
+    [Fact(DisplayName = "20.MenuDefinition 与 MenuItemDefinition 只保留约定构造参数，旧 CommandId/Gesture/Invoke 已移除")]
+    public void Test020()
+    {
+        // Arrange & Act
+        var menuParameters = typeof(MenuDefinition)
+            .GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+            .Single(constructor => constructor.GetParameters().Length == 4)
+            .GetParameters();
+        var itemParameters = typeof(MenuItemDefinition)
+            .GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+            .Single(constructor => constructor.GetParameters().Length == 6)
+            .GetParameters();
+        var menuProperties = typeof(MenuDefinition)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Select(property => property.Name);
+        var itemProperties = typeof(MenuItemDefinition)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Select(property => property.Name);
+
+        // Assert
+        menuParameters.Select(parameter => parameter.Name).Should().Equal("Id", "TitleKey", "Order", "IsEnabled");
+        menuParameters.Select(parameter => parameter.HasDefaultValue).Should().Equal(false, false, true, true);
+        itemParameters.Select(parameter => parameter.Name)
+            .Should().Equal("MenuId", "Id", "TitleKey", "CommandId", "Order", "IsEnabled");
+        itemParameters.Select(parameter => parameter.HasDefaultValue).Should().Equal(false, false, false, false, true, true);
+        menuProperties.Should().BeEquivalentTo(new[] { "Id", "TitleKey", "Order", "IsEnabled" });
+        itemProperties.Should().BeEquivalentTo(new[] { "MenuId", "Id", "TitleKey", "CommandId", "Order", "IsEnabled" });
+        typeof(MenuDefinition).GetProperty("CommandId").Should().BeNull();
+        typeof(MenuDefinition).GetProperty("Gesture").Should().BeNull();
+        typeof(MenuItemDefinition).GetProperty("Invoke").Should().BeNull();
+        typeof(MenuItemDefinition).GetProperty("Gesture").Should().BeNull();
     }
 }
