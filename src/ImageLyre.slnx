@@ -31,6 +31,7 @@
     <Project Path="Plugins/Modules/ImageLyre.Module.PreferenceService/ImageLyre.Module.PreferenceService.csproj" />
     <Project Path="Plugins/Modules/ImageLyre.Module.HabitService/ImageLyre.Module.HabitService.csproj" />
     <Project Path="Plugins/Modules/ImageLyre.Module.ActionConditions/ImageLyre.Module.ActionConditions.csproj" />
+    <Project Path="Plugins/Modules/ImageLyre.Module.Commands/ImageLyre.Module.Commands.csproj" />
   </Folder>
   <Folder Name="/Plugins/Features/">
     <Project Path="Plugins/Features/ImageLyre.Feature.Plugins/ImageLyre.Feature.Plugins.csproj" />
@@ -54,5 +55,6 @@
     <Project Path="../tests/UnitTest.ImageLyre.UI.Headless/UnitTest.ImageLyre.UI.Headless.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.Shell.Theme/UnitTest.ImageLyre.Shell.Theme.csproj" />
     <Project Path="../tests/UnitTest.ImageLyre.Module.ActionConditions/UnitTest.ImageLyre.Module.ActionConditions.csproj" />
+    <Project Path="../tests/UnitTest.ImageLyre.Module.Commands/UnitTest.ImageLyre.Module.Commands.csproj" />
   </Folder>
 </Solution>
