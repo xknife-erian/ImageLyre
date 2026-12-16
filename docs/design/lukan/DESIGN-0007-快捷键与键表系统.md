@@ -5,6 +5,7 @@
 | 0.1 | 2026-12-16 | 历史 | lukan | 初稿：单段组合键、默认+用户覆盖/解绑、默认冲突诊断、输入门、专用存储；未采用 cangming `IHotkeyManager` |
 | 0.2 | 2026-12-16 | 历史 | lukan | 五视角首轮评审处置：同步解析/异步执行拆分；焦点与输入门分层；绑定 scope、工具/面板扩展、预设与 ImageJ 承载；冲突状态/原子替换/整组重置；存储失败保护与生命周期；平台与结构化持久化 |
 | 0.3 | 2026-12-16 | 待评审 | lukan | 二轮评审处置：删除未定义的 `OptionalPrimaryModifier`；文本输入按文本键/功能键分类；补 Canvas 内联文本编辑；存储只读状态/异常与恢复路径；scope 候选不回退；菜单显示规则与反馈依赖；ImageJ 映射/对照表绑定独立任务；明确每命令单绑定限制 |
+| 0.4 | 2026-12-16 | 待评审 | lukan | 三轮评审处置：只读降级不加载任何用户覆盖、整份语义无效文件不部分加载；补 `WindowActive=false` 的 Suppressed 规则与测试 |
 
 ## 1 目标与范围
 
@@ -37,9 +38,11 @@
 | D17 | 多段序列、用户自定义集合、编辑器 UI、导入导出、HTML Summary、全局热键、Actions/宏快捷键另立任务；本期不预先引入其执行复杂度 |
 | D18 | 键表事件为 BCL `IObservable<KeybindingChange>`，热流无回放，订阅异常隔离，不承诺 UI 线程；消费者按快照重查，不复用 cangming `Subject<Unit>` 形状 |
 | D19 | 每命令每 scope 一条绑定是第一期契约边界；同一命令多快捷键、`&` 多物理键别名、主/副快捷键不进入本期，后续引入需以绑定标识/绑定列表演进并单独评审 |
-| D20 | 存储暴露 `StoreStatus`（Writable/ReadOnly）与备份路径；只读状态下所有变更接口抛 `KeybindingReadOnlyException`，查询返回最后允许状态；原文件保留，修复/移除文件后重启恢复，编辑器恢复入口后置 |
+| D20 | 存储暴露 `StoreStatus`（Writable/ReadOnly）与备份路径；只读状态下所有变更接口抛 `KeybindingReadOnlyException`，查询使用内置默认且不加载任何用户覆盖；原文件保留，修复/移除文件后重启恢复，编辑器恢复入口后置 |
 | D21 | 菜单/命令面板只展示 `Status=Effective` 的快捷键；`Unbound` 不显示，Shadowed/Conflict 不显示可执行手势；刷新由 `KeybindingsChanged`、预设切换和语言切换驱动；冲突/降级的产品反馈由 T02b 与反馈能力承接，T03 提供状态与诊断，不假装已有 UI |
 | D22 | `lyre.imagej` 的映射是覆盖式默认：有 ImageJ 映射的命令用映射，无映射的命令回退 `CommandDescriptor.DefaultShortcut`，两者都没有则不绑定；映射与对照表在 T03b 补齐并绑定 IX-13 验收 |
+| D23 | 存储文件存在解析、版本、语义或读取错误时整份用户覆盖不进入执行面；不部分加载、不挑选冲突覆盖，当前预设回到 `lyre.default`，进入只读状态并保留原文件 |
+| D24 | `WindowActive=false` 时 `Resolve` 在输入门第一步返回 `Suppressed`、`Handled=false`，不消费按键，`ExecuteAsync` 不执行；窗口切换中的按键不得误触发命令 |
 
 ## 3 现有约束与契约归属
 
@@ -217,7 +220,7 @@ public interface IKeybindingMap
 - `UnbindUserKeybinding` 写入 `UserUnbound`；`ResetUserKeybinding` 删除当前预设下该命令的用户覆盖并恢复默认；`ResetAllUserKeybindings` 清除当前预设全部用户覆盖；
 - `SwitchPreset` 切换当前预设并持久化 `current_preset`；切换本身不修改用户覆盖；若切换导致默认冲突，按 D8 处理并记录诊断；
 - `FindByShortcut` 按 focusScope 解析：Canvas/Panel 先在本 scope 找候选，只有本 scope 没有绑定候选（无条目、无冲突）时才回退 Global；本 scope 存在绑定但命令后续不可用或存在冲突时不回退；Modal/CommandPalette 只找本 scope；TextInput 先找本 scope，再按输入规则处理 Global；解析失败/冲突/不可唯一时返回 null；
-- 只读降级状态下 `SetUserKeybinding`、`UnbindUserKeybinding`、`ResetUserKeybinding`、`ReplaceUserKeybinding`、`ResetAllUserKeybindings`、`SwitchPreset` 均抛 `KeybindingReadOnlyException`，不修改内存；查询返回最后允许状态与默认/可读覆盖；
+- 只读降级状态下 `SetUserKeybinding`、`UnbindUserKeybinding`、`ResetUserKeybinding`、`ReplaceUserKeybinding`、`ResetAllUserKeybindings`、`SwitchPreset` 均抛 `KeybindingReadOnlyException`，不修改内存；查询使用内置默认预设且不加载任何用户覆盖，`StoreStatus.State=ReadOnly`；
 - 写盘失败抛 `KeybindingStoreException`，不修改内存、不发事件；冲突检查失败抛 `KeybindingConflictException`，不做部分提交；
 - 所有变更先完成校验与持久化，再提交内存并发出 `KeybindingsChanged`；默认重载、预设切换、用户设置、解绑、重置分别发出对应 `KeybindingChangeKind`；
 - 事件流为 BCL `IObservable<KeybindingChange>`，热流无回放、无 UI 线程承诺、订阅异常隔离；`KeybindingChange` 至少携带 `Kind`、`CommandId`、`PresetId`；消费者按 `GetAll`/`GetConflicts`/`StoreStatus` 快照重查；
@@ -301,6 +304,7 @@ flowchart TD
 ```
 
 - **焦点控件先处理**：Shell/UI 适配器必须先让文本框、按钮、列表、组合框等焦点控件处理键盘事件；只有控件未处理的事件才进入分发器。这样文本编辑、按钮空格/Enter、列表方向键、剪贴板文本编辑不会被全局单键抢占；
+- **窗口失活**：`WindowActive=false` 时 `Resolve` 在输入门第一步返回 `Suppressed`、`Handled=false`，不消费按键，`ExecuteAsync` 不执行；窗口切换中的按键不得误触发命令；
 - **文本输入**：`FocusScope=TextInput` 或 `IsImeComposing=true` 时，分发器抑制文本与编辑类的无命令修饰键：可打印字符（字母、数字、标点及其 Shift 变体）、Space、Enter、Backspace、Delete、方向键、Home/End/PageUp/PageDown；`F1`–`F12` 等功能键不被抑制，带 Control/Alt/Windows 的应用命令（`Ctrl+S`、`Ctrl+O`、`Ctrl+K` 等）在控件未处理后仍可分发；`TextInput` scope 的显式绑定优先于默认抑制；`AltGr` 产生字符时由平台适配层按文本输入处理；
 - **画布内联文本**：画布上的文本工具、ROI 标签、图上就地输入或数值编辑进入活动状态时，画布编辑器/Shell 必须把 `FocusScope` 设为 `TextInput`（可同时置 `IsImeComposing`）；退出内联编辑后恢复 `Canvas`。该状态由拥有文本编辑器的 UI 适配器维护，不能只靠焦点元素类型推断；
 - **Canvas/Panel**：先查找本 scope 绑定，本 scope 没有绑定候选时才回退 Global；本 scope 有绑定但 `CanExecute=false` 或处于默认冲突时，不继续回退 Global；Canvas 上单键工具快捷键通过 Canvas scope 表达；Panel 上的单键绑定只在其 scope 生效；同一个 Chord 可在 Canvas 与 Global 各有不同命令，Canvas 绑定优先；
@@ -330,7 +334,7 @@ flowchart TD
 
 - 路径采用与首选项一致的 `%APPDATA%/ImageLyre/shortcuts.toml`；模块通过内部 `IKeybindingStore` 与可注入路径测试；
 - 存储 schema 至少包含版本、`current_preset`、按预设的覆盖数组（命令 Id、键、修饰键、scope、状态 Bound/Unbound）；不保存默认值、显示文本、命令描述符或可用性；
-- 加载前已完成语义校验：重复记录、同 scope 同一 Chord 的用户覆盖冲突、非法键组合均视为无效文件；有效数据进入内存，无效数据按 6.2 处理；
+- 加载前已完成语义校验：重复记录、同 scope 同一 Chord 的用户覆盖冲突、非法键组合均视为整份文件语义无效；整份文件不加载用户覆盖，不部分采用有效记录，按 6.2 进入只读降级；
 - 变更串行：校验、生成新快照、写临时文件并 `Flush(true)`、原子替换、提交内存、锁外发事件；同一时刻只有一个提交者；
 - 写失败抛 `KeybindingStoreException`，内存/事件不变；并发写者按提交队列排序；停止时拒绝新写，等待当前提交并在总预算内 flush，超时按 DESIGN-0006 D16 的停止语义处理；
 - 本期不做用户自定义命名集合、导入导出与 HTML Summary；`lyre.imagej` 的内容是内建预设表，完整映射与对照表由 T03b 维护。
@@ -338,7 +342,7 @@ flowchart TD
 ### 6.2 加载失败、只读状态与备份
 
 - 文件缺失按空覆盖、当前预设置默认处理；解析错误、未知版本、语义冲突或读取失败时，**不得把原文件当成默认状态并在下一次保存中覆盖**；
-- 失败分支保持原路径原文件不变，进入只读状态：`StoreStatus.State=ReadOnly`，`DiagnosticCode` 记录 `LYRE-KEY-005`，能生成备份时把备份路径放入 `BackupPath`；不能生成备份仍保持原文件只读，未知版本必须先升级，旧程序不得写回；
+- 失败分支保持原路径原文件不变，进入只读状态：`StoreStatus.State=ReadOnly`，`DiagnosticCode` 记录 `LYRE-KEY-005`，能生成备份时把备份路径放入 `BackupPath`；不能生成备份仍保持原文件只读，未知版本必须先升级，旧程序不得写回；当前预设回到 `lyre.default`，不加载任何用户覆盖；
 - 只读状态跨重启保持：原文件仍在，下一次启动仍以只读方式加载并报告 `StoreStatus`；用户修复/移除文件后重启可恢复；T03 不自动重命名、删除或覆盖原文件；
 - 只读状态下所有变更接口抛 `KeybindingReadOnlyException`；`ResetAllUserKeybindings` 也不例外，显式备份恢复/编辑器的清除入口后置；
 - 写入临时文件/备份/替换失败保留原文件；启动不得因快捷键存储失败阻断整个应用，其他功能默认可用；
@@ -367,11 +371,11 @@ flowchart TD
 ## 7 测试与验收
 
 - 契约：基础层不引 Avalonia/AtomUI/System.Reactive/Cangming；键表/分发契约不依赖 UI 框架；`KeybindingScope`/`KeyCombination` 可独立构建；
-- 输入路由：控件先处理；TextInput/IME 抑制文本与编辑类无修饰键但允许 `F1`–`F12` 与 `Ctrl+K`/`Ctrl+S`；Canvas 内联文本切换 TextInput、退出恢复 Canvas；Canvas/Panel 本 scope 优先、无候选才回退；本 scope 有绑定但不可用/冲突时不回退；Modal/CommandPalette 不回退；Global 单键不抢文本；焦点归还；
+- 输入路由：控件先处理；`WindowActive=false` 返回 `Suppressed` 且不消费/不执行；TextInput/IME 抑制文本与编辑类无修饰键但允许 `F1`–`F12` 与 `Ctrl+K`/`Ctrl+S`；Canvas 内联文本切换 TextInput、退出恢复 Canvas；Canvas/Panel 本 scope 优先、无候选才回退；本 scope 有绑定但不可用/冲突时不回退；Modal/CommandPalette 不回退；Global 单键不抢文本；焦点归还；
 - 默认/覆盖：默认装载、用户绑定、用户解绑、恢复默认、整组重置、预设切换、默认变更、命令注销/重注册、孤儿覆盖、默认冲突、默认被用户压制、用户冲突异常；
 - 冲突：`GetConflicts` 与 `Entry.Status` 一致，`FindByShortcut` 对冲突/压制的结果，`ReplaceUserKeybinding` 原子替换与写失败回滚，`KeybindingConflict` 携带完整信息；
 - 分发：`Resolve` 同步返回、`Handled` 时序、长任务不阻塞 Shell、命令不可用时 `Handled=false`、`ExecuteAsync` 停止/注销竞态/取消/失败映射、重复按键交给命令且不新增重复标记；
-- 存储：临时路径注入、损坏/未知版本/语义冲突/只读状态（跨重启保持）、`StoreStatus`/`BackupPath`、只读状态下各 mutator 抛 `KeybindingReadOnlyException`、原子写、写失败注入、并发写者、启动订阅与快照竞态、停止 flush/预算、`shortcuts.toml` 结构化往返、修复原文件后重启恢复；
+- 存储：临时路径注入、损坏/未知版本/语义冲突/只读状态（跨重启保持）、`StoreStatus`/`BackupPath`、只读状态下不加载任何用户覆盖且当前预设回到 `lyre.default`、部分有效记录不进入内存、各 mutator 抛 `KeybindingReadOnlyException`、原子写、写失败注入、并发写者、启动订阅与快照竞态、停止 flush/预算、`shortcuts.toml` 结构化往返、修复原文件后重启恢复；
 - 平台：Ctrl/Cmd/Option/AltGr、数字小键盘、Shift/大小写、非 QWERTY、中文 IME；
 - 事件：同流不并发、顺序、异常隔离、无回放、订阅停止后的在途行为、无 UI 线程保证；
 - 预设：`lyre.default`/`lyre.imagej` 切换、每预设覆盖隔离、ImageJ 映射覆盖/回退、映射缺失/无默认时的无绑定、命令面板快捷键不在 Shell 硬编码；T03b 的 IX-13 高频繁映射与对照表另有验收；
