@@ -16,7 +16,7 @@
 - 不放习惯实现与持久化：`Habits/` 只声明 `IHabitService`，`DefaultHabitService` 与 `habits.toml` 读写落在 `src/Plugins/Modules/ImageLyre.Module.HabitService`；习惯不设默认记录、不发事件、不做逐键迁移，损坏文件由实现改名留档后从空状态开始；
 - 不放治理实现：`Governance/` 只声明不可变 DTO、接口与诊断码，`PluginGovernance`、诊断 sink 实现与清单读取器落在 `src/Infrastructure/ImageLyre.Governance`；治理快照的集合只读，读取允许任意线程，消费方不得原地修改；
 - 不放命令与动作条件实现：`Commands/`、`ActionConditions/` 只声明契约，条件状态字典、`When` 编译与求值、串行 drainer、命令注册表、诊断与停止协议落在 `ImageLyre.Module.ActionConditions` 与 `ImageLyre.Module.Commands`；命令注册表不保存 Undo/Redo 历史，也不依赖菜单；
-- 不放键表与热键实现：`Input/` 只放键数据（`KeyCombination`、`KeyCode`、`ModifierKeys`），不执行快捷键、不监听按键；`IKeybindingMap`、`IHotkeyManager` 与 `KeyChord` 后续归 `ImageLyre.Shell.Contracts`，不在本工程扩展；
+- 不放键表与热键实现：`Input/` 只放键数据（`KeyCombination`、`KeyCode`、`ModifierKeys`、`KeybindingScope`），不执行快捷键、不监听按键；`IKeybindingService` 与 `IKeyboardShortcutDispatcher` 归 `ImageLyre.Shell.Contracts`，`IHotkeyManager` 与 `KeyChord` 不在第一期，见 `DESIGN-0007`；
 - 不引 `System.Reactive`：命令与动作条件对外只暴露 BCL `IObservable<T>` 与 ImageLyre 自有载荷，基础契约不出现 Rx 类型；实现层若内部使用 Rx，也不得把 `Subject` 暴露到公共面；
 - 不自造一次性契约：早先的 `ImageLyre.Contracts.Demo`（`IClock`、`IGreeter`）已取消——那种接口在 M1 结束后没人维护，还要在验收里专门删除，等于用一个必然废弃的接口去验证一个长期机制；现在这两个契约是长期能力，会随产品一起长；
 - 不引用 cangming 的契约包：契约以源码抄录而不是包引用，因为抄录后本仓要能不断优化升级，包引用会把契约的演进权交回上游；`Cangming.Shell`、`Cangming.Platform` 的实现包更一律不进。

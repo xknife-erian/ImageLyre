@@ -17,6 +17,7 @@
 | 0.13 | 2026-12-15 | 历史 | lukan | 第十一轮处置：令牌仅限串行/租约；跨线程异步必须计数或租约；在飞命令纳入延迟释放；§10/§11 停止验收项补齐 |
 | 0.14 | 2026-12-15 | 历史 | lukan | 第十二轮处置：补 §10 原子门/共享 deadline/LYRE-STOP-001/派生异步/长命令/G-QUIESCE 负向验收与 §11-9 场景 |
 | 1.0 | 2026-12-15 | 已评审 | lukan | 三视角（平台架构/运行时可靠性/产品交互）十二轮评审全部接受；G-QUIESCE 作为运行期停用/重建前置缺口保留 |
+| 1.1 | 2026-12-16 | 已评审 | lukan | 与 DESIGN-0007 1.1 同步键表契约命名：`IKeybindingMap` 改为 `IKeybindingService`；键表行为与边界以 DESIGN-0007 为准，其余口径不变 |
 
 ## 1 目标与范围
 
@@ -71,7 +72,7 @@ ImageLyre.Contracts/Input/
 ```
 
 - 不引 Avalonia/AtomUI、`Cangming.*`、`System.Reactive`；`IObservable<T>` 为 BCL；
-- 条件契约独立 `ActionConditions` 命名空间；`KeyChord`/`IKeybindingMap`/`IHotkeyManager` 后续在 Shell Contracts；
+- 条件契约独立 `ActionConditions` 命名空间；键表契约 `IKeybindingService`（`DESIGN-0007`）与 `IHotkeyManager` 后续在 Shell Contracts，`KeyChord` 不在第一期；
 - DTO 只新增可选 init 成员；新增 required/改语义须新 ADR。
 
 ### 3.2 ActionConditionChanged
@@ -290,7 +291,7 @@ primary := "(" expr ")" | true | false | key
 - 统一 CommandId；菜单、右键、工具栏、快捷键、命令面板、CLI/Agent 执行同一命令；
 - 迁移期菜单同时有 Invoke 与 CommandId 时命令优先，Invoke 只过渡并记诊断；迁移后不再直接调业务；
 - 菜单/工具栏可用性由 `ICommandRegistry.CanExecute` 决定，订阅命令/条件变化；菜单写死 IsEnabled 不覆盖；
-- Gesture 只从 `IKeybindingMap` 取；DefaultShortcut 是唯一默认来源；键表上线后禁止手写 Gesture；
+- Gesture 只从 `IKeybindingService` 取；DefaultShortcut 是唯一默认来源；键表上线后禁止手写 Gesture；
 - 同一命令可跨菜单/工具栏/快捷键/命令面板多入口；`IMenuRegistry` 当前全局 CommandId 唯一需改为：同一菜单内 `(MenuId, ItemId)` 唯一且 `(MenuId, CommandId)` 唯一，跨菜单允许同 CommandId；T02b 同步契约/实现/测试；
 - 主题三选一选中态由条件键/菜单状态表达，集成另定；
 - UI 面只取 Surfaces 含 User；CLI/Agent 取 Automation；本期无公共参数化命令；未来重新引入时先定义可判定的参数元数据与面板过滤规则；

@@ -6,7 +6,8 @@
 | 0.2 | 2026-12-16 | 历史 | lukan | 五视角首轮评审处置：同步解析/异步执行拆分；焦点与输入门分层；绑定 scope、工具/面板扩展、预设与 ImageJ 承载；冲突状态/原子替换/整组重置；存储失败保护与生命周期；平台与结构化持久化 |
 | 0.3 | 2026-12-16 | 待评审 | lukan | 二轮评审处置：删除未定义的 `OptionalPrimaryModifier`；文本输入按文本键/功能键分类；补 Canvas 内联文本编辑；存储只读状态/异常与恢复路径；scope 候选不回退；菜单显示规则与反馈依赖；ImageJ 映射/对照表绑定独立任务；明确每命令单绑定限制 |
 | 0.4 | 2026-12-16 | 历史 | lukan | 三轮评审处置：只读降级不加载任何用户覆盖、整份语义无效文件不部分加载；补 `WindowActive=false` 的 Suppressed 规则与测试 |
-| 1.0 | 2026-12-16 | 已评审定稿 | lukan | 0.4 经键表平台架构、运行时可靠性、交互/可访问性、ImageJ 高级用户、Photoshop 高级用户五视角全部接受后定稿；内容与 0.4 一致 |
+| 1.0 | 2026-12-16 | 历史 | lukan | 0.4 经键表平台架构、运行时可靠性、交互/可访问性、ImageJ 高级用户、Photoshop 高级用户五视角全部接受后定稿；内容与 0.4 一致 |
+| 1.1 | 2026-12-16 | 已评审定稿 | lukan | 轻量命名修订：Lyre 键表契约 `IKeybindingMap` 定名 `IKeybindingService`；命名复核通过，`ShadowedByCommandId`、`KeybindingStoreReadOnlyException`、`FindEffectiveByShortcut` 统一；行为与边界不变，cangming 参考名保留 |
 
 ## 1 目标与范围
 
@@ -39,7 +40,7 @@
 | D17 | 多段序列、用户自定义集合、编辑器 UI、导入导出、HTML Summary、全局热键、Actions/宏快捷键另立任务；本期不预先引入其执行复杂度 |
 | D18 | 键表事件为 BCL `IObservable<KeybindingChange>`，热流无回放，订阅异常隔离，不承诺 UI 线程；消费者按快照重查，不复用 cangming `Subject<Unit>` 形状 |
 | D19 | 每命令每 scope 一条绑定是第一期契约边界；同一命令多快捷键、`&` 多物理键别名、主/副快捷键不进入本期，后续引入需以绑定标识/绑定列表演进并单独评审 |
-| D20 | 存储暴露 `StoreStatus`（Writable/ReadOnly）与备份路径；只读状态下所有变更接口抛 `KeybindingReadOnlyException`，查询使用内置默认且不加载任何用户覆盖；原文件保留，修复/移除文件后重启恢复，编辑器恢复入口后置 |
+| D20 | 存储暴露 `StoreStatus`（Writable/ReadOnly）与备份路径；只读状态下所有变更接口抛 `KeybindingStoreReadOnlyException`，查询使用内置默认且不加载任何用户覆盖；原文件保留，修复/移除文件后重启恢复，编辑器恢复入口后置 |
 | D21 | 菜单/命令面板只展示 `Status=Effective` 的快捷键；`Unbound` 不显示，Shadowed/Conflict 不显示可执行手势；刷新由 `KeybindingsChanged`、预设切换和语言切换驱动；冲突/降级的产品反馈由 T02b 与反馈能力承接，T03 提供状态与诊断，不假装已有 UI |
 | D22 | `lyre.imagej` 的映射是覆盖式默认：有 ImageJ 映射的命令用映射，无映射的命令回退 `CommandDescriptor.DefaultShortcut`，两者都没有则不绑定；映射与对照表在 T03b 补齐并绑定 IX-13 验收 |
 | D23 | 存储文件存在解析、版本、语义或读取错误时整份用户覆盖不进入执行面；不部分加载、不挑选冲突覆盖，当前预设回到 `lyre.default`，进入只读状态并保留原文件 |
@@ -62,7 +63,7 @@ ImageLyre.Contracts/Input/KeybindingScope.cs
 ImageLyre.Contracts/Commands/CommandDescriptor.cs（增量字段）
 
 ImageLyre.Shell.Contracts/Keybinding/
-    IKeybindingMap.cs
+    IKeybindingService.cs
     KeybindingEntry.cs
     KeybindingOrigin.cs
     KeybindingStatus.cs
@@ -72,7 +73,7 @@ ImageLyre.Shell.Contracts/Keybinding/
     KeybindingReplacement.cs
     KeybindingChange.cs
     KeybindingStoreStatus.cs
-    KeybindingReadOnlyException.cs
+    KeybindingStoreReadOnlyException.cs
     KeybindingStoreException.cs
     IKeyboardShortcutDispatcher.cs
     KeybindingInputContext.cs
@@ -83,8 +84,8 @@ ImageLyre.Shell.Contracts/Keybinding/
 ```
 
 - 键表/分发契约放 `ImageLyre.Shell.Contracts` 与 `DESIGN-0006`/`PLAN-0008` 的归属一致；基础层只保留与命令描述符共用的 `KeybindingScope` 键数据；
-- `ImageLyre.Module.Keybindings` 提供 `IKeybindingMap`；`ImageLyre.Module.KeybindingDispatch` 提供 `IKeyboardShortcutDispatcher`；一契约一模块，均无 Avalonia 引用；
-- `IKeybindingMap` 需要 `ICommandRegistry` 装载默认值和观察注册/注销；`IKeyboardShortcutDispatcher` 需要 `IKeybindingMap` 与 `ICommandRegistry`；模块用 `Require + After` 声明，context 以 `Lazy` 暴露；
+- `ImageLyre.Module.Keybindings` 提供 `IKeybindingService`；`ImageLyre.Module.KeybindingDispatch` 提供 `IKeyboardShortcutDispatcher`；一契约一模块，均无 Avalonia 引用；
+- `IKeybindingService` 需要 `ICommandRegistry` 装载默认值和观察注册/注销；`IKeyboardShortcutDispatcher` 需要 `IKeybindingService` 与 `ICommandRegistry`；模块用 `Require + After` 声明，context 以 `Lazy` 暴露；
 - 不使用 cangming `IHotkeyManager` 作为入口；`IGlobalHotkeyManager` 与系统级热键另行设计。Shell 窗口只做输入事件转换、调用同步解析并启动异步执行；
 - 本期不采用 `ILocalizationService` 作为键表依赖；快捷键显示文本/本地化由菜单/设置 UI 在消费侧解析 `KeyCombination`（显示格式与存储分离）。
 
@@ -117,7 +118,7 @@ public sealed record KeybindingEntry
     public KeybindingScope Scope { get; init; }
     public KeybindingOrigin Origin { get; init; }
     public KeybindingStatus Status { get; init; }
-    public string? SuppressedByCommandId { get; init; } // Shadowed 时指向用户绑定命令
+    public string? ShadowedByCommandId { get; init; } // Shadowed 时指向用户绑定命令
 }
 
 public sealed record KeybindingPreset(
@@ -152,7 +153,7 @@ public sealed class KeybindingStoreException : Exception
     public string? DiagnosticCode { get; init; }
 }
 
-public sealed class KeybindingReadOnlyException : Exception
+public sealed class KeybindingStoreReadOnlyException : Exception
 {
     public string? DiagnosticCode { get; init; }
 }
@@ -173,9 +174,9 @@ public readonly record struct KeybindingChange(
     string? PresetId);
 ```
 
-- `KeybindingEntry` 的 `Status`：`Effective` 为实际生效；`Unbound` 为用户显式解绑；`Shadowed` 表示默认绑定被其他命令的用户绑定压制，`SuppressedByCommandId` 指向压制者；`Conflict` 表示同 scope 的默认冲突，不参与执行；
+- `KeybindingEntry` 的 `Status`：`Effective` 为实际生效；`Unbound` 为用户显式解绑；`Shadowed` 表示默认绑定被其他命令的用户绑定压制，`ShadowedByCommandId` 指向压制者；`Conflict` 表示同 scope 的默认冲突，不参与执行；
 - `KeybindingScope` 属于命令/绑定元数据，不属于用户可改字段；`CommandDescriptor.DefaultShortcutScope` 决定命令默认范围，用户覆盖沿用命令范围；
-- `GetAll` 返回当前预设下所有有默认或用户覆盖的命令条目，包含 Shadowed/Conflict/Unbound；`FindByCommand` 返回对应条目；`FindByShortcut` 只返回 Effective 条目，且在默认冲突/被压制等无法唯一执行时返回 `null`；
+- `GetAll` 返回当前预设下所有有默认或用户覆盖的命令条目，包含 Shadowed/Conflict/Unbound；`FindByCommand` 返回对应条目；`FindEffectiveByShortcut` 只返回 Effective 条目，且在默认冲突/被压制等无法唯一执行时返回 `null`；
 - 默认冲突的 `CommandIds` 包含同 scope 全部默认绑定命令；被用户绑定压制不是 `GetConflicts` 的冲突（由 `Status=Shadowed` 表达）；
 - 每命令每 scope 只有一条绑定；`KeybindingEntry` 不引入绑定标识或列表，D19 的后续演进视为契约版本变更；
 - `StoreStatus` 为 `ReadOnly` 时保存原文件位置、诊断码与可选备份路径；`BackupPath` 为空表示只读保护但无额外备份副本，原文件仍在原路径。
@@ -187,18 +188,18 @@ public readonly record struct KeybindingChange(
 - 用户覆盖按预设隔离保存：在当前预设下设置/解绑只影响该预设的用户层；切换预设保留各预设的用户覆盖；`CurrentPresetId` 持久化；
 - 当前预设的用户覆盖优先于预设默认；默认/预设值更新不清除用户覆盖；用户显式解绑保持解绑；
 - 命令注销只移除该命令的默认/预设默认；持久化用户覆盖保留；命令重新注册后覆盖重新生效；孤儿覆盖不进入 `GetAll` 执行面，但保留在存储中并记录诊断，后续编辑器可清理；
-- 默认绑定与用户绑定同 scope 相撞时，用户绑定有效，默认条目标 `Shadowed`，日志/诊断 `LYRE-KEY-003`；默认/默认同 scope 相撞时双方 `Conflict`，`GetConflicts` 返回，`FindByShortcut` 不返回，日志 `LYRE-KEY-001`；
+- 默认绑定与用户绑定同 scope 相撞时，用户绑定有效，默认条目标 `Shadowed`，日志/诊断 `LYRE-KEY-003`；默认/默认同 scope 相撞时双方 `Conflict`，`GetConflicts` 返回，`FindEffectiveByShortcut` 不返回，日志 `LYRE-KEY-001`；
 - `lyre.imagej` 的映射与 IX-13 对照表作为 T03b 任务完成；T03 核心只验证预设切换、每预设覆盖隔离与映射回退机制；StartupMacros/toolset、`&` 多物理键、可选 Ctrl 行为明确不在本期，迁移对照需列出差异；
 - 预设映射变化和命令默认重载同样触发键表变化；已存在的用户覆盖不被预设变化清除。
 
 ### 4.3 接口
 
 ```csharp
-public interface IKeybindingMap
+public interface IKeybindingService
 {
     IReadOnlyList<KeybindingEntry> GetAll();
     KeybindingEntry? FindByCommand(string commandId);
-    KeybindingEntry? FindByShortcut(KeyCombination shortcut, KeybindingScope focusScope = KeybindingScope.Global);
+    KeybindingEntry? FindEffectiveByShortcut(KeyCombination shortcut, KeybindingScope focusScope = KeybindingScope.Global);
     IReadOnlyList<KeybindingConflict> GetConflicts();
     KeybindingStoreStatus StoreStatus { get; }
 
@@ -220,8 +221,8 @@ public interface IKeybindingMap
 - `ReplaceUserKeybinding`：原子地把目标命令设为该 Chord、把同 scope 内占用该 Chord 的其他生效命令写成用户解绑，返回被替换的命令 Id；写盘失败或参数非法时全部不生效；供后续编辑器的 Accept/Go To Conflict 使用，编辑器仍负责自己的 Undo/取消快照；
 - `UnbindUserKeybinding` 写入 `UserUnbound`；`ResetUserKeybinding` 删除当前预设下该命令的用户覆盖并恢复默认；`ResetAllUserKeybindings` 清除当前预设全部用户覆盖；
 - `SwitchPreset` 切换当前预设并持久化 `current_preset`；切换本身不修改用户覆盖；若切换导致默认冲突，按 D8 处理并记录诊断；
-- `FindByShortcut` 按 focusScope 解析：Canvas/Panel 先在本 scope 找候选，只有本 scope 没有绑定候选（无条目、无冲突）时才回退 Global；本 scope 存在绑定但命令后续不可用或存在冲突时不回退；Modal/CommandPalette 只找本 scope；TextInput 先找本 scope，再按输入规则处理 Global；解析失败/冲突/不可唯一时返回 null；
-- 只读降级状态下 `SetUserKeybinding`、`UnbindUserKeybinding`、`ResetUserKeybinding`、`ReplaceUserKeybinding`、`ResetAllUserKeybindings`、`SwitchPreset` 均抛 `KeybindingReadOnlyException`，不修改内存；查询使用内置默认预设且不加载任何用户覆盖，`StoreStatus.State=ReadOnly`；
+- `FindEffectiveByShortcut` 按 focusScope 解析：Canvas/Panel 先在本 scope 找候选，只有本 scope 没有绑定候选（无条目、无冲突）时才回退 Global；本 scope 存在绑定但命令后续不可用或存在冲突时不回退；Modal/CommandPalette 只找本 scope；TextInput 先找本 scope，再按输入规则处理 Global；解析失败/冲突/不可唯一时返回 null；
+- 只读降级状态下 `SetUserKeybinding`、`UnbindUserKeybinding`、`ResetUserKeybinding`、`ReplaceUserKeybinding`、`ResetAllUserKeybindings`、`SwitchPreset` 均抛 `KeybindingStoreReadOnlyException`，不修改内存；查询使用内置默认预设且不加载任何用户覆盖，`StoreStatus.State=ReadOnly`；
 - 写盘失败抛 `KeybindingStoreException`，不修改内存、不发事件；冲突检查失败抛 `KeybindingConflictException`，不做部分提交；
 - 所有变更先完成校验与持久化，再提交内存并发出 `KeybindingsChanged`；默认重载、预设切换、用户设置、解绑、重置分别发出对应 `KeybindingChangeKind`；
 - 事件流为 BCL `IObservable<KeybindingChange>`，热流无回放、无 UI 线程承诺、订阅异常隔离；`KeybindingChange` 至少携带 `Kind`、`CommandId`、`PresetId`；消费者按 `GetAll`/`GetConflicts`/`StoreStatus` 快照重查；
@@ -286,7 +287,7 @@ public interface IKeyboardShortcutDispatcher
 - `CommandUnavailable` 表示解析时 `CanExecute=false`；`Ambiguous` 表示默认冲突；两者 `Handled=false`，事件交给焦点控件或继续传播，同时保留冲突状态供菜单/诊断/后续编辑器使用；
 - `NotHandled`/`NoBinding`/`Suppressed` 均不消费；`Ready` 才消费并执行；`ExecuteAsync` 遇到命令停止、注销竞态或返回异常，映射为 `CommandUnavailable`/`ExecutionFailed`，不把异常抛给键盘事件；`OperationCanceledException` 在调用方令牌取消时映射为 `Canceled`；
 - 分发器不缓存 `CanExecute`、不合并重复命令、不决定单飞；长任务、重复执行、取消和单实例行为遵循 `DESIGN-0006` 的命令实现责任；本期不向命令传递自动重复来源标记，命令需依靠自身状态/节流/`CanExecute` 处理；
-- 分发器无状态持久化，只依赖 `IKeybindingMap`、`ICommandRegistry` 与传入上下文；可由 Shell 多线程调用，但同一窗口事件由 UI 线程串行调用。
+- 分发器无状态持久化，只依赖 `IKeybindingService`、`ICommandRegistry` 与传入上下文；可由 Shell 多线程调用，但同一窗口事件由 UI 线程串行调用。
 
 ### 5.3 焦点与输入规则
 
@@ -297,7 +298,7 @@ flowchart TD
     B -- 否 --> D[Shell 生成 InputContext 调 Resolve]
     D --> E{WindowActive / scope / IME}
     E -- Suppressed --> F[不消费, 留给控件/系统]
-    E -- 可解析 --> G[FindByShortcut]
+    E -- 可解析 --> G[FindEffectiveByShortcut]
     G --> H{CanExecute}
     H -- 否 --> I[CommandUnavailable, 不消费]
     H -- 是 --> J[Ready, Shell 设置 Handled 并异步 ExecuteAsync]
@@ -317,7 +318,7 @@ flowchart TD
 ### 5.4 消费方展示与刷新
 
 - 菜单、工具条和命令面板只根据 `Status=Effective` 的条目显示快捷键手势；`GetAll` 中 `Unbound` 不显示快捷键，`Shadowed` 和 `Conflict` 不显示可执行手势；后续编辑器可以显示冲突/压制标记，但消费方不得直接把 `Shortcut` 当作生效手势；
-- 菜单/命令面板的快捷键显示必须来自 `IKeybindingMap`；`Gesture` 的刷新由 `KeybindingsChanged`、预设切换和语言切换驱动；菜单构建不能硬编码或缓存旧手势；
+- 菜单/命令面板的快捷键显示必须来自 `IKeybindingService`；`Gesture` 的刷新由 `KeybindingsChanged`、预设切换和语言切换驱动；菜单构建不能硬编码或缓存旧手势；
 - 冲突、只读降级与不可用状态的用户可见反馈属于菜单/反馈消费方；T02b 必须承接菜单/命令面板显示规则，T03 提供数据与诊断；若 T02b 暂未交付，相关可见反馈登记为正式依赖而不是默认满足；
 - 命令面板打开/搜索、最近命令的默认键与 ImageJ 兼容键同样是正式绑定，参与冲突检测；Shell 不保留“永远有效”的硬编码例外；
 - 快捷键显示文本由 UI 根据平台与语言格式化，键表不存显示字符串。
@@ -345,7 +346,7 @@ flowchart TD
 - 文件缺失按空覆盖、当前预设置默认处理；解析错误、未知版本、语义冲突或读取失败时，**不得把原文件当成默认状态并在下一次保存中覆盖**；
 - 失败分支保持原路径原文件不变，进入只读状态：`StoreStatus.State=ReadOnly`，`DiagnosticCode` 记录 `LYRE-KEY-005`，能生成备份时把备份路径放入 `BackupPath`；不能生成备份仍保持原文件只读，未知版本必须先升级，旧程序不得写回；当前预设回到 `lyre.default`，不加载任何用户覆盖；
 - 只读状态跨重启保持：原文件仍在，下一次启动仍以只读方式加载并报告 `StoreStatus`；用户修复/移除文件后重启可恢复；T03 不自动重命名、删除或覆盖原文件；
-- 只读状态下所有变更接口抛 `KeybindingReadOnlyException`；`ResetAllUserKeybindings` 也不例外，显式备份恢复/编辑器的清除入口后置；
+- 只读状态下所有变更接口抛 `KeybindingStoreReadOnlyException`；`ResetAllUserKeybindings` 也不例外，显式备份恢复/编辑器的清除入口后置；
 - 写入临时文件/备份/替换失败保留原文件；启动不得因快捷键存储失败阻断整个应用，其他功能默认可用；
 - 编辑器后续提供恢复/备份选择与重置入口；T03 的恢复路径是用户修复/移除原文件后重启，UI 需展示 `StoreStatus` 与备份路径；T02b/后续编辑器负责用户可见提示。
 
@@ -374,9 +375,9 @@ flowchart TD
 - 契约：基础层不引 Avalonia/AtomUI/System.Reactive/Cangming；键表/分发契约不依赖 UI 框架；`KeybindingScope`/`KeyCombination` 可独立构建；
 - 输入路由：控件先处理；`WindowActive=false` 返回 `Suppressed` 且不消费/不执行；TextInput/IME 抑制文本与编辑类无修饰键但允许 `F1`–`F12` 与 `Ctrl+K`/`Ctrl+S`；Canvas 内联文本切换 TextInput、退出恢复 Canvas；Canvas/Panel 本 scope 优先、无候选才回退；本 scope 有绑定但不可用/冲突时不回退；Modal/CommandPalette 不回退；Global 单键不抢文本；焦点归还；
 - 默认/覆盖：默认装载、用户绑定、用户解绑、恢复默认、整组重置、预设切换、默认变更、命令注销/重注册、孤儿覆盖、默认冲突、默认被用户压制、用户冲突异常；
-- 冲突：`GetConflicts` 与 `Entry.Status` 一致，`FindByShortcut` 对冲突/压制的结果，`ReplaceUserKeybinding` 原子替换与写失败回滚，`KeybindingConflict` 携带完整信息；
+- 冲突：`GetConflicts` 与 `Entry.Status` 一致，`FindEffectiveByShortcut` 对冲突/压制的结果，`ReplaceUserKeybinding` 原子替换与写失败回滚，`KeybindingConflict` 携带完整信息；
 - 分发：`Resolve` 同步返回、`Handled` 时序、长任务不阻塞 Shell、命令不可用时 `Handled=false`、`ExecuteAsync` 停止/注销竞态/取消/失败映射、重复按键交给命令且不新增重复标记；
-- 存储：临时路径注入、损坏/未知版本/语义冲突/只读状态（跨重启保持）、`StoreStatus`/`BackupPath`、只读状态下不加载任何用户覆盖且当前预设回到 `lyre.default`、部分有效记录不进入内存、各 mutator 抛 `KeybindingReadOnlyException`、原子写、写失败注入、并发写者、启动订阅与快照竞态、停止 flush/预算、`shortcuts.toml` 结构化往返、修复原文件后重启恢复；
+- 存储：临时路径注入、损坏/未知版本/语义冲突/只读状态（跨重启保持）、`StoreStatus`/`BackupPath`、只读状态下不加载任何用户覆盖且当前预设回到 `lyre.default`、部分有效记录不进入内存、各 mutator 抛 `KeybindingStoreReadOnlyException`、原子写、写失败注入、并发写者、启动订阅与快照竞态、停止 flush/预算、`shortcuts.toml` 结构化往返、修复原文件后重启恢复；
 - 平台：Ctrl/Cmd/Option/AltGr、数字小键盘、Shift/大小写、非 QWERTY、中文 IME；
 - 事件：同流不并发、顺序、异常隔离、无回放、订阅停止后的在途行为、无 UI 线程保证；
 - 预设：`lyre.default`/`lyre.imagej` 切换、每预设覆盖隔离、ImageJ 映射覆盖/回退、映射缺失/无默认时的无绑定、命令面板快捷键不在 Shell 硬编码；T03b 的 IX-13 高频繁映射与对照表另有验收；
