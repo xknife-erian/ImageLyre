@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- xUnit v3 的测试项目本身就是可执行程序，dotnet test 走 global.json 指定的 MTP runner。 -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="FluentAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 被测分发模块经项目引用带来键表/分发契约；测试用契约手写 Fake，不引用 Keybindings 或其他模块实现。 -->
+    <ProjectReference Include="..\..\src\Plugins\Modules\ImageLyre.Module.KeybindingDispatch\ImageLyre.Module.KeybindingDispatch.csproj" />
+  </ItemGroup>
+
+</Project>
