@@ -24,6 +24,8 @@
 | 0.20 | 2026-12-16 | 历史 | lukan | PLAN-0010 1.1 完成：T01/T02 已落地（17 套 568 项、QA/smoke 全过）；T02b 菜单迁移、T03 键表/热键与后续契约仍待做 |
 | 0.21 | 2026-12-16 | 正在实施 | lukan | 作者确认 PLAN-0008 进入实施；T01/T02 已完成（PLAN-0010 1.2），T03 键表/热键与 T02b 菜单迁移待分配；P2–P6 未启动 |
 | 0.22 | 2026-12-16 | 正在实施 | lukan | T03 键表/热键核心由 PLAN-0011 1.2 完成（IKeybindingService/IKeyboardShortcutDispatcher、shortcuts.toml、Shell F1 适配）；旧 IKeybindingMap/IHotkeyManager/Preference 口径作废；新增 T03b ImageJ 映射/IX-13；T02b 前置已满足；P2–P6 未启动 |
+| 0.23 | 2026-12-16 | 正在实施 | lukan | 按 DESIGN-0008 0.2 拆分 T02b：T02b 只做菜单主链；工具栏命令化（T02b-T）、命令面板与快捷键搜索（T02b-P）、命令面三态模板示例（T02b-S）另列；同步范围与验收，避免把未实现的入口算入 T02b |
+| 0.24 | 2026-12-16 | 正在实施 | lukan | 对齐 DESIGN-0008 0.3 与 IX-11：缺当前语言但中文回退命中时仍记录缺翻译诊断，`Get` 返回值不变；T02b 完成判据改为不显示裸键或旧语言文本，中文兜底按需求记录诊断 |
 
 ## 1 目标
 
@@ -91,7 +93,10 @@
 | :--- | :--- | :--- | :--- |
 | T01 命令/动作条件契约（已完成） | 无 | `ImageLyre.Contracts/Commands`、`/ActionConditions`、`/Keyboard`（原 `Input`）：命令描述/执行/可用性/CommandSurface/取消结果、布尔 `When`、`IActionConditionStateService` + 编译表达式、键数据；`IObservable` 自有载荷与快照 | 构建 0/0；不引 Avalonia/AtomUI/System.Reactive；契约注释写清线程/回放/hot；不引 cangming 包 |
 | T02 命令/动作条件模块实现 | T01 | `ImageLyre.Module.ActionConditions`（状态+When 编译/求值）与 `ImageLyre.Module.Commands`（注册表、键过滤、diff/合并、句柄代际、分发 helper）；壳/Feature 菜单迁移不在本任务 | 两个模块可按默认模块契约解析；重复/非法/句柄/分派/键过滤有 TDD；现有 15 套不回退 |
-| T02b 菜单与入口 CommandId 迁移（前置已满足，可开始） | T02、T03 core（PLAN-0011 已完成） | 壳/Feature 菜单从 `Invoke` 迁到 `CommandId`；Gesture 从 `IKeybindingService` 取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；工具栏/命令面板同源；补 `ILocalizationService.TryGet`/helper 以支持命令标题/分类/描述缺键回退；插件模板/README 给出 User/Automation/All 三态命令面示例 | 四个入口行为一致；窗口/页面 Dispose/OnStop 后不执行异步 UI 续体、不访问已释放控件；语言切换标题/分类/描述/撤销标签不出现裸键或旧语言；命令不可用/动作条件变化能刷新菜单；无 Invoke 双轨；已有入口单实例行为不回归；三档 Surface 验收通过 |
+| T02b 菜单与入口 CommandId 迁移（菜单主链，前置已满足，可开始） | T02、T03 core（PLAN-0011 已完成） | 壳/Feature 菜单从 `Invoke` 迁到 `CommandId`；菜单项移除 `Gesture`，手势从 `IKeybindingService` 取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；补 `ILocalizationService.TryGet`/`CommandDisplayText`；命令注册补齐（About/Preferences/Plugins/Theme）；Shell 菜单执行、可用性、刷新合并与停止处理；不含工具栏、命令面板与模板示例 | 菜单项不再保存或调用 Feature 回调；命令注册、菜单注册、可用性与手势刷新测试全绿；空顶层菜单、缺命令/非 User 命令不展示裸键；`IMenuRegistry` 新规则通过；语言切换不显示裸键或旧语言文本，缺当前语言翻译时按 IX-11 回退中文并记录诊断；工具栏/命令面板/模板明确另列 |
+| T02b-T 工具栏命令化（待做） | T02b | 共享 `CommandId → System.Windows.Input.ICommand` 适配层；About/Plugins 工具栏改用对应命令，订阅可用性；不改变菜单主链 | 工具栏与菜单执行同一 `CommandId`；命令不可用时状态一致；适配层可释放；无 Feature 直调 |
+| T02b-P 命令面板与快捷键搜索（待设计/待做） | T02b；需要独立 UI 设计 | 命令面板 Feature：打开、搜索（含旧菜单名关键字）、最近命令、`Ctrl+K` 默认键、快捷键显示、可用性过滤与冲突可达 | 按 IX-15/IX-13 验收命令面板可查快捷键、可搜索旧菜单名、冲突后仍可达；不得把命令面板算入 T02b 菜单主链 |
+| T02b-S 命令面三态模板与示例（待做） | T02b | 插件模板/README 给出 User/Automation/All 三态命令面示例，补对应验收/文档 | 三档 Surface 示例可编译、可审阅，UI/自动化过滤口径与 DESIGN-0006 一致 |
 | T03 键表、热键适配与覆盖持久化（核心已完成） | T02 | 由 PLAN-0011 1.2 完成：`ImageLyre.Shell.Contracts/Keybinding` 的 `IKeybindingService`/`IKeyboardShortcutDispatcher` 契约；`ImageLyre.Module.Keybindings` 与 `ImageLyre.Module.KeybindingDispatch` 两个模块；`shortcuts.toml` 专用存储；Shell 可选输入适配与 F1 真实触发；不引入 `IHotkeyManager`/`KeyChord`，不按命令写 Preference 动态键 | 键表冲突确定性报错；应用内快捷键在窗口激活时生效；用户覆盖持久化并可重开；`DefaultShortcut` 为唯一默认来源；以 PLAN-0011 §9 的 19 套 797 项、QA/smoke 与真实 F1 冒烟为验收证据；旧 cangming 形状、`IKeybindingMap` 与 Preference 口径由 DESIGN-0007 1.2 取代 |
 | T03b ImageJ 兼容映射与 IX-13 对照（待做） | T03 core；映射所需命令目录内容可用 | `lyre.imagej` 内建预设的完整命令映射；IX-13 的 20 个高频动作键位覆盖与 100% 改动对照；可选 Ctrl、`&` 多物理键、StartupMacros/toolset 导入的差异清单；不包含编辑器 UI | 对照表与映射数据可复核；按 IX-13 验收高频动作 ≥95%、改动 100% 可查；未支持项逐条列出，不声称已导入宏/toolset |
 | T04 后台任务与忙状态 | T01 可并行（不依赖命令） | `IBackgroundTaskManager`、`IBusyManager` 契约与实现（插件或基础设施）；状态栏/壳接进度 | 启动任务可取消、进度可见；完成/失败/超时有通知；TDD 覆盖队列/取消/并发 |
@@ -128,7 +133,7 @@
 1. T01 命令/动作条件契约（已完成）；
 2. T02 ActionConditions/Commands 模块实现（已完成）；
 3. T03 键表、热键与覆盖持久化核心（已完成，见 PLAN-0011）；T03b ImageJ 映射与 IX-13 对照待做；
-4. T02b 菜单/入口 CommandId 迁移（T02、T03 core 前置已满足，可开始）。
+4. T02b 菜单主链（T02、T03 core 前置已满足，可开始）；工具栏 T02b-T、命令面板 T02b-P、三态模板 T02b-S 另列。
 
 若想先拿到最直接的体验收益，可以先做 **T06 文件对话框 + 凭据**：它能立刻补 Preference 里的路径手输和密码不落 TOML 两个缺口，随后再回到 P1。
 
@@ -183,7 +188,7 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 - 注册句柄绑定注册代际，旧句柄不误删新命令；插件 `OnStart` 失败回滚，`OnStop` 取消/等待本插件在飞命令；
 - Undo/Redo 历史自闭环，标签保存本地化键/可刷新提供方，命令注销不使历史失效；当前无文档模型，不实现 undo/redo 契约；
 - 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；该迁移与 TryGet/helper 是独立 T02b；
-- 第一批实施顺序：T01 契约（已完成）→ T02 ActionConditions/Commands 模块（已完成）→ T03 键表/热键核心（已完成）→ T02b 菜单迁移（可开始）与 T03b ImageJ 映射（按命令目录内容推进）。
+- 第一批实施顺序：T01 契约（已完成）→ T02 ActionConditions/Commands 模块（已完成）→ T03 键表/热键核心（已完成）→ T02b 菜单主链（可开始）→ T02b-T/T02b-P/T02b-S 后续；T03b ImageJ 映射按命令目录内容推进。
 - 前置缺口 G-QUIESCE（不在本期实现）：运行期单插件停用/重建须解决 cangming 管理器的 quiescence（强制停止超时/重建不得 Dispose 仍在回调或命令中的旧实例，或由插件实现延迟释放）；本期只做协作式宿主关停，不启用运行期停用/重建。
 
-下一步：T03 键表/热键核心已完成，按 PLAN-0011 §9 验收；当前推进 T02b 菜单/入口 CommandId 迁移与 T03b ImageJ 映射/IX-13 对照；G-QUIESCE 仍为运行期停用/重建前置缺口。
+下一步：T03 键表/热键核心已完成，按 PLAN-0011 §9 验收；当前推进 T02b 菜单主链（DESIGN-0008）与 T03b ImageJ 映射/IX-13 对照；工具栏、命令面板与三态模板分别由 T02b-T/T02b-P/T02b-S 承接；G-QUIESCE 仍为运行期停用/重建前置缺口。
