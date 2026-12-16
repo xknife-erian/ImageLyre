@@ -7,6 +7,7 @@ using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
 using ImageLyre.Contracts.Habits;
 using ImageLyre.Shell.Contracts;
+using ImageLyre.Shell.Contracts.Keybinding;
 using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Contracts.Theming;
 using Microsoft.Extensions.Logging;
@@ -109,12 +110,15 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
     /// <summary>壳对 <see cref="IHabitService"/> 只做可选依赖，提供者缺席时窗口仍按默认几何打开。</summary>
     /// <param name="modules">依赖声明构建器。</param>
     /// <remarks>
-    /// 习惯服务只影响窗口几何的记忆，声明成 <c>Optional</c> 而非 <c>Require</c>：没有安装习惯插件的配置里壳必须照常启动。
-    /// 本方法会被读依赖与读顺序各调用一次，因此这里不能写任何副作用。
+    /// 习惯服务只影响窗口几何的记忆，快捷键分发器只影响按键是否有命令响应；两者都声明成 <c>Optional</c> 而非
+    /// <c>Require</c>，因此没有安装习惯插件或键表插件的配置里壳必须照常启动。分发器的 <c>After</c> 只表达启动先后，
+    /// 不改变可选语义，提供者缺席时壳不挂接键盘事件处理器。本方法会被读依赖与读顺序各调用一次，因此这里不能写任何副作用。
     /// </remarks>
     protected override void DeclareDependencies(IModuleDeclarationBuilder modules)
     {
         modules.Optional<IHabitService>();
+        modules.Optional<IKeyboardShortcutDispatcher>();
+        modules.After<IKeyboardShortcutDispatcher>();
     }
 
     /// <summary>启动时注册主题菜单与壳文案源；注册失败时回滚本次已注册的菜单句柄，不构造任何控件。</summary>

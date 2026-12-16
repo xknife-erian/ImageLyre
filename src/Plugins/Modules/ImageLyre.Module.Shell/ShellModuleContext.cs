@@ -4,6 +4,7 @@ using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
 using ImageLyre.Contracts;
 using ImageLyre.Contracts.Habits;
+using ImageLyre.Shell.Contracts.Keybinding;
 using ImageLyre.Shell.Contracts.Theming;
 using ImageLyre.Shell.Contracts.Menus;
 
@@ -99,4 +100,13 @@ internal sealed class ShellModuleContext : BaseModuleContext
     /// 上下文尚未完成注入时 <see cref="UseOptional{T}"/> 抛出异常，不再在这里 catch 后降级成 <see langword="null"/>。
     /// </remarks>
     public Lazy<IHabitService>? Habits => UseOptional<IHabitService>();
+
+    /// <summary>快捷键分发器；提供者缺席时为 <see langword="null"/>，壳不挂接键盘事件处理器。</summary>
+    /// <remarks>
+    /// 这是模块契约，走 <see cref="ShellModule.DeclareDependencies"/> 里的 <c>Optional</c> 声明与本类的
+    /// <c>UseOptional</c> 解析，不经过 IoC 容器；注入阶段不读取属性，<see cref="ShellWindow"/> 构造时取一次延迟引用并在
+    /// 有提供者时接入键盘事件。上下文尚未完成注入时 <see cref="UseOptional{T}"/> 抛出异常，不在这里 catch 后降级成
+    /// <see langword="null"/>。
+    /// </remarks>
+    public Lazy<IKeyboardShortcutDispatcher>? ShortcutDispatcher => UseOptional<IKeyboardShortcutDispatcher>();
 }

@@ -14,6 +14,11 @@
     </PackageReference>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="FluentAssertions" />
+    <!-- 真实 ShellWindow 的按键挂接与释放用 headless 会话验证；不引 Avalonia.Headless.XUnit。 -->
+    <PackageReference Include="Avalonia.Headless" />
+    <!-- headless 应用复用与桌面一致的 AtomUI 控件与 Ant Design 设计语言配置。 -->
+    <PackageReference Include="AtomUI.DesignLanguages.AntDesign" />
+    <PackageReference Include="AtomUI.Desktop.Controls.Themes.AntDesign" />
   </ItemGroup>
 
   <ItemGroup>

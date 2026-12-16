@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
@@ -14,6 +15,7 @@ using ImageLyre.Contracts;
 using ImageLyre.Contracts.Habits;
 using ImageLyre.Module.Shell.Internal;
 using ImageLyre.Shell.Contracts;
+using ImageLyre.Shell.Contracts.Keybinding;
 using ImageLyre.Shell.Contracts.Menus;
 using Microsoft.Extensions.Logging;
 using AtomMenu = AtomUI.Desktop.Controls.Menu;
@@ -64,6 +66,7 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     private readonly ISlotManager _slotManager;
     private readonly IMenuRegistry _menuRegistry;
     private readonly Lazy<IHabitService>? _habits;
+    private readonly ShellKeyboardShortcutHandler? _shortcuts;
     private readonly ToolbarSlotPanel _toolbarPanel;
     private readonly ViewportSlotPanel _viewportPanel;
     private readonly DockPaneSlotPanel _panel;
@@ -78,6 +81,9 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     private AtomTextBlock _readyText = null!;
     private bool _firstFrameLogged;
     private bool _disposed;
+
+    /// <summary>当前窗口是否已挂接快捷键键盘事件处理器。</summary>
+    internal bool HasKeyboardShortcutHandler => _shortcuts is not null && !_disposed;
 
     /// <summary>按已注入的上下文构造壳窗口并贡献四个一级槽位。</summary>
     /// <param name="context">壳插件上下文，必须已完成槽位管理器与 IoC 注入。</param>
@@ -110,6 +116,20 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         _habits = context.Habits;
         ApplyRestoredGeometry();
 
+        Lazy<IKeyboardShortcutDispatcher>? shortcuts = context.ShortcutDispatcher;
+        if (shortcuts is not null)
+        {
+            // IME 组合状态在 Avalonia/AtomUI 当前没有稳定查询接口；保留 isImeComposing 接缝并默认 false，
+            // 真实 IME 支持见 README 平台限制。
+            _shortcuts = new ShellKeyboardShortcutHandler(
+                shortcuts.Value,
+                () => IsActive,
+                GetFocusedElement,
+                isImeComposing: null,
+                s_logger);
+            KeyDown += OnKeyDown;
+        }
+
         _toolbarPanel = CreateToolbarPanel(_slotManager);
         _viewportPanel = new ViewportSlotPanel(_slotManager, _localization);
         _panel = new DockPaneSlotPanel(_slotManager, _localization);
@@ -121,6 +141,24 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         Closing += OnWindowClosing;
         _localization.LanguageChanged += OnLanguageChanged;
         _menuRegistry.Changed += OnMenuRegistryChanged;
+    }
+
+    /// <summary>读取当前焦点元素；窗口尚未挂到平台或焦点管理器缺席时为 <see langword="null"/>。</summary>
+    private IInputElement? GetFocusedElement() => FocusManager?.GetFocusedElement();
+
+    /// <summary>把未处理的按键交给快捷键处理器，解析为已处理时立即标记事件已处理。</summary>
+    /// <param name="sender">事件源，本方法不使用。</param>
+    /// <param name="e">键盘事件参数。</param>
+    /// <remarks>
+    /// 焦点控件先处理：<see cref="KeyEventArgs.Handled"/> 已为 <see langword="true"/> 时不再调用分发器；
+    /// 否则由 <see cref="ShellKeyboardShortcutHandler"/> 同步解析并异步启动执行，本方法不等待命令完成，也不硬编码任何快捷键。
+    /// </remarks>
+    private void OnKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || _shortcuts is null || _disposed)
+            return;
+
+        _shortcuts.TryHandle(e.Key, e.KeyModifiers, () => e.Handled = true);
     }
 
     /// <summary>有合法习惯记录时按记录恢复几何并改为手动定位；否则保留 1280×800 居中。</summary>
@@ -268,6 +306,12 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
                 "ShellWindow.Dispose 只能在 Avalonia UI 线程上调用；壳插件停止路径负责切回 UI 线程。");
 
         _disposed = true;
+        if (_shortcuts is not null)
+        {
+            KeyDown -= OnKeyDown;
+            _shortcuts.Stop();
+        }
+
         _localization.LanguageChanged -= OnLanguageChanged;
         _menuRegistry.Changed -= OnMenuRegistryChanged;
         _toolbarPanel.SlotManager = null;
