@@ -1,4 +1,4 @@
-namespace ImageLyre.Contracts.Input;
+namespace ImageLyre.Contracts.Keyboard;
 
 /// <summary>快捷键绑定的输入范围，决定按键解析时的候选范围与回退规则。</summary>
 /// <remarks>

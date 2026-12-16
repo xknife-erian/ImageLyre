@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using FluentAssertions;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Module.Shell.Internal;
 using ImageLyre.Shell.Contracts.Keybinding;
 using Xunit;

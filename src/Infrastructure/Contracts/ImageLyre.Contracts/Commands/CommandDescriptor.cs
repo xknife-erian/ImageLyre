@@ -1,4 +1,4 @@
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 
 namespace ImageLyre.Contracts.Commands;
 

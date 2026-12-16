@@ -38,4 +38,4 @@ dotnet tests\UnitTest.ImageLyre.Module.Keybindings\bin\Debug\net10.0\UnitTest.Im
 
 ## 边界变化时改哪份文档
 
-先改 `docs/design/lukan/DESIGN-0007-快捷键与键表系统.md` §4、§6、§7 与 `docs/plans/lukan/PLAN-0011-键表与快捷键系统实施.md` 的 `T02`，再改 `ImageLyre.Module.Keybindings` 的 README 与本病程的「测试口径」和用例；契约行为变化必须同步改 `ImageLyre.Shell.Contracts/Keybinding` 与 `ImageLyre.Contracts/Input`，不在实现里私自扩语义。
+先改 `docs/design/lukan/DESIGN-0007-快捷键与键表系统.md` §4、§6、§7 与 `docs/plans/lukan/PLAN-0011-键表与快捷键系统实施.md` 的 `T02`，再改 `ImageLyre.Module.Keybindings` 的 README 与本病程的「测试口径」和用例；契约行为变化必须同步改 `ImageLyre.Shell.Contracts/Keybinding` 与 `ImageLyre.Contracts/Keyboard`，不在实现里私自扩语义。

@@ -19,6 +19,7 @@
 | 1.0 | 2026-12-15 | 已评审 | lukan | 三视角（平台架构/运行时可靠性/产品交互）十二轮评审全部接受；G-QUIESCE 作为运行期停用/重建前置缺口保留 |
 | 1.1 | 2026-12-16 | 已评审 | lukan | 与 DESIGN-0007 1.1 同步键表契约命名：`IKeybindingMap` 改为 `IKeybindingService`；键表行为与边界以 DESIGN-0007 为准，其余口径不变 |
 | 1.2 | 2026-12-16 | 已评审 | lukan | 承接 DESIGN-0007 1.1 D3：为工具/面板命令增加可选 `KeybindingScope DefaultShortcutScope`（默认 Global）；命令注册表只保存数据，不解释键表；默认快捷键仍只取 User 面命令；平台/可靠性轻量评审通过 |
+| 1.3 | 2026-12-16 | 已评审 | lukan | 命名修订：基础键盘数据命名空间 `ImageLyre.Contracts.Input` 改为 `ImageLyre.Contracts.Keyboard`，目录 `Input/` 改为 `Keyboard/`；仅改命名空间与目录，类型名、语义、行为与验收标准不变 |
 
 ## 1 目标与范围
 
@@ -30,7 +31,7 @@
 
 | 编号 | 决策 |
 | :--- | :--- |
-| D1 | 命令与动作条件核心契约都放 `ImageLyre.Contracts`，分开 `Commands/`、`ActionConditions/`、`Input/`，UI 无关 |
+| D1 | 命令与动作条件核心契约都放 `ImageLyre.Contracts`，分开 `Commands/`、`ActionConditions/`、`Keyboard/`，UI 无关 |
 | D2 | 命令是通用动作身份；任何 Feature/Module 可注册，可以没有菜单、没有快捷键；菜单/快捷键/命令面板/自动化只是消费者 |
 | D3 | 基础契约不引 `System.Reactive`；对外只暴露 BCL `IObservable<T>` 与 ImageLyre 自有载荷；实现可用 Rx，但不得暴露 `Subject` |
 | D4 | `DisplayName` 为回退/诊断；`Surfaces` 默认 `User`，自动化必须显式 opt-in；含 `User` 时必须有 `TitleKey`；Category/Description 键规则见 §4.1 |
@@ -66,7 +67,7 @@ ImageLyre.Contracts/ActionConditions/
     IActionConditionExpression.cs
     ActionConditionChanged.cs
 
-ImageLyre.Contracts/Input/
+ImageLyre.Contracts/Keyboard/
     KeyCombination.cs
     KeyCode.cs
     ModifierKeys.cs

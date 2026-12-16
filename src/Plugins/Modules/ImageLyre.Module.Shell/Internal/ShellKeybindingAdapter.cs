@@ -2,7 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Shell.Contracts.Keybinding;
 using AtomAbstractTextInput = AtomUI.Desktop.Controls.AbstractTextInput;
 using AtomNumericUpDown = AtomUI.Desktop.Controls.NumericUpDown;

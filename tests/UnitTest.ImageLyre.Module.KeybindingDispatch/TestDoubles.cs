@@ -3,7 +3,7 @@ using Cangming.PicoPlugins;
 using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Modules;
 using ImageLyre.Contracts.Commands;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Module.KeybindingDispatch.Internal;
 using ImageLyre.Shell.Contracts.Keybinding;
 

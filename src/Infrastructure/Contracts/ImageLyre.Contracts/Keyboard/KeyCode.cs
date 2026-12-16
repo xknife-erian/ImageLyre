@@ -1,4 +1,4 @@
-namespace ImageLyre.Contracts.Input;
+namespace ImageLyre.Contracts.Keyboard;
 
 /// <summary>键盘主按键的抽象编码，只描述按了哪个键，不绑定具体平台的键值。</summary>
 /// <remarks>

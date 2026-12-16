@@ -8,7 +8,7 @@ using Cangming.PicoPlugins.Core.Support;
 using FluentAssertions;
 using ImageLyre.Contracts;
 using ImageLyre.Contracts.Commands;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Feature.About;
 using ImageLyre.Localization;
 using ImageLyre.Shell.Contracts.Menus;

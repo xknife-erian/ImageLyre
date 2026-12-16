@@ -8,6 +8,7 @@
 | 0.4 | 2026-12-16 | 历史 | lukan | 三轮评审处置：只读降级不加载任何用户覆盖、整份语义无效文件不部分加载；补 `WindowActive=false` 的 Suppressed 规则与测试 |
 | 1.0 | 2026-12-16 | 历史 | lukan | 0.4 经键表平台架构、运行时可靠性、交互/可访问性、ImageJ 高级用户、Photoshop 高级用户五视角全部接受后定稿；内容与 0.4 一致 |
 | 1.1 | 2026-12-16 | 已评审定稿 | lukan | 轻量命名修订：Lyre 键表契约 `IKeybindingMap` 定名 `IKeybindingService`；命名复核通过，`ShadowedByCommandId`、`KeybindingStoreReadOnlyException`、`FindEffectiveByShortcut` 统一；行为与边界不变，cangming 参考名保留 |
+| 1.2 | 2026-12-16 | 已评审 | lukan | 命名修订：基础键盘数据命名空间 `ImageLyre.Contracts.Input` 改为 `ImageLyre.Contracts.Keyboard`，目录 `Input/` 改为 `Keyboard/`；仅改命名空间与目录，类型名、语义、行为与验收标准不变 |
 
 ## 1 目标与范围
 
@@ -23,7 +24,7 @@
 | :--- | :--- |
 | D1 | 第一期执行单位仍是单段 `KeyCombination`；`KeyChord` 多段序列不在本期，契约不声称已支持 |
 | D2 | 键表以 `CommandId` 为身份；默认值来自当前预设下的 `CommandDescriptor.DefaultShortcut` 或内建预设施加，用户只存覆盖/解绑 |
-| D3 | 键表契约与分发契约在 `ImageLyre.Shell.Contracts/Keybinding`；`KeyCombination`/`KeybindingScope` 在基础 `Input`；`CommandDescriptor` 增加可选 `DefaultShortcutScope`（默认 Global，属于 T03 的增量契约） |
+| D3 | 键表契约与分发契约在 `ImageLyre.Shell.Contracts/Keybinding`；`KeyCombination`/`KeybindingScope` 在基础 `Keyboard`；`CommandDescriptor` 增加可选 `DefaultShortcutScope`（默认 Global，属于 T03 的增量契约） |
 | D4 | 不引入 cangming `IHotkeyManager`/`IGlobalHotkeyManager` 作为命令快捷键入口；命令快捷键由 `IKeyboardShortcutDispatcher` 统一解析与执行 |
 | D5 | 分发拆成同步 `Resolve` 与异步 `ExecuteAsync`：Shell 在按键同步路由阶段拿 `Handled`，命令结果不阻塞键盘事件 |
 | D6 | 输入上下文由 `WindowActive`、`FocusScope`、`IsImeComposing` 等正交字段组成；焦点控件先处理按键，未处理才进入分发器；文本输入/IME 只抑制文本与编辑类无命令修饰键，功能键与带 Control/Alt/Windows 的命令仍可分发 |
@@ -51,7 +52,7 @@
 ### 3.1 命令目录与输入数据
 
 - `ICommandRegistry` 提供命令注册/注销、`CommandDescriptor.DefaultShortcut`、`CanExecute`、`ExecuteAsync`、`AvailableCommandsChanged`；
-- `KeyCombination`、`KeyCode`、`ModifierKeys` 已在 `ImageLyre.Contracts/Input`；本期增加 `KeybindingScope`（纯数据枚举，和键数据同属基础层）；
+- `KeyCombination`、`KeyCode`、`ModifierKeys` 已在 `ImageLyre.Contracts/Keyboard`；本期增加 `KeybindingScope`（纯数据枚举，和键数据同属基础层）；
 - `CommandDescriptor` 新增可选 `KeybindingScope DefaultShortcutScope { get; init; } = KeybindingScope.Global`，用于工具/面板命令声明默认绑定范围；该字段是 `DESIGN-0006` 的增量修订，T03 开工前先回写 0006 与实施计划；
 - 键表默认值来源只取 `CommandSurface.User` 的命令；`Automation`-only 命令不因 `DefaultShortcut` 进入 UI 键盘表；
 - 键表不复制 `When`；命令可用性由 `ICommandRegistry.CanExecute` 在分发时统一判断；因此 `ImageLyre.Module.Keybindings` 只依赖命令注册表，不依赖动作条件服务的键表副本。
@@ -59,7 +60,7 @@
 ### 3.2 归属与模块
 
 ```text
-ImageLyre.Contracts/Input/KeybindingScope.cs
+ImageLyre.Contracts/Keyboard/KeybindingScope.cs
 ImageLyre.Contracts/Commands/CommandDescriptor.cs（增量字段）
 
 ImageLyre.Shell.Contracts/Keybinding/

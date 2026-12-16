@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace ImageLyre.Contracts.Input;
+namespace ImageLyre.Contracts.Keyboard;
 
 /// <summary>键盘快捷键组合：一个主键加一组修饰键，只承载数据，不执行快捷键。</summary>
 /// <remarks>

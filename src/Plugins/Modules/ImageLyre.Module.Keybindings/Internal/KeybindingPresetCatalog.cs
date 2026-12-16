@@ -1,5 +1,5 @@
 using ImageLyre.Contracts.Commands;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Shell.Contracts.Keybinding;
 
 namespace ImageLyre.Module.Keybindings.Internal;

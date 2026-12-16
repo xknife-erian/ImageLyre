@@ -3,7 +3,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using FluentAssertions;
 using ImageLyre.Contracts.Commands;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Shell.Contracts.Keybinding;
 using Xunit;
 

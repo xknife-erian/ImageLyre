@@ -1,6 +1,6 @@
 using Cangming.Logs;
 using ImageLyre.Contracts.Commands;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Shell.Contracts.Keybinding;
 using Microsoft.Extensions.Logging;
 

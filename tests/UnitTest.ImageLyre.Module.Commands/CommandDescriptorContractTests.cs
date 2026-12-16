@@ -1,6 +1,6 @@
 using FluentAssertions;
 using ImageLyre.Contracts.Commands;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using Xunit;
 
 namespace ImageLyre.Module.Commands.Tests;

@@ -5,7 +5,7 @@ using Cangming.PicoPlugins.Core.Features;
 using Cangming.PicoPlugins.Core.Modules;
 using ImageLyre.Contracts;
 using ImageLyre.Contracts.Commands;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Localization;
 using ImageLyre.Shell.Contracts;
 using ImageLyre.Shell.Contracts.Keybinding;

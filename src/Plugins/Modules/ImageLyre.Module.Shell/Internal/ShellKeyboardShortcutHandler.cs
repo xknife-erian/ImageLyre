@@ -1,5 +1,5 @@
 using Avalonia.Input;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Shell.Contracts.Keybinding;
 using Microsoft.Extensions.Logging;
 

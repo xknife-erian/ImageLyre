@@ -1,4 +1,4 @@
-namespace ImageLyre.Contracts.Input;
+namespace ImageLyre.Contracts.Keyboard;
 
 /// <summary>键盘修饰键的位标志组合。</summary>
 /// <remarks>

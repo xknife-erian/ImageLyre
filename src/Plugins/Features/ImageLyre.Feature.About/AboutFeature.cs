@@ -15,7 +15,7 @@ using ImageLyre.Feature.About.Internal;
 using ImageLyre.Shell.Contracts;
 using ImageLyre.Contracts;
 using ImageLyre.Contracts.Commands;
-using ImageLyre.Contracts.Input;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Shell.Contracts.Menus;
 using Microsoft.Extensions.Logging;
 
