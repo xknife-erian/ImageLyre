@@ -2,8 +2,9 @@
 
 | 版本 | 日期 | 状态 | 作者 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
-| 0.1 | 2026-12-16 | 待批准 | lukan | 承接 `DESIGN-0008` 1.0 与 `PLAN-0008` 0.24 T02b 菜单主链：本地化 TryGet/命令展示回退、菜单契约与 IMenuRegistry、Feature 命令注册、Shell 菜单执行/可用性/手势/刷新与收口；不含 T02b-T/T02b-P/T02b-S |
-| 1.0 | 2026-12-16 | 正在实施 | lukan | 作者已批准 T02b 开始；按 DESIGN-0008 1.0 执行 T01–T05，T02b-T/T02b-P/T02b-S 不纳入本计划 |
+| 0.1 | 2026-12-16 | 历史 | lukan | 承接 `DESIGN-0008` 1.0 与 `PLAN-0008` 0.24 T02b 菜单主链：本地化 TryGet/命令展示回退、菜单契约与 IMenuRegistry、Feature 命令注册、Shell 菜单执行/可用性/手势/刷新与收口；不含 T02b-T/T02b-P/T02b-S |
+| 1.0 | 2026-12-16 | 历史 | lukan | 作者已批准 T02b 开始；按 DESIGN-0008 1.0 执行 T01–T05，T02b-T/T02b-P/T02b-S 不纳入本计划 |
+| 1.1 | 2026-12-16 | 已完成（带登记缺口） | lukan | T01–T05 完成：19 套 887 项、6 份 QA/smoke 通过，T02b 菜单主链完成；T02b-T/T02b-P/T02b-S、T03b ImageJ 映射与 P2–P6 未启动，观察项与缺口登记在 §9 |
 
 ## 1 目标与范围
 
@@ -113,3 +114,23 @@ flowchart LR
 2. T02b-P：命令面板 Feature（打开、搜索、最近命令、`Ctrl+K`、手势/可用性/冲突可达）与独立 UI 设计。
 3. T02b-S：User/Automation/All 三态命令面模板与示例。
 4. T03b ImageJ 映射、T02b 之外的 P2–P6 与 G-QUIESCE。
+
+## 9 执行结果
+
+| 任务 | 提交 | 结果 |
+| :--- | :--- | :--- |
+| T01 本地化 TryGet 与命令展示 | `77bf236` | `ILocalizationService.TryGet` 与 `LocalizationService` 缺翻译诊断口径落地，新增 `CommandDisplayText` 标题/分类/描述回退；Localization 测试 7→14 项、Commands 86→114 项 |
+| T02 菜单契约与 IMenuRegistry | `9756730` | `MenuDefinition`/`MenuItemDefinition` 收敛为 `CommandId` 唯一动作身份并移除 `Invoke`/`Gesture`，同菜单 `ItemId`/`CommandId` 唯一、跨菜单允许，空白 `CommandId` 被拒绝；Shell.Menus 15→23 项 |
+| T03 Feature 命令注册与菜单迁移 | `42ddd07` | About/Preference/Plugins 补命令注册、菜单 `CommandId` 化与“文案源→命令→菜单→菜单项”注册及失败逆序回滚；Preference 48→51 项、Plugins 8→12 项、About 20 项 |
+| T04 Shell 菜单执行与刷新 | `5e663d2` | 壳必需 `ICommandRegistry` 并注册三个主题命令，菜单投影/可用性/手势/点击异常隔离/事件合并/打开延后/空菜单隐藏落地；Shell 121→161 项 |
+| T05 收口与验证 | `0911abf` | 全量构建、19 套测试、6 份 QA/smoke 与桌面 F1 复核；`AGENTS.md` 保持 25 src/19 tests 未改；14 份 Feature/Shell/契约/测试 README 回写当前口径 |
+
+验收证据（2026-12-16）：
+
+- 构建：`dotnet build src/ImageLyre.slnx --nologo` 0 警告 0 错误。
+- 全量测试：19 套合计 887 项，Errors 0、Failed 0、Skipped 0，测试进程退出码 0；较 PLAN-0011 基线 797 项新增 90 项。变更套件为 Localization 14、Commands 114、Shell.Menus 23、Feature.About 20、Feature.Preference 51、Feature.Plugins 12、Shell 161，其余 12 套维持 PLAN-0011 基线。
+- QA：`verify-m1.ps1` 7 项、`verify-g2.ps1` 6 项、`verify-theme.ps1` 3 项、`verify-plugins.ps1` 4 项（债务 0）、`smoke-g2.ps1` 6 项、`smoke-m1.ps1` 5 项全部 PASS。
+- 真实桌面冒烟：T04 报告已覆盖菜单显示 F1、点击「关于」经命令打开与英文切换；T05 复核桌面 `--dev` 启动与 F1，因本会话前台窗口被其他应用占用而改为向主窗投递 `WM_KEYDOWN`，窗口列表出现「关于 ImageLyre」，stderr 无 `LYRE-MENU-*` 诊断，三个 Feature 均报告菜单已注册。菜单打开/点击与语言切换的真实窗口路径以 T04 报告及 headless Shell 测试为准。
+- 工程与测试计数：本计划不新增工程，src 25（24 常驻 + 1 仅随 Debug 的故障样本）、测试 19 套；`AGENTS.md` 与 `tests/README.md` 的 25/19 口径仍然正确，未改动。
+- 观察项：空顶层菜单在标题解析失败或过滤后没有可见项时只记录普通警告日志，不使用固定诊断码（`DESIGN-0008` D11 当前只定义 `LYRE-MENU-001`–`004`）；菜单手势当前按 `KeyCombination` 的通用 `Ctrl/Alt/Shift/Win` 文本显示，平台本地化显示留待后续。两项均未新增设计或修改生产代码来掩盖，已在 `ImageLyre.Module.Shell` README 的已知缺口登记。
+- 未完成范围：T02b-T 工具栏命令化（About/Plugins 工具栏仍为 cangming `ICommand` 包装，共享适配层未建）、T02b-P 命令面板与快捷键搜索、T02b-S 三态命令面模板、T03b ImageJ 全量映射/IX-13，以及 P2–P6 均未启动；既有 `ILocalizationService` 无 `RemoveSource`、槽位附着不可撤销与 `G-QUIESCE` 仍为登记缺口。
