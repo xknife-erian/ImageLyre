@@ -6,7 +6,7 @@ using Xunit;
 
 namespace ImageLyre.Localization.Tests;
 
-/// <summary>守住 <see cref="LocalizationService"/> 的缺键回退、来源隔离、切换广播与注册幂等四条契约。</summary>
+/// <summary>守住 <see cref="LocalizationService"/> 的缺键回退、TryGet 诊断、来源隔离、切换广播与注册幂等契约。</summary>
 public sealed class LocalizationServiceTests
 {
     #region 缺键与回退
@@ -138,6 +138,137 @@ public sealed class LocalizationServiceTests
         // Assert
         text.Should().Be("文件");
         diagnostics.Should().ContainSingle().Which.Should().Contain(nameof(ThrowingSource));
+    }
+
+    #endregion
+
+    #region TryGet 与诊断
+
+    [Fact(DisplayName = "8.TryGet 在当前语言命中时返回 true、返回当前语言文案且不记录诊断")]
+    public async Task Test301()
+    {
+        // Arrange
+        var diagnostics = new List<string>();
+        var service = new LocalizationService(diagnostics.Add);
+        service.AddSource(new FakeSource(
+            ("lyre.shell.menu.file", "en-US", "File"),
+            ("lyre.shell.menu.file", "zh-CN", "文件")));
+        await service.SetLanguageAsync("en-US");
+
+        // Act
+        var found = service.TryGet("lyre.shell.menu.file", out var text);
+
+        // Assert
+        found.Should().BeTrue();
+        text.Should().Be("File");
+        diagnostics.Should().BeEmpty();
+    }
+
+    [Fact(DisplayName = "9.TryGet 在当前语言缺失时返回 zh-CN 文案、返回 true 并记录一条含请求键与当前语言的诊断")]
+    public async Task Test302()
+    {
+        // Arrange
+        var diagnostics = new List<string>();
+        var service = new LocalizationService(diagnostics.Add);
+        service.AddSource(new FakeSource(("lyre.shell.menu.help", "zh-CN", "帮助")));
+        await service.SetLanguageAsync("en-US");
+
+        // Act
+        var found = service.TryGet("lyre.shell.menu.help", out var text);
+
+        // Assert
+        found.Should().BeTrue();
+        text.Should().Be("帮助");
+        diagnostics.Should().ContainSingle().Which.Should().Contain("lyre.shell.menu.help").And.Contain("en-US");
+    }
+
+    [Fact(DisplayName = "10.TryGet 在当前语言与 zh-CN 都缺失时返回 false、空文本并记录一条含请求键与当前语言的诊断")]
+    public async Task Test303()
+    {
+        // Arrange
+        const string key = "lyre.shell.menu.missing";
+        var diagnostics = new List<string>();
+        var service = new LocalizationService(diagnostics.Add);
+        service.AddSource(new FakeSource(("lyre.shell.menu.file", "zh-CN", "文件")));
+        await service.SetLanguageAsync("en-US");
+
+        // Act
+        var found = service.TryGet(key, out var text);
+
+        // Assert
+        found.Should().BeFalse();
+        text.Should().BeEmpty();
+        diagnostics.Should().ContainSingle().Which.Should().Contain(key).And.Contain("en-US");
+    }
+
+    [Fact(DisplayName = "11.Get 在当前语言缺失但 zh-CN 回退命中时返回回退文案并记录一条诊断")]
+    public async Task Test304()
+    {
+        // Arrange
+        var diagnostics = new List<string>();
+        var service = new LocalizationService(diagnostics.Add);
+        service.AddSource(new FakeSource(("lyre.shell.menu.help", "zh-CN", "帮助")));
+        await service.SetLanguageAsync("en-US");
+
+        // Act
+        var text = service.Get("lyre.shell.menu.help");
+
+        // Assert
+        text.Should().Be("帮助");
+        diagnostics.Should().ContainSingle().Which.Should().Contain("lyre.shell.menu.help").And.Contain("en-US");
+    }
+
+    [Fact(DisplayName = "12.Get 在当前语言与 zh-CN 都缺失时返回键名并只记录一条诊断")]
+    public async Task Test305()
+    {
+        // Arrange
+        const string key = "lyre.shell.menu.missing";
+        var diagnostics = new List<string>();
+        var service = new LocalizationService(diagnostics.Add);
+        service.AddSource(new FakeSource(("lyre.shell.menu.file", "zh-CN", "文件")));
+        await service.SetLanguageAsync("en-US");
+
+        // Act
+        var text = service.Get(key);
+
+        // Assert
+        text.Should().Be(key);
+        diagnostics.Should().ContainSingle().Which.Should().Contain(key).And.Contain("en-US");
+    }
+
+    [Fact(DisplayName = "13.同一缺失键重复调用 TryGet 时每次各记录一条诊断，不合并也不重复")]
+    public async Task Test306()
+    {
+        // Arrange
+        const string key = "lyre.shell.menu.missing";
+        var diagnostics = new List<string>();
+        var service = new LocalizationService(diagnostics.Add);
+        await service.SetLanguageAsync("en-US");
+
+        // Act
+        var firstFound = service.TryGet(key, out var firstText);
+        var secondFound = service.TryGet(key, out var secondText);
+
+        // Assert
+        firstFound.Should().BeFalse();
+        secondFound.Should().BeFalse();
+        firstText.Should().BeEmpty();
+        secondText.Should().BeEmpty();
+        diagnostics.Should().HaveCount(2);
+        diagnostics.Should().OnlyContain(diagnostic => diagnostic.Contains(key) && diagnostic.Contains("en-US"));
+    }
+
+    [Fact(DisplayName = "14.TryGet 的 key 为 null 时抛 ArgumentNullException")]
+    public void Test307()
+    {
+        // Arrange
+        var service = new LocalizationService();
+
+        // Act
+        var act = () => service.TryGet(null!, out _);
+
+        // Assert
+        act.Should().Throw<ArgumentNullException>().WithParameterName("key");
     }
 
     #endregion
