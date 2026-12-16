@@ -61,7 +61,7 @@ public sealed class CliHostTests
         error.ToString().Should().BeEmpty();
     }
 
-    [Fact(DisplayName = "3.--plugins 列出壳、两个能力插件、动作条件与命令模块及故障样本并返回 0，诊断日志只走 stderr")]
+    [Fact(DisplayName = "3.--plugins 列出壳、两个能力插件、动作条件、命令、键表与分发模块及故障样本并返回 0，诊断日志只走 stderr")]
     public async Task Test003()
     {
         // Arrange
@@ -84,12 +84,16 @@ public sealed class CliHostTests
         text.Should().Contain("名称: 平台能力");
         text.Should().Contain("Id: lyre.capability.performance");
         text.Should().Contain("名称: 性能监控");
+        text.Should().Contain("Id: lyre.module.keybindings");
+        text.Should().Contain("名称: 快捷键键表");
+        text.Should().Contain("Id: lyre.module.keybindingdispatch");
+        text.Should().Contain("名称: 快捷键分发");
         text.Should().Contain("Id: lyre.test.broken");
         text.Should().Contain("名称: 故障样本");
         text.Should().Contain("状态: Failed");
         text.Should().Contain("状态: Running");
         text.Should().Contain("Feature: 否");
-        text.Should().Contain("共 8 个插件，其中 Feature 0 个");
+        text.Should().Contain("共 10 个插件，其中 Feature 0 个");
         text.Should().NotContain("HasUiRoute");
         error.ToString().Should().Contain("HasUiRoute=False");
         error.ToString().Should().Contain("能力插件 2 个");
@@ -115,7 +119,7 @@ public sealed class CliHostTests
         root.GetProperty("warnings").GetArrayLength().Should().Be(0);
         root.GetProperty("error").ValueKind.Should().Be(JsonValueKind.Null);
         JsonElement data = root.GetProperty("data");
-        data.GetProperty("plugins").GetArrayLength().Should().Be(11);
+        data.GetProperty("plugins").GetArrayLength().Should().Be(13);
         data.GetProperty("restricted").GetProperty("isRestricted").GetBoolean().Should().BeFalse();
         data.GetProperty("capturedAt").GetString().Should().NotBeNullOrWhiteSpace();
     }
