@@ -1,10 +1,14 @@
 using System.Globalization;
 using System.Reflection;
 using Avalonia.Threading;
+using Cangming.PicoPlugins.Avalonias.Core;
 using Cangming.PicoPlugins.Core;
+using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
 using FluentAssertions;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Commands;
+using ImageLyre.Contracts.Input;
 using ImageLyre.Feature.About;
 using ImageLyre.Localization;
 using ImageLyre.Shell.Contracts.Menus;
@@ -14,9 +18,11 @@ using Xunit;
 
 namespace UnitTest.ImageLyre.Feature.About;
 
-/// <summary>关于 Feature 的菜单注册与中英双语文案口径。</summary>
+/// <summary>关于 Feature 的菜单与命令注册、中英双语文案口径、单实例开窗与失败回滚。</summary>
 public sealed class AboutFeatureTests : HeadlessUiTestBase
 {
+    private const string AboutCommandId = "lyre.help.about";
+
     private static AboutWindow GetWindow(AboutFeature feature)
     {
         FieldInfo field = typeof(AboutFeature)
@@ -33,24 +39,37 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         return GetWindow(feature);
     }
 
-    private static async Task<(AboutFeature Feature, MenuRegistry Menus)> CreateStartedAsync()
+    private static async Task<AboutFeature> CreateInjectedAsync(
+        LocalizationService localization,
+        MenuRegistry menus,
+        FakeCommandRegistry commands)
+    {
+        var feature = new AboutFeature();
+
+        await ((ISupportUsingIoC)feature).InjectAsync(new Lazy<IIoCManager>(new FakeIoC(localization, menus)));
+        await ((ISupportUsingModule)feature).InjectAsync(
+            new Lazy<IModulesManager>(new FakeModulesManager(commands)));
+
+        return feature;
+    }
+
+    private static async Task<(AboutFeature Feature, MenuRegistry Menus, FakeCommandRegistry Commands)> CreateStartedAsync()
     {
         var localization = new LocalizationService();
         var menus = new MenuRegistry();
-        var ioc = new FakeIoC(localization, menus);
-        var feature = new AboutFeature();
+        var commands = new FakeCommandRegistry();
+        AboutFeature feature = await CreateInjectedAsync(localization, menus, commands);
 
-        await ((ISupportUsingIoC)feature).InjectAsync(new Lazy<IIoCManager>(ioc));
         await feature.StartServiceAsync();
 
-        return (feature, menus);
+        return (feature, menus, commands);
     }
 
     [Fact(DisplayName = "1.启动后注册 help 菜单与 about 菜单项")]
     public async Task Test001()
     {
         // Arrange & Act
-        (AboutFeature _, MenuRegistry menus) = await CreateStartedAsync();
+        (AboutFeature _, MenuRegistry menus, FakeCommandRegistry _) = await CreateStartedAsync();
 
         // Assert
         menus.Menus.Should().ContainSingle().Which.Should().Be(new MenuDefinition("help", AboutStringKeys.MenuHelp, 100));
@@ -61,7 +80,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         item.TitleKey.Should().Be(AboutStringKeys.MenuAbout);
         item.Order.Should().Be(0);
         item.Invoke.Should().NotBeNull();
-        item.CommandId.Should().Be("lyre.help.about");
+        item.CommandId.Should().Be(AboutCommandId);
         item.Gesture.Should().Be("F1");
         item.IsEnabled.Should().BeTrue();
     }
@@ -70,7 +89,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
     public async Task Test002()
     {
         // Arrange
-        (AboutFeature feature, MenuRegistry menus) = await CreateStartedAsync();
+        (AboutFeature feature, MenuRegistry menus, FakeCommandRegistry _) = await CreateStartedAsync();
 
         // Act
         await feature.StopServiceAsync();
@@ -80,11 +99,11 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         menus.GetItems("help").Should().BeEmpty();
     }
 
-    [Fact(DisplayName = "3.每个关于文案键在中英两套文案里都有非空值")]
+    [Fact(DisplayName = "3.每个关于文案键在中英两套文案里都有非空且不同的值")]
     public async Task Test003()
     {
         // Arrange
-        (AboutFeature feature, MenuRegistry _) = await CreateStartedAsync();
+        (AboutFeature feature, MenuRegistry _, FakeCommandRegistry _) = await CreateStartedAsync();
         string[] keys =
         [
             .. typeof(AboutStringKeys)
@@ -108,7 +127,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
     public async Task Test004()
     {
         // Arrange
-        (AboutFeature feature, MenuRegistry _) = await CreateStartedAsync();
+        (AboutFeature feature, MenuRegistry _, FakeCommandRegistry _) = await CreateStartedAsync();
 
         // Act
         bool unknown = feature.TryGet("lyre.feature.about.missing", CultureInfo.GetCultureInfo("zh-CN"), out string unknownValue);
@@ -125,7 +144,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
     public async Task Test005()
     {
         // Arrange
-        (AboutFeature feature, MenuRegistry _) = await CreateStartedAsync();
+        (AboutFeature feature, MenuRegistry _, FakeCommandRegistry _) = await CreateStartedAsync();
 
         // Act
         feature.TryGet(AboutStringKeys.Close, CultureInfo.GetCultureInfo("zh-CN"), out string zhClose).Should().BeTrue();
@@ -138,7 +157,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         copyright.Should().Be("© 2022-2026 稀布老咖。保留所有权利。");
     }
 
-    [Fact(DisplayName = "6.启动中菜单项注册失败时回滚已注册的帮助菜单")]
+    [Fact(DisplayName = "6.启动中菜单项注册失败时回滚已注册的帮助菜单且不注册命令")]
     public async Task Test006()
     {
         // Arrange
@@ -146,18 +165,20 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         var menus = new MenuRegistry();
         menus.RegisterMenu(new MenuDefinition("blocker", "blocker.menu", 0));
         menus.RegisterItem(new MenuItemDefinition(
-            "blocker", "blocker.about", "blocker.about", 0, CommandId: "lyre.help.about"));
-        var feature = new AboutFeature();
-        await ((ISupportUsingIoC)feature).InjectAsync(new Lazy<IIoCManager>(new FakeIoC(localization, menus)));
+            "blocker", "blocker.about", "blocker.about", 0, CommandId: AboutCommandId));
+        var commands = new FakeCommandRegistry();
+        AboutFeature feature = await CreateInjectedAsync(localization, menus, commands);
 
         // Act
         Func<Task> start = () => feature.StartServiceAsync();
         var failure = await start.Should().ThrowAsync<InvalidOperationException>();
 
         // Assert
-        failure.Which.Message.Should().Contain("lyre.help.about");
+        failure.Which.Message.Should().Contain(AboutCommandId);
         menus.Menus.Select(menu => menu.Id).Should().Equal("blocker");
         menus.GetItems("help").Should().BeEmpty();
+        commands.RegisterCalls.Should().BeEmpty("菜单项注册失败发生在命令注册之前");
+        commands.ActiveCommands.Should().BeEmpty();
     }
 
     [Fact(DisplayName = "7.OnStop 在 UI 线程关闭已打开的关于窗口")]
@@ -166,7 +187,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         await RunOnHeadlessUiAsync(() =>
         {
             // Arrange
-            (AboutFeature feature, MenuRegistry menus) = CreateStartedAsync().GetAwaiter().GetResult();
+            (AboutFeature feature, MenuRegistry menus, FakeCommandRegistry _) = CreateStartedAsync().GetAwaiter().GetResult();
             AboutWindow window = OpenWindow(feature, menus);
             window.IsVisible.Should().BeTrue();
 
@@ -188,7 +209,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         await RunOnHeadlessUiAsync(() =>
         {
             // Arrange
-            (AboutFeature feature, MenuRegistry menus) = CreateStartedAsync().GetAwaiter().GetResult();
+            (AboutFeature feature, MenuRegistry menus, FakeCommandRegistry _) = CreateStartedAsync().GetAwaiter().GetResult();
             AboutWindow window = OpenWindow(feature, menus);
             bool stopped = false;
             Exception? stopError = null;
@@ -226,13 +247,13 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         });
     }
 
-    [Fact(DisplayName = "9.OnDispose 不触碰 UI，已打开的关于窗口保持打开")]
+    [Fact(DisplayName = "9.OnDispose 不触碰 UI，已打开的关于窗口保持打开且命令句柄被释放")]
     public async Task Test009()
     {
         await RunOnHeadlessUiAsync(() =>
         {
             // Arrange
-            (AboutFeature feature, MenuRegistry menus) = CreateStartedAsync().GetAwaiter().GetResult();
+            (AboutFeature feature, MenuRegistry menus, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
             AboutWindow window = OpenWindow(feature, menus);
             Exception? disposeError = null;
 
@@ -258,23 +279,234 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
             // Assert
             disposeError.Should().BeNull();
             window.IsVisible.Should().BeTrue("OnDispose 不得触碰窗口或 Dispatcher");
+            commands.ActiveCommands.Should().BeEmpty("OnDispose 必须释放命令句柄");
 
             window.Close();
             Dispatcher.UIThread.RunJobs();
         });
     }
 
-#nullable disable
-    private sealed class FakeIoC(ILocalizationService localization, IMenuRegistry menus) : IIoCManager
+    [Fact(DisplayName = "10.启动后注册 lyre.help.about 命令，停止后句柄注销")]
+    public async Task Test010()
     {
-        public object Resolve(Type serviceType) =>
-            serviceType == typeof(ILocalizationService) ? localization
-            : serviceType == typeof(IMenuRegistry) ? menus
-            : throw new InvalidOperationException($"测试容器未注册 {serviceType.Name}。");
+        // Arrange
+        (AboutFeature feature, MenuRegistry _, FakeCommandRegistry commands) = await CreateStartedAsync();
+        IReadOnlyList<CommandDescriptor> beforeStop = commands.ActiveCommands;
 
-        public T Resolve<T>() => (T)Resolve(typeof(T));
+        // Act
+        await feature.StopServiceAsync();
 
-        public T ResolveKeyed<T>(object key) => default;
+        // Assert
+        beforeStop.Should().ContainSingle().Which.CommandId.Should().Be(AboutCommandId);
+        commands.RegisterCalls.Should().ContainSingle().Which.CommandId.Should().Be(AboutCommandId);
+        commands.ActiveCommands.Should().BeEmpty();
     }
-#nullable restore
+
+    [Fact(DisplayName = "11.命令描述符的 Id、消费面、本地化键与 F1 快捷键口径正确")]
+    public async Task Test011()
+    {
+        // Arrange
+        (AboutFeature _, MenuRegistry _, FakeCommandRegistry commands) = await CreateStartedAsync();
+
+        // Act
+        CommandDescriptor descriptor = commands.ActiveCommands.Should().ContainSingle().Subject;
+
+        // Assert
+        descriptor.CommandId.Should().Be(AboutCommandId);
+        descriptor.Surfaces.Should().Be(CommandSurface.User);
+        descriptor.TitleKey.Should().Be(AboutStringKeys.MenuAbout);
+        descriptor.DisplayName.Should().Be("About");
+        descriptor.CategoryKey.Should().Be("lyre.feature.about.command.category");
+        descriptor.Category.Should().Be("Help");
+        descriptor.DescriptionKey.Should().Be("lyre.feature.about.command.description");
+        descriptor.Description.Should().Be("View product, version, and license information about ImageLyre");
+        descriptor.DefaultShortcut.Should().Be(new KeyCombination(KeyCode.F1));
+    }
+
+    [Fact(DisplayName = "12.直接执行命令描述符打开关于窗口并返回成功，不回调命令注册表")]
+    public async Task Test012()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (AboutFeature feature, MenuRegistry _, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
+            CommandDescriptor descriptor = commands.ActiveCommands.Should().ContainSingle().Subject;
+
+            // Act
+            CommandResult result = descriptor.ExecuteAsync(null, CancellationToken.None).GetAwaiter().GetResult();
+            AboutWindow window = GetWindow(feature);
+
+            // Assert
+            result.Should().Be(CommandResult.Success());
+            window.IsVisible.Should().BeTrue();
+            commands.ExecuteCalls.Should().BeEmpty("命令执行体只负责开窗，不得再经注册表执行自身");
+
+            feature.Dispose();
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+        });
+    }
+
+    [Fact(DisplayName = "13.菜单项点击经命令注册表执行并打开关于窗口")]
+    public async Task Test013()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (AboutFeature feature, MenuRegistry menus, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
+            MenuItemDefinition item = menus.GetItems("help").Single(entry => entry.Id == "about");
+
+            // Act
+            item.Invoke!().GetAwaiter().GetResult();
+
+            // Assert
+            commands.ExecuteCalls.Should().ContainSingle()
+                .Which.Should().Be(new CommandExecuteCall(AboutCommandId, null));
+            GetWindow(feature).IsVisible.Should().BeTrue();
+
+            feature.StopServiceAsync().GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            feature.Dispose();
+        });
+    }
+
+    [Fact(DisplayName = "14.工具条按钮点击经命令注册表执行并打开关于窗口")]
+    public async Task Test014()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (AboutFeature feature, MenuRegistry _, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
+            var attachments = new CapturingAttachmentRegistry();
+            feature.RegisterAttachments(attachments);
+            ToolbarButtonAttachment button = attachments.Attachments
+                .Should().ContainSingle().Subject.Attachment.Should().BeOfType<ToolbarButtonAttachment>().Subject;
+
+            // Act
+            button.Command.Execute(null);
+
+            // Assert
+            commands.ExecuteCalls.Should().ContainSingle()
+                .Which.Should().Be(new CommandExecuteCall(AboutCommandId, null));
+            GetWindow(feature).IsVisible.Should().BeTrue();
+
+            feature.StopServiceAsync().GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            feature.Dispose();
+        });
+    }
+
+    [Fact(DisplayName = "15.同一命令连续执行两次只保留一个关于窗口")]
+    public async Task Test015()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (AboutFeature feature, MenuRegistry _, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
+
+            // Act
+            CommandResult firstResult = commands.ExecuteAsync(AboutCommandId).GetAwaiter().GetResult();
+            AboutWindow firstWindow = GetWindow(feature);
+            CommandResult secondResult = commands.ExecuteAsync(AboutCommandId).GetAwaiter().GetResult();
+
+            // Assert
+            firstResult.IsSuccess.Should().BeTrue();
+            secondResult.IsSuccess.Should().BeTrue();
+            commands.ExecuteCalls.Should().HaveCount(2);
+            GetWindow(feature).Should().BeSameAs(firstWindow);
+            firstWindow.IsVisible.Should().BeTrue();
+
+            feature.StopServiceAsync().GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            feature.Dispose();
+        });
+    }
+
+    [Fact(DisplayName = "16.命令注册失败时回滚帮助菜单且不留下孤儿命令")]
+    public async Task Test016()
+    {
+        // Arrange
+        var localization = new LocalizationService();
+        var menus = new MenuRegistry();
+        var commands = new FakeCommandRegistry
+        {
+            RegisterException = new InvalidOperationException("命令注册失败。"),
+        };
+        AboutFeature feature = await CreateInjectedAsync(localization, menus, commands);
+
+        // Act
+        Func<Task> start = () => feature.StartServiceAsync();
+        var failure = await start.Should().ThrowAsync<InvalidOperationException>();
+
+        // Assert
+        failure.Which.Message.Should().Contain("命令注册失败");
+        menus.Menus.Should().BeEmpty();
+        menus.GetItems("help").Should().BeEmpty();
+        commands.RegisterCalls.Should().ContainSingle().Which.CommandId.Should().Be(AboutCommandId);
+        commands.ActiveCommands.Should().BeEmpty();
+    }
+
+    [Fact(DisplayName = "17.停止与释放后命令句柄释放幂等且不重复注册")]
+    public async Task Test017()
+    {
+        // Arrange
+        (AboutFeature feature, MenuRegistry _, FakeCommandRegistry commands) = await CreateStartedAsync();
+
+        // Act
+        await feature.StopServiceAsync();
+        feature.Dispose();
+        feature.Dispose();
+
+        // Assert
+        commands.ActiveCommands.Should().BeEmpty();
+        commands.RegisterCalls.Should().ContainSingle().Which.CommandId.Should().Be(AboutCommandId);
+    }
+
+    [Fact(DisplayName = "18.命令分类与描述键在中英下取到不同且非空的文案")]
+    public async Task Test018()
+    {
+        // Arrange
+        (AboutFeature feature, MenuRegistry _, FakeCommandRegistry _) = await CreateStartedAsync();
+        CultureInfo zh = CultureInfo.GetCultureInfo("zh-CN");
+        CultureInfo en = CultureInfo.GetCultureInfo("en-US");
+
+        // Act
+        feature.TryGet("lyre.feature.about.command.category", zh, out string zhCategory).Should().BeTrue();
+        feature.TryGet("lyre.feature.about.command.category", en, out string enCategory).Should().BeTrue();
+        feature.TryGet("lyre.feature.about.command.description", zh, out string zhDescription).Should().BeTrue();
+        feature.TryGet("lyre.feature.about.command.description", en, out string enDescription).Should().BeTrue();
+
+        // Assert
+        zhCategory.Should().Be("帮助");
+        enCategory.Should().Be("Help");
+        zhDescription.Should().Be("查看关于 ImageLyre 的产品、版本与许可证信息");
+        enDescription.Should().Be("View product, version, and license information about ImageLyre");
+    }
+
+    [Fact(DisplayName = "19.声明 ICommandRegistry 为必需依赖并声明在其之后启动")]
+    public void Test019()
+    {
+        // Arrange
+        var feature = new AboutFeature();
+
+        // Act
+        IReadOnlyList<ModuleDependency> dependencies = feature.GetDeclaredDependencies();
+        IReadOnlyList<Type> order = feature.GetDeclaredStartupOrder();
+
+        // Assert
+        dependencies.Should().ContainSingle()
+            .Which.Should().Be(new ModuleDependency(typeof(ICommandRegistry), true));
+        order.Should().Equal(typeof(ICommandRegistry));
+    }
+
+    [Fact(DisplayName = "20.AboutFeatureContext.Commands 以 Lazy 暴露 ICommandRegistry")]
+    public void Test020()
+    {
+        // Arrange
+        PropertyInfo? property = typeof(AboutFeatureContext).GetProperty("Commands");
+
+        // Act & Assert
+        property.Should().NotBeNull("模块契约访问属性必须存在");
+        property!.PropertyType.Should().Be(typeof(Lazy<ICommandRegistry>));
+    }
 }
