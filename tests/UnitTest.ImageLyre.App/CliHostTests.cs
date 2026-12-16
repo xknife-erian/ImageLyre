@@ -61,7 +61,7 @@ public sealed class CliHostTests
         error.ToString().Should().BeEmpty();
     }
 
-    [Fact(DisplayName = "3.--plugins 列出壳、两个能力插件与故障样本并返回 0，诊断日志只走 stderr")]
+    [Fact(DisplayName = "3.--plugins 列出壳、两个能力插件、动作条件与命令模块及故障样本并返回 0，诊断日志只走 stderr")]
     public async Task Test003()
     {
         // Arrange
@@ -89,7 +89,7 @@ public sealed class CliHostTests
         text.Should().Contain("状态: Failed");
         text.Should().Contain("状态: Running");
         text.Should().Contain("Feature: 否");
-        text.Should().Contain("共 6 个插件，其中 Feature 0 个");
+        text.Should().Contain("共 8 个插件，其中 Feature 0 个");
         text.Should().NotContain("HasUiRoute");
         error.ToString().Should().Contain("HasUiRoute=False");
         error.ToString().Should().Contain("能力插件 2 个");
@@ -115,7 +115,7 @@ public sealed class CliHostTests
         root.GetProperty("warnings").GetArrayLength().Should().Be(0);
         root.GetProperty("error").ValueKind.Should().Be(JsonValueKind.Null);
         JsonElement data = root.GetProperty("data");
-        data.GetProperty("plugins").GetArrayLength().Should().Be(9);
+        data.GetProperty("plugins").GetArrayLength().Should().Be(11);
         data.GetProperty("restricted").GetProperty("isRestricted").GetBoolean().Should().BeFalse();
         data.GetProperty("capturedAt").GetString().Should().NotBeNullOrWhiteSpace();
     }
