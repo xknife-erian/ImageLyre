@@ -240,6 +240,56 @@ internal sealed class FakeCommandRegistry : ICommandRegistry
     }
 }
 
+/// <summary>包装真实菜单注册表的测试桩：记录注册调用顺序并可在指定步骤抛异常。</summary>
+internal sealed class FakeMenuRegistry(IMenuRegistry inner) : IMenuRegistry
+{
+    private readonly List<string> _calls = [];
+
+    /// <summary>按调用顺序记录的注册调用标签。</summary>
+    public IReadOnlyList<string> Calls => _calls;
+
+    /// <summary>非空时 <see cref="RegisterMenu"/> 抛出该异常。</summary>
+    public Exception? RegisterMenuException { get; set; }
+
+    /// <summary>非空时 <see cref="RegisterItem"/> 抛出该异常。</summary>
+    public Exception? RegisterItemException { get; set; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<MenuDefinition> Menus => inner.Menus;
+
+    /// <inheritdoc />
+    public IReadOnlyList<MenuItemDefinition> GetItems(string menuId) => inner.GetItems(menuId);
+
+    /// <inheritdoc />
+    public IDisposable RegisterMenu(MenuDefinition menu)
+    {
+        _calls.Add($"menu:{menu.Id}");
+
+        if (RegisterMenuException is { } exception)
+            throw exception;
+
+        return inner.RegisterMenu(menu);
+    }
+
+    /// <inheritdoc />
+    public IDisposable RegisterItem(MenuItemDefinition item)
+    {
+        _calls.Add($"item:{item.Id}");
+
+        if (RegisterItemException is { } exception)
+            throw exception;
+
+        return inner.RegisterItem(item);
+    }
+
+    /// <inheritdoc />
+    public event EventHandler? Changed
+    {
+        add => inner.Changed += value;
+        remove => inner.Changed -= value;
+    }
+}
+
 /// <summary>捕获工具条附着的注册表桩。</summary>
 internal sealed class CapturingAttachmentRegistry : IAttachmentRegistry
 {

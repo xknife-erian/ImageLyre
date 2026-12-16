@@ -11,6 +11,8 @@ using Cangming.PicoPlugins.Core.Features;
 using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Commands;
+using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Contracts.Preferences;
 using ImageLyre.Feature.Preference.Internal;
 using ImageLyre.Shell.Contracts.Menus;
@@ -18,18 +20,19 @@ using Microsoft.Extensions.Logging;
 
 namespace ImageLyre.Feature.Preference;
 
-/// <summary>首选项 Feature：在菜单注册表贡献「工具 → 首选项」，点击时打开主题化首选项窗口。</summary>
+/// <summary>首选项 Feature：贡献「工具 → 首选项」菜单并注册 <c>lyre.tools.preferences</c> 命令，执行时打开主题化首选项窗口。</summary>
 /// <remarks>
 /// <para>
 /// 菜单由宿主级 <see cref="IMenuRegistry"/> 登记，壳按注册表渲染；本 Feature 不引用壳插件，也不创建菜单控件。
-/// 注册动作只发生在 <see cref="OnStartAsync"/>，此时壳窗口尚未构造，注册项因此一定会出现在首帧菜单里。
+/// 菜单与命令都只登记在 <see cref="OnStartAsync"/>，注册顺序为“文案源 → 命令 → 菜单 → 菜单项”，此时壳窗口尚未构造，
+/// 注册项因此一定会出现在首帧菜单里。
 /// </para>
 /// <para>
 /// 首选项服务经 <c>DeclareDependencies</c> 声明的模块依赖取得，不依赖容器：<c>Build</c> 首次取服务时才让
 /// 首选项服务扫描插件清单，因此本 Feature 自己的 <see cref="IPreferenceManifest"/> 在那一刻已被插件管理器实例化。
 /// </para>
 /// <para>
-/// 生命周期：停止时撤销菜单与菜单项注册，并在 UI 线程关闭已打开的首选项窗口；释放时只撤销菜单与订阅，不触碰
+/// 生命周期：停止时释放命令句柄、撤销菜单与菜单项注册，并在 UI 线程关闭已打开的首选项窗口；释放时只释放命令与菜单句柄，不触碰
 /// 窗口、控件或 Dispatcher。窗口按需创建，关闭即丢弃，不缓存控件；模块契约以 <see cref="Lazy{T}"/> 访问器
 /// 交给窗口与保存会话，避免在场字段长期缓存 <c>Use.Value</c>。
 /// </para>
@@ -38,6 +41,7 @@ namespace ImageLyre.Feature.Preference;
 public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, ISupportUsingIoC, IPreferenceManifest
 {
     private static readonly ILogger s_logger = LogHub.For(typeof(PreferenceFeature));
+    private const string CommandId = "lyre.tools.preferences";
 
     private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> s_texts =
         new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
@@ -78,6 +82,7 @@ public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, I
     private IMenuRegistry? _menus;
     private IDisposable? _menuHandle;
     private IDisposable? _itemHandle;
+    private IDisposable? _commandHandle;
     private PreferenceWindow? _window;
     private bool _disposed;
 
@@ -106,20 +111,26 @@ public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, I
         return Task.FromResult<IPicoPlugin>(this);
     }
 
-    /// <summary>首选项 Feature 依赖首选项服务模块。</summary>
+    /// <summary>首选项 Feature 依赖首选项服务与命令注册表模块。</summary>
     /// <param name="modules">依赖声明构建器。</param>
     /// <remarks>
-    /// <c>Require</c> 只表达提供方必须存在与启动失败判据，不保证启动先后；本 Feature 启动期只登记菜单，首选项服务在
-    /// 打开窗口时经上下文的 <see cref="Lazy{T}"/> 求值，因此这里不声明 <c>After</c>。
+    /// <c>Require</c> 只表达提供方必须存在与启动失败判据；首选项服务在打开窗口时经上下文的 <see cref="Lazy{T}"/> 求值，
+    /// 因此不声明其启动先后；命令注册表在启动期登记命令，声明 <c>After</c> 以保证启动时已就绪。两个声明都不保证停止期提供方的停止顺序。
     /// </remarks>
     protected override void DeclareDependencies(IModuleDeclarationBuilder modules)
     {
         modules.Require<IPreferencesService>();
+        modules.Require<ICommandRegistry>();
+        modules.After<ICommandRegistry>();
     }
 
-    /// <summary>注册「工具 → 首选项」菜单与文案源；注册失败时回滚已登记资源。</summary>
+    /// <summary>注册首选项文案源、<c>lyre.tools.preferences</c> 命令与「工具 → 首选项」菜单；注册失败时按逆序回滚已登记资源。</summary>
     /// <returns>恒为 <see langword="true"/>。</returns>
-    /// <remarks>注册顺序是先菜单、后菜单项，因为注册表拒绝向不存在的菜单挂项。</remarks>
+    /// <remarks>
+    /// 注册顺序固定为“文案源 → 命令 → 菜单 → 菜单项”：先让标题键可解析，再登记命令，最后挂菜单项；
+    /// 菜单只能挂在已注册的顶层菜单上，因此顶层菜单先于菜单项登记。任一步抛异常时按逆序释放菜单句柄与命令句柄并继续抛出；
+    /// 文案源没有移除接口，其残留属于已知缺口。
+    /// </remarks>
     protected override Task<bool> OnStartAsync()
     {
         _localization = _context.Localization;
@@ -127,16 +138,11 @@ public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, I
 
         try
         {
-            _menuHandle = _menus.RegisterMenu(new MenuDefinition("tools", PreferenceStringKeys.MenuTools, 50));
-            _itemHandle = _menus.RegisterItem(new MenuItemDefinition(
-                "tools",
-                "preferences",
-                PreferenceStringKeys.MenuPreferences,
-                0,
-                ShowPreferencesAsync,
-                CommandId: "lyre.tools.preferences",
-                Gesture: "Ctrl+,"));
             _localization.AddSource(this);
+            _commandHandle = _context.Commands.Value.RegisterCommand(CreateCommandDescriptor());
+            _menuHandle = _menus.RegisterMenu(new MenuDefinition("tools", PreferenceStringKeys.MenuTools, 50));
+            _itemHandle = _menus.RegisterItem(
+                new MenuItemDefinition("tools", "preferences", PreferenceStringKeys.MenuPreferences, CommandId));
 
             s_logger.LogInformation("首选项 Feature 已启动，工具菜单已注册。");
             return Task.FromResult(true);
@@ -144,24 +150,27 @@ public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, I
         catch
         {
             UnregisterMenus();
+            UnregisterCommand();
             throw;
         }
     }
 
-    /// <summary>停止时撤销菜单注册，并在 UI 线程关闭已打开的首选项窗口。</summary>
+    /// <summary>停止时释放命令句柄、撤销菜单注册，并在 UI 线程关闭已打开的首选项窗口。</summary>
     /// <returns>恒为 <see langword="true"/>；重复调用幂等。</returns>
     protected override async Task<bool> OnStopAsync()
     {
+        UnregisterCommand();
         UnregisterMenus();
         await CloseWindowAsync();
 
         return true;
     }
 
-    /// <summary>释放时再次撤销注册；不关闭窗口、不触碰控件或 Dispatcher。</summary>
+    /// <summary>释放时再次释放命令与菜单句柄；不关闭窗口、不触碰控件或 Dispatcher。</summary>
     protected override void OnDispose()
     {
         _disposed = true;
+        UnregisterCommand();
         UnregisterMenus();
 
         base.OnDispose();
@@ -195,6 +204,22 @@ public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, I
         _demoEnabled
             ? _demoManifest.GetDefaultPreferenceRecords()
             : ImmutableDictionary<string, DefaultPreferenceRecord>.Empty;
+
+    /// <summary>构造 <c>lyre.tools.preferences</c> 命令描述符。</summary>
+    /// <returns>命令描述符；执行体只打开首选项窗口并返回成功结果。</returns>
+    private CommandDescriptor CreateCommandDescriptor() => new()
+    {
+        CommandId = CommandId,
+        DisplayName = "Preferences",
+        TitleKey = PreferenceStringKeys.MenuPreferences,
+        Surfaces = CommandSurface.User,
+        DefaultShortcut = new KeyCombination(KeyCode.Comma, ModifierKeys.Control),
+        ExecuteAsync = async (_, _) =>
+        {
+            await ShowPreferencesAsync();
+            return CommandResult.Success();
+        },
+    };
 
     /// <summary>打开首选项窗口；已打开时激活既有窗口而不重复创建。</summary>
     /// <returns>窗口关闭后完成的任务。</returns>
@@ -248,5 +273,12 @@ public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, I
         _itemHandle = null;
         _menuHandle?.Dispose();
         _menuHandle = null;
+    }
+
+    /// <summary>释放命令注册句柄；重复调用幂等。</summary>
+    private void UnregisterCommand()
+    {
+        _commandHandle?.Dispose();
+        _commandHandle = null;
     }
 }

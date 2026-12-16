@@ -9,6 +9,7 @@ using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
 using Cangming.Toolkit.Ordering;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Commands;
 using ImageLyre.Contracts.Diagnostics;
 using ImageLyre.Contracts.Governance;
 using ImageLyre.Contracts.Platform;
@@ -25,12 +26,13 @@ namespace ImageLyre.Feature.Plugins;
 /// <remarks>
 /// 平台能力与性能监控都是可选消费：治理面板必须在能力缺失时仍能显示受限状态，不能依赖它正在报告的能力；
 /// After 只表达「提供者存在时先启动」。插件清单、依赖树与诊断都来自宿主共享的只读 <see cref="IPluginGovernance"/>。
-/// 本 Feature 不执行任何写操作，也不引用任何 Module。
+/// 本 Feature 不执行任何写操作，也不引用任何 Module 工程，只按模块契约消费 <c>ICommandRegistry</c> 登记刷新命令。
 /// </remarks>
 [Plugin(id: "lyre.feature.plugins", name: "插件面板")]
 public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISupportUsingIoC
 {
     private static readonly ILogger s_logger = LogHub.For(typeof(PluginsFeature));
+    private const string CommandId = "lyre.plugins.refresh";
 
     private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> s_texts =
         new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal)
@@ -90,6 +92,7 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
     private PluginsPanel? _panel;
     private IDisposable? _menuHandle;
     private IDisposable? _itemHandle;
+    private IDisposable? _commandHandle;
     private bool _subscribed;
 
     /// <summary>创建一个只完成上下文装配的插件面板 Feature。</summary>
@@ -100,7 +103,12 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         UseContext(_context);
     }
 
-    /// <summary>声明运行页需要的平台与性能契约，以及平台能力的启动先后。</summary>
+    /// <summary>声明命令注册表为必需依赖，并保留平台与性能契约的可选依赖与启动先后。</summary>
+    /// <param name="modules">依赖声明构建器。</param>
+    /// <remarks>
+    /// 命令注册表用于登记 <c>lyre.plugins.refresh</c>，启动期即求值，因此声明 <c>Require</c> 与 <c>After</c>；
+    /// 平台能力与性能监控仍为可选消费，缺失时面板显示受限或不可用；两类声明都不保证停止期提供方的停止顺序。
+    /// </remarks>
     protected override void DeclareDependencies(IModuleDeclarationBuilder modules)
     {
         // 治理面板要在能力缺失时仍能显示受限状态，因此只能可选消费；After 仅在提供者存在时约束启动先后。
@@ -108,6 +116,8 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         modules.Optional<IPerformanceMonitor>();
         modules.After<IPlatformCapabilities>();
         modules.After<IPerformanceMonitor>();
+        modules.Require<ICommandRegistry>();
+        modules.After<ICommandRegistry>();
     }
 
     /// <summary>保存宿主 IoC 的延迟引用。</summary>
@@ -117,7 +127,11 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         return Task.FromResult<IPicoPlugin>(this);
     }
 
-    /// <summary>注册文案源、插件菜单并订阅治理与语言变化。</summary>
+    /// <summary>注册插件文案源、<c>lyre.plugins.refresh</c> 命令与插件菜单，并订阅治理与语言变化。</summary>
+    /// <remarks>
+    /// 注册顺序固定为“文案源 → 命令 → 菜单 → 菜单项”，随后订阅治理与语言变化；任一步抛异常时按逆序释放菜单句柄与命令句柄、
+    /// 退订已挂事件并继续抛出，文案源没有移除接口，其残留属于已知缺口。
+    /// </remarks>
     protected override Task<bool> OnStartAsync()
     {
         _governance = _context.Governance;
@@ -128,19 +142,15 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         {
             _platform = _context.Platform;
             _performance = _context.Performance;
+            _localization.AddSource(this);
+            _commandHandle = _context.Commands.Value.RegisterCommand(CreateCommandDescriptor());
             _menuHandle = _menus.RegisterMenu(new MenuDefinition("plugins", PluginsStringKeys.MenuPlugins, 50));
-            _itemHandle = _menus.RegisterItem(new MenuItemDefinition(
-                "plugins",
-                "refresh",
-                PluginsStringKeys.MenuRefresh,
-                0,
-                RefreshGovernanceAsync,
-                CommandId: "lyre.plugins.refresh"));
+            _itemHandle = _menus.RegisterItem(
+                new MenuItemDefinition("plugins", "refresh", PluginsStringKeys.MenuRefresh, CommandId));
 
             _governance.Changed += OnGovernanceChanged;
             _subscribed = true;
             _localization.LanguageChanged += OnLanguageChanged;
-            _localization.AddSource(this);
 
             s_logger.LogInformation("插件面板 Feature 已启动，插件菜单已注册。");
             return Task.FromResult(true);
@@ -149,22 +159,25 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         {
             Unsubscribe();
             UnregisterMenus();
+            UnregisterCommand();
             throw;
         }
     }
 
-    /// <summary>停止时撤销菜单并退订治理与语言事件。</summary>
+    /// <summary>停止时释放命令句柄、撤销菜单并退订治理与语言事件。</summary>
     protected override Task<bool> OnStopAsync()
     {
         Unsubscribe();
+        UnregisterCommand();
         UnregisterMenus();
         return base.OnStopAsync();
     }
 
-    /// <summary>释放时再次退订与撤销菜单。</summary>
+    /// <summary>释放时再次退订并释放命令与菜单句柄。</summary>
     protected override void OnDispose()
     {
         Unsubscribe();
+        UnregisterCommand();
         UnregisterMenus();
         base.OnDispose();
     }
@@ -237,6 +250,21 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         return false;
     }
 
+    /// <summary>构造 <c>lyre.plugins.refresh</c> 命令描述符。</summary>
+    /// <returns>命令描述符；执行体只调用治理刷新核心并返回成功结果。</returns>
+    private CommandDescriptor CreateCommandDescriptor() => new()
+    {
+        CommandId = CommandId,
+        DisplayName = "Refresh governance panel",
+        TitleKey = PluginsStringKeys.MenuRefresh,
+        Surfaces = CommandSurface.User,
+        ExecuteAsync = async (_, _) =>
+        {
+            await RefreshGovernanceAsync();
+            return CommandResult.Success();
+        },
+    };
+
     private Task RefreshGovernanceAsync()
     {
         _governance?.Refresh();
@@ -294,5 +322,12 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         _itemHandle = null;
         _menuHandle?.Dispose();
         _menuHandle = null;
+    }
+
+    /// <summary>释放命令注册句柄；重复调用幂等。</summary>
+    private void UnregisterCommand()
+    {
+        _commandHandle?.Dispose();
+        _commandHandle = null;
     }
 }

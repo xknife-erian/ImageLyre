@@ -25,8 +25,8 @@ namespace ImageLyre.Feature.About;
 /// <remarks>
 /// <para>
 /// 菜单由宿主级 <see cref="IMenuRegistry"/> 登记，壳按注册表渲染；Feature 不引用壳插件，也不创建菜单控件。
-/// 命令注册表经模块契约 <c>Require</c> 与 <c>After</c> 声明，菜单项与工具条按钮都经它执行同一命令，不在本 Feature
-/// 保留第二条开窗路径。注册动作只发生在 <see cref="OnStartAsync"/>，此时壳窗口尚未构造，因此注册项一定会出现在首帧菜单里。
+/// 命令注册表经模块契约 <c>Require</c> 与 <c>After</c> 声明；菜单项只声明 CommandId，由壳经它执行，工具条按钮也经它执行同一命令，
+/// 不在本 Feature 保留第二条开窗路径。注册动作只发生在 <see cref="OnStartAsync"/>，此时壳窗口尚未构造，因此注册项一定会出现在首帧菜单里。
 /// </para>
 /// <para>
 /// 生命周期：停止时释放命令注册句柄、撤销菜单与菜单项注册，并在 UI 线程关闭已打开的关于窗口；释放时只释放同一批
@@ -117,12 +117,12 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
         modules.After<ICommandRegistry>();
     }
 
-    /// <summary>向菜单注册表贡献「帮助」与「关于」，注册关于文案源与 <c>lyre.help.about</c> 命令；注册失败时回滚已登记资源。</summary>
+    /// <summary>注册关于文案源、<c>lyre.help.about</c> 命令与「帮助 → 关于」菜单；注册失败时按逆序回滚已登记资源。</summary>
     /// <returns>恒为 <see langword="true"/>。</returns>
     /// <remarks>
-    /// 注册顺序是“先菜单、后菜单项”，因为注册表拒绝向不存在的菜单挂项；注册项在壳窗口构造前完成，
-    /// 因此首帧菜单即可见。命令在菜单与文案源之后注册，菜单项与工具条按钮执行时经命令注册表进入同一命令；
-    /// 任一步抛异常时释放本次已登记的菜单句柄与命令句柄并继续抛出，文案源没有移除接口，其残留属于已知缺口。
+    /// 注册顺序固定为“文案源 → 命令 → 菜单 → 菜单项”：先让标题与描述键可解析，再登记命令，最后挂菜单项；
+    /// 菜单只能挂在已注册的顶层菜单上，因此顶层菜单先于菜单项登记。任一步抛异常时按逆序释放菜单句柄与命令句柄并继续抛出；
+    /// 文案源没有移除接口，其残留属于已知缺口。
     /// </remarks>
     protected override Task<bool> OnStartAsync()
     {
@@ -131,26 +131,19 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
 
         try
         {
-            _menuHandle = _menus.RegisterMenu(new MenuDefinition("help", AboutStringKeys.MenuHelp, 100));
-            _itemHandle = _menus.RegisterItem(
-                new MenuItemDefinition(
-                    "help",
-                    "about",
-                    AboutStringKeys.MenuAbout,
-                    0,
-                    ExecuteAboutCommandAsync,
-                    CommandId: CommandId,
-                    Gesture: "F1"));
             _localization.AddSource(this);
             _commandHandle = _context.Commands.Value.RegisterCommand(CreateCommandDescriptor());
+            _menuHandle = _menus.RegisterMenu(new MenuDefinition("help", AboutStringKeys.MenuHelp, 100));
+            _itemHandle = _menus.RegisterItem(
+                new MenuItemDefinition("help", "about", AboutStringKeys.MenuAbout, CommandId));
 
             s_logger.LogInformation("关于 Feature 已启动，帮助菜单已注册。");
             return Task.FromResult(true);
         }
         catch
         {
-            UnregisterCommand();
             UnregisterMenus();
+            UnregisterCommand();
             throw;
         }
     }
@@ -212,7 +205,7 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
         return false;
     }
 
-    /// <summary>经命令注册表执行 <c>lyre.help.about</c> 命令，供菜单项与工具条按钮共用。</summary>
+    /// <summary>经命令注册表执行 <c>lyre.help.about</c> 命令，供工具条按钮与后续入口共用；命令执行体直接开窗，不回调本方法。</summary>
     /// <returns>命令执行完成的任务。</returns>
     private async Task ExecuteAboutCommandAsync()
     {

@@ -31,17 +31,16 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         return (AboutWindow)field.GetValue(feature)!;
     }
 
-    private static AboutWindow OpenWindow(AboutFeature feature, MenuRegistry menus)
+    private static AboutWindow OpenWindow(AboutFeature feature, FakeCommandRegistry commands)
     {
-        MenuItemDefinition item = menus.GetItems("help").Single(entry => entry.Id == "about");
-        item.Invoke!().GetAwaiter().GetResult();
+        commands.ExecuteAsync(AboutCommandId).GetAwaiter().GetResult();
 
         return GetWindow(feature);
     }
 
     private static async Task<AboutFeature> CreateInjectedAsync(
         LocalizationService localization,
-        MenuRegistry menus,
+        IMenuRegistry menus,
         FakeCommandRegistry commands)
     {
         var feature = new AboutFeature();
@@ -75,14 +74,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         menus.Menus.Should().ContainSingle().Which.Should().Be(new MenuDefinition("help", AboutStringKeys.MenuHelp, 100));
 
         MenuItemDefinition item = menus.GetItems("help").Should().ContainSingle().Subject;
-        item.MenuId.Should().Be("help");
-        item.Id.Should().Be("about");
-        item.TitleKey.Should().Be(AboutStringKeys.MenuAbout);
-        item.Order.Should().Be(0);
-        item.Invoke.Should().NotBeNull();
-        item.CommandId.Should().Be(AboutCommandId);
-        item.Gesture.Should().Be("F1");
-        item.IsEnabled.Should().BeTrue();
+        item.Should().Be(new MenuItemDefinition("help", "about", AboutStringKeys.MenuAbout, AboutCommandId));
     }
 
     [Fact(DisplayName = "2.停止后帮助菜单与关于项一并撤销")]
@@ -157,15 +149,16 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         copyright.Should().Be("© 2022-2026 稀布老咖。保留所有权利。");
     }
 
-    [Fact(DisplayName = "6.启动中菜单项注册失败时回滚已注册的帮助菜单且不注册命令")]
+    [Fact(DisplayName = "6.启动中菜单项注册失败时逆序清理已注册菜单与命令并保留文案源")]
     public async Task Test006()
     {
         // Arrange
         var localization = new LocalizationService();
-        var menus = new MenuRegistry();
-        menus.RegisterMenu(new MenuDefinition("blocker", "blocker.menu", 0));
-        menus.RegisterItem(new MenuItemDefinition(
-            "blocker", "blocker.about", "blocker.about", 0, CommandId: AboutCommandId));
+        var innerMenus = new MenuRegistry();
+        var menus = new FakeMenuRegistry(innerMenus)
+        {
+            RegisterItemException = new InvalidOperationException("菜单项注册失败。"),
+        };
         var commands = new FakeCommandRegistry();
         AboutFeature feature = await CreateInjectedAsync(localization, menus, commands);
 
@@ -174,11 +167,13 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         var failure = await start.Should().ThrowAsync<InvalidOperationException>();
 
         // Assert
-        failure.Which.Message.Should().Contain(AboutCommandId);
-        menus.Menus.Select(menu => menu.Id).Should().Equal("blocker");
+        failure.Which.Message.Should().Contain("菜单项注册失败");
+        menus.Calls.Should().Equal("menu:help", "item:about");
+        menus.Menus.Should().BeEmpty();
         menus.GetItems("help").Should().BeEmpty();
-        commands.RegisterCalls.Should().BeEmpty("菜单项注册失败发生在命令注册之前");
+        commands.RegisterCalls.Should().ContainSingle().Which.CommandId.Should().Be(AboutCommandId);
         commands.ActiveCommands.Should().BeEmpty();
+        localization.Get(AboutStringKeys.MenuAbout).Should().Be("关于", "文案源没有移除接口，启动失败后的残留属于既有缺口");
     }
 
     [Fact(DisplayName = "7.OnStop 在 UI 线程关闭已打开的关于窗口")]
@@ -187,8 +182,8 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         await RunOnHeadlessUiAsync(() =>
         {
             // Arrange
-            (AboutFeature feature, MenuRegistry menus, FakeCommandRegistry _) = CreateStartedAsync().GetAwaiter().GetResult();
-            AboutWindow window = OpenWindow(feature, menus);
+            (AboutFeature feature, MenuRegistry _, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
+            AboutWindow window = OpenWindow(feature, commands);
             window.IsVisible.Should().BeTrue();
 
             // Act
@@ -209,8 +204,8 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         await RunOnHeadlessUiAsync(() =>
         {
             // Arrange
-            (AboutFeature feature, MenuRegistry menus, FakeCommandRegistry _) = CreateStartedAsync().GetAwaiter().GetResult();
-            AboutWindow window = OpenWindow(feature, menus);
+            (AboutFeature feature, MenuRegistry _, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
+            AboutWindow window = OpenWindow(feature, commands);
             bool stopped = false;
             Exception? stopError = null;
 
@@ -253,8 +248,8 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         await RunOnHeadlessUiAsync(() =>
         {
             // Arrange
-            (AboutFeature feature, MenuRegistry menus, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
-            AboutWindow window = OpenWindow(feature, menus);
+            (AboutFeature feature, MenuRegistry _, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
+            AboutWindow window = OpenWindow(feature, commands);
             Exception? disposeError = null;
 
             // Act
@@ -347,7 +342,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         });
     }
 
-    [Fact(DisplayName = "13.菜单项点击经命令注册表执行并打开关于窗口")]
+    [Fact(DisplayName = "13.菜单项只声明 CommandId，执行该 CommandId 经命令注册表打开关于窗口")]
     public async Task Test013()
     {
         await RunOnHeadlessUiAsync(() =>
@@ -355,9 +350,10 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
             // Arrange
             (AboutFeature feature, MenuRegistry menus, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
             MenuItemDefinition item = menus.GetItems("help").Single(entry => entry.Id == "about");
+            item.CommandId.Should().Be(AboutCommandId);
 
             // Act
-            item.Invoke!().GetAwaiter().GetResult();
+            commands.ExecuteAsync(item.CommandId).GetAwaiter().GetResult();
 
             // Assert
             commands.ExecuteCalls.Should().ContainSingle()
@@ -422,7 +418,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         });
     }
 
-    [Fact(DisplayName = "16.命令注册失败时回滚帮助菜单且不留下孤儿命令")]
+    [Fact(DisplayName = "16.命令注册失败时不留下菜单与孤儿命令，文案源残留")]
     public async Task Test016()
     {
         // Arrange
@@ -444,6 +440,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         menus.GetItems("help").Should().BeEmpty();
         commands.RegisterCalls.Should().ContainSingle().Which.CommandId.Should().Be(AboutCommandId);
         commands.ActiveCommands.Should().BeEmpty();
+        localization.Get(AboutStringKeys.MenuAbout).Should().Be("关于", "文案源没有移除接口，启动失败后的残留属于既有缺口");
     }
 
     [Fact(DisplayName = "17.停止与释放后命令句柄释放幂等且不重复注册")]

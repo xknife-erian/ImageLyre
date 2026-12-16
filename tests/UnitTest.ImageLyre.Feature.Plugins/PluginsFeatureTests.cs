@@ -5,6 +5,7 @@ using Cangming.PicoPlugins.Core.Features;
 using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
 using FluentAssertions;
+using ImageLyre.Contracts.Commands;
 using ImageLyre.Contracts.Diagnostics;
 using ImageLyre.Contracts.Governance;
 using ImageLyre.Contracts.Platform;
@@ -20,10 +21,12 @@ using Xunit;
 
 namespace UnitTest.ImageLyre.Feature.Plugins;
 
-/// <summary>守住插件治理面板的依赖声明、菜单/订阅生命周期、附件访问器与刷新异常口径。</summary>
+/// <summary>守住插件治理面板的依赖声明、菜单/命令/订阅生命周期、附件访问器与刷新异常口径。</summary>
 public sealed class PluginsFeatureTests : HeadlessUiTestBase
 {
-    private static (PluginsFeature Feature, FakeGovernance Governance, MenuRegistry Menus, LocalizationService Localization)
+    private const string RefreshCommandId = "lyre.plugins.refresh";
+
+    private static (PluginsFeature Feature, FakeGovernance Governance, MenuRegistry Menus, LocalizationService Localization, FakeCommandRegistry Commands)
         CreateStarted(
             CountingModuleBuilder<IPlatformCapabilities>? platform = null,
             CountingModuleBuilder<IPerformanceMonitor>? performance = null)
@@ -31,10 +34,12 @@ public sealed class PluginsFeatureTests : HeadlessUiTestBase
         var localization = new LocalizationService();
         var menus = new MenuRegistry();
         var governance = new FakeGovernance();
+        var commands = new FakeCommandRegistry();
         var modules = new TestModulesManager
         {
             PlatformBuilder = platform,
             PerformanceBuilder = performance,
+            Commands = commands,
         };
         var feature = new PluginsFeature();
 
@@ -45,7 +50,7 @@ public sealed class PluginsFeatureTests : HeadlessUiTestBase
             .GetAwaiter().GetResult();
         feature.StartServiceAsync().GetAwaiter().GetResult().Should().BeTrue();
 
-        return (feature, governance, menus, localization);
+        return (feature, governance, menus, localization, commands);
     }
 
     private static PluginsPanel GetPanel(PluginsFeature feature) =>
@@ -75,9 +80,12 @@ public sealed class PluginsFeatureTests : HeadlessUiTestBase
     public async Task Test002()
     {
         // Arrange
-        (PluginsFeature feature, FakeGovernance governance, MenuRegistry menus, LocalizationService _) =
+        (PluginsFeature feature, FakeGovernance governance, MenuRegistry menus, LocalizationService _, FakeCommandRegistry commands) =
             CreateStarted();
-        menus.Menus.Select(menu => menu.Id).Should().Equal("plugins");
+        menus.Menus.Should().ContainSingle()
+            .Which.Should().Be(new MenuDefinition("plugins", PluginsStringKeys.MenuPlugins, 50));
+        MenuItemDefinition item = menus.GetItems("plugins").Should().ContainSingle().Subject;
+        item.Should().Be(new MenuItemDefinition("plugins", "refresh", PluginsStringKeys.MenuRefresh, RefreshCommandId));
         governance.ChangedSubscriberCount.Should().Be(1);
 
         // Act
@@ -88,38 +96,45 @@ public sealed class PluginsFeatureTests : HeadlessUiTestBase
         menus.Menus.Should().BeEmpty();
         menus.GetItems("plugins").Should().BeEmpty();
         governance.ChangedSubscriberCount.Should().Be(0);
+        commands.ActiveCommands.Should().BeEmpty();
 
         feature.Dispose();
     }
 
-    [Fact(DisplayName = "3.OnStart 注册菜单失败时回滚已注册的插件菜单与订阅")]
+    [Fact(DisplayName = "3.OnStart 菜单项注册失败时逆序清理已注册菜单、命令与订阅并保留文案源")]
     public async Task Test003()
     {
         // Arrange
         var localization = new LocalizationService();
-        var menus = new MenuRegistry();
+        var innerMenus = new MenuRegistry();
+        var menus = new FakeMenuRegistry(innerMenus)
+        {
+            RegisterItemException = new InvalidOperationException("菜单项注册失败。"),
+        };
         var governance = new FakeGovernance();
-        menus.RegisterMenu(new MenuDefinition("blocker", "blocker.menu", 0));
-        menus.RegisterItem(new MenuItemDefinition(
-            "blocker", "blocker.refresh", "blocker.refresh", 0, CommandId: "lyre.plugins.refresh"));
+        var commands = new FakeCommandRegistry();
         var feature = new PluginsFeature();
         await ((ISupportUsingIoC)feature).InjectAsync(new Lazy<IIoCManager>(
             new FakeIoC(localization, menus, governance)));
         await ((ISupportUsingModule)feature).InjectAsync(
-            new Lazy<IModulesManager>(() => new TestModulesManager()));
+            new Lazy<IModulesManager>(() => new TestModulesManager { Commands = commands }));
 
         // Act
         Func<Task> start = () => feature.StartServiceAsync();
         var failure = await start.Should().ThrowAsync<InvalidOperationException>();
 
         // Assert
-        failure.Which.Message.Should().Contain("lyre.plugins.refresh");
-        menus.Menus.Select(menu => menu.Id).Should().Equal("blocker");
+        failure.Which.Message.Should().Contain("菜单项注册失败");
+        menus.Calls.Should().Equal("menu:plugins", "item:refresh");
+        menus.Menus.Should().BeEmpty();
         menus.GetItems("plugins").Should().BeEmpty();
+        commands.RegisterCalls.Should().ContainSingle().Which.CommandId.Should().Be(RefreshCommandId);
+        commands.ActiveCommands.Should().BeEmpty();
         governance.ChangedSubscriberCount.Should().Be(0);
+        localization.Get(PluginsStringKeys.MenuRefresh).Should().Be("刷新治理面板", "文案源没有移除接口，启动失败后的残留属于既有缺口");
     }
 
-    [Fact(DisplayName = "4.声明平台与性能为可选依赖，并声明两者均在启动前")]
+    [Fact(DisplayName = "4.声明平台与性能为可选依赖、命令注册表为必需依赖，并声明均在启动前")]
     public void Test004()
     {
         // Arrange
@@ -134,11 +149,12 @@ public sealed class PluginsFeatureTests : HeadlessUiTestBase
         {
             new ModuleDependency(typeof(IPlatformCapabilities), false),
             new ModuleDependency(typeof(IPerformanceMonitor), false),
+            new ModuleDependency(typeof(ICommandRegistry), true),
         });
-        order.Should().Equal(new[] { typeof(IPlatformCapabilities), typeof(IPerformanceMonitor) });
+        order.Should().Equal(new[] { typeof(IPlatformCapabilities), typeof(IPerformanceMonitor), typeof(ICommandRegistry) });
     }
 
-    [Fact(DisplayName = "5.上下文 Platform 与 Performance 均以 Lazy 暴露")]
+    [Fact(DisplayName = "5.上下文 Platform、Performance 与 Commands 均以 Lazy 暴露")]
     public void Test005()
     {
         // Arrange
@@ -148,10 +164,14 @@ public sealed class PluginsFeatureTests : HeadlessUiTestBase
         Type performanceType = typeof(PluginsFeatureContext)
             .GetProperty(nameof(PluginsFeatureContext.Performance))!
             .PropertyType;
+        Type commandsType = typeof(PluginsFeatureContext)
+            .GetProperty(nameof(PluginsFeatureContext.Commands))!
+            .PropertyType;
 
         // Act & Assert
         platformType.Should().Be(typeof(Lazy<IPlatformCapabilities>));
         performanceType.Should().Be(typeof(Lazy<IPerformanceMonitor>));
+        commandsType.Should().Be(typeof(Lazy<ICommandRegistry>));
     }
 
     [Fact(DisplayName = "6.RegisterAttachments 不捕获 context，附着时不求值可选契约，显式刷新才读取")]
@@ -162,7 +182,7 @@ public sealed class PluginsFeatureTests : HeadlessUiTestBase
             // Arrange
             var platform = new CountingModuleBuilder<IPlatformCapabilities>(() => new FakePlatformCapabilities());
             var performance = new CountingModuleBuilder<IPerformanceMonitor>(() => new FakePerformanceMonitor());
-            (PluginsFeature feature, FakeGovernance _, MenuRegistry _, LocalizationService _) =
+            (PluginsFeature feature, FakeGovernance _, MenuRegistry _, LocalizationService _, FakeCommandRegistry _) =
                 CreateStarted(platform, performance);
             platform.ValueAccessCount.Should().Be(0);
             performance.ValueAccessCount.Should().Be(0);
@@ -231,5 +251,91 @@ public sealed class PluginsFeatureTests : HeadlessUiTestBase
             // Assert
             refresh.Should().NotThrow();
         });
+    }
+
+    [Fact(DisplayName = "9.启动注册 lyre.plugins.refresh 命令，描述符为 User 面且标题键使用现有刷新键")]
+    public async Task Test009()
+    {
+        // Arrange & Act
+        (PluginsFeature _, FakeGovernance _, MenuRegistry _, LocalizationService _, FakeCommandRegistry commands) =
+            CreateStarted();
+        CommandDescriptor descriptor = commands.ActiveCommands.Should().ContainSingle().Subject;
+
+        // Assert
+        descriptor.CommandId.Should().Be(RefreshCommandId);
+        descriptor.Surfaces.Should().Be(CommandSurface.User);
+        descriptor.TitleKey.Should().Be(PluginsStringKeys.MenuRefresh);
+        descriptor.DisplayName.Should().Be("Refresh governance panel");
+        descriptor.DefaultShortcut.Should().BeNull();
+    }
+
+    [Fact(DisplayName = "10.经命令注册表执行 lyre.plugins.refresh 触发一次治理刷新")]
+    public async Task Test010()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (PluginsFeature feature, FakeGovernance governance, MenuRegistry _, LocalizationService _, FakeCommandRegistry commands) =
+                CreateStarted();
+            int refreshesBefore = governance.RefreshCount;
+
+            // Act
+            CommandResult result = commands.ExecuteAsync(RefreshCommandId).GetAwaiter().GetResult();
+
+            // Assert
+            result.IsSuccess.Should().BeTrue();
+            governance.RefreshCount.Should().Be(refreshesBefore + 1);
+            commands.ExecuteCalls.Should().ContainSingle().Which.CommandId.Should().Be(RefreshCommandId);
+
+            feature.Dispose();
+        });
+    }
+
+    [Fact(DisplayName = "11.命令注册失败时不留下菜单与订阅，文案源残留")]
+    public async Task Test011()
+    {
+        // Arrange
+        var localization = new LocalizationService();
+        var menus = new MenuRegistry();
+        var governance = new FakeGovernance();
+        var commands = new FakeCommandRegistry
+        {
+            RegisterException = new InvalidOperationException("命令注册失败。"),
+        };
+        var feature = new PluginsFeature();
+        await ((ISupportUsingIoC)feature).InjectAsync(new Lazy<IIoCManager>(
+            new FakeIoC(localization, menus, governance)));
+        await ((ISupportUsingModule)feature).InjectAsync(
+            new Lazy<IModulesManager>(() => new TestModulesManager { Commands = commands }));
+
+        // Act
+        Func<Task> start = () => feature.StartServiceAsync();
+        var failure = await start.Should().ThrowAsync<InvalidOperationException>();
+
+        // Assert
+        failure.Which.Message.Should().Contain("命令注册失败");
+        menus.Menus.Should().BeEmpty();
+        menus.GetItems("plugins").Should().BeEmpty();
+        governance.ChangedSubscriberCount.Should().Be(0);
+        commands.RegisterCalls.Should().ContainSingle().Which.CommandId.Should().Be(RefreshCommandId);
+        commands.ActiveCommands.Should().BeEmpty();
+        localization.Get(PluginsStringKeys.MenuRefresh).Should().Be("刷新治理面板", "文案源没有移除接口，启动失败后的残留属于既有缺口");
+    }
+
+    [Fact(DisplayName = "12.OnDispose 释放命令与菜单句柄并退订治理事件")]
+    public void Test012()
+    {
+        // Arrange
+        (PluginsFeature feature, FakeGovernance governance, MenuRegistry menus, LocalizationService _, FakeCommandRegistry commands) =
+            CreateStarted();
+
+        // Act
+        feature.Dispose();
+
+        // Assert
+        commands.ActiveCommands.Should().BeEmpty("OnDispose 必须释放命令句柄");
+        menus.Menus.Should().BeEmpty("OnDispose 必须撤销菜单注册");
+        menus.GetItems("plugins").Should().BeEmpty();
+        governance.ChangedSubscriberCount.Should().Be(0);
     }
 }

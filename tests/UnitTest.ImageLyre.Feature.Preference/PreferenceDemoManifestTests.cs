@@ -1,4 +1,5 @@
 using Cangming.PicoPlugins.Core;
+using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
 using FluentAssertions;
 using ImageLyre.Contracts.Preferences;
@@ -102,8 +103,12 @@ public sealed class PreferenceDemoManifestTests
         // Arrange
         var localization = new LocalizationService();
         var menus = new MenuRegistry();
+        var service = new FakePreferencesService();
+        var commands = new FakeCommandRegistry();
         var feature = new PreferenceFeature(demoEnabled: true);
         await ((ISupportUsingIoC)feature).InjectAsync(new Lazy<IIoCManager>(new FakeIoC(localization, menus)));
+        await ((ISupportUsingModule)feature).InjectAsync(
+            new Lazy<IModulesManager>(() => new FakeModulesManager(service, commands)));
 
         // Act
         await feature.StartServiceAsync();
@@ -113,5 +118,6 @@ public sealed class PreferenceDemoManifestTests
         // Assert
         started.Should().BeTrue();
         menus.GetItems("tools").Should().BeEmpty();
+        commands.ActiveCommands.Should().BeEmpty();
     }
 }
