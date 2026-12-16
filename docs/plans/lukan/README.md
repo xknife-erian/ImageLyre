@@ -18,6 +18,7 @@
 | `PLAN-0009-插件形态统一.md` | 已完成 | 2026-12-15 | 全面审计 Feature/Module，统一各自形态与生命周期/context/依赖通道，完全脱耦 | 该计划 §8 | T01–T08 收口；15 套 391 项；verify-plugins 债务 0；缺口归 G3/v2 |
 | `PLAN-0010-命令注册表与动作条件实施.md` | 已完成（带登记缺口） | 2026-12-16 | ICommandRegistry + 动作条件：基础 Contracts、ActionConditions/Commands 两个模块、About 最小真实消费者、收口验证 | 该计划 §9 | 承接 PLAN-0008 0.18；T01–T05 完成；ILocalizationService 无 RemoveSource 的本地化源回滚登记缺口；G-QUIESCE 与 T02b/键表等按范围保留 |
 | `PLAN-0011-键表与快捷键系统实施.md` | 已完成（带登记缺口） | 2026-12-16 | DESIGN-0007 1.1 的 T03 core：键表与分发契约、Keybindings/KeybindingDispatch 模块、Shell 输入适配与收口 | 该计划 §9 | T01–T05 完成；19 套 797 项、6 份 QA/smoke 通过；T03b ImageJ 全量映射、T02b 菜单/反馈、IME 与输入平台限制、G-QUIESCE、编辑器/集合/导入导出按范围保留；PLAN-0008 由作者管理 |
+| `PLAN-0012-菜单与入口CommandId迁移实施.md` | 正在实施 | — | DESIGN-0008 1.0 与 PLAN-0008 0.24 T02b 菜单主链：TryGet/命令展示、菜单契约与唯一性、Feature 命令注册、Shell 菜单执行与刷新 | 本计划 §6 | T02b-T 工具栏命令化、T02b-P 命令面板/搜索、T02b-S 三态模板明确不包含 |
 
 `PLAN-0005` 已完成（2026-12-10），`PLAN-0003` 已完成（2026-12-11，带登记缺口）；`PLAN-0006` 已完成（2026-12-11，带剩余缺口）；`PLAN-0007` 已完成（2026-12-15，带登记缺口）；`PLAN-0009` 已完成（2026-12-15）；当前活跃：`PLAN-0008-cangming契约引入.md` 0.24 正在实施（T03 core 已由 PLAN-0011 完成；T02b 菜单主链可开始，T02b-T/T02b-P/T02b-S 另列；T03b 待做）；`PLAN-0010-命令注册表与动作条件实施.md` 1.2 已完成（带登记缺口，2026-12-16）；`PLAN-0011-键表与快捷键系统实施.md` 1.2 已完成（带登记缺口，2026-12-16）。主题线 `DESIGN-0003` 1.5 现行，本期不做第二套主题与用户主题目录。
 
