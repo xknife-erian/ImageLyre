@@ -77,6 +77,19 @@ public sealed record CommandDescriptor
     /// </remarks>
     public KeyCombination? DefaultShortcut { get; init; }
 
+    /// <summary>默认快捷键声明的绑定范围，默认 <see cref="KeybindingScope.Global"/>。</summary>
+    /// <remarks>
+    /// <para>
+    /// 该字段与 <see cref="DefaultShortcut"/> 一样只是键表数据，注册表只保存、不解释、不做冲突检测；工具/面板命令可声明
+    /// <see cref="KeybindingScope.Canvas"/> 或 <see cref="KeybindingScope.Panel"/>，但不因声明自动注册快捷键。
+    /// </para>
+    /// <para>
+    /// 键表把默认键装入命令声明的范围，用户覆盖沿用同一范围；该字段是 <c>DESIGN-0006</c> 1.2 承接 <c>DESIGN-0007</c> 的增量契约，
+    /// 键表行为与冲突规则以 <c>DESIGN-0007</c> 为准。
+    /// </para>
+    /// </remarks>
+    public KeybindingScope DefaultShortcutScope { get; init; } = KeybindingScope.Global;
+
     /// <summary>决定命令可用性的布尔条件表达式；为 <see langword="null"/> 时表示不附加条件。</summary>
     /// <remarks>
     /// <para>
