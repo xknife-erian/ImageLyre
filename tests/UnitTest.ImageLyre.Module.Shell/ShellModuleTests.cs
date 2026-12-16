@@ -1,7 +1,9 @@
 using Cangming.PicoPlugins.Core;
+using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Exceptions;
 using FluentAssertions;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Commands;
 using ImageLyre.Localization;
 using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Menus;
@@ -32,7 +34,9 @@ public sealed class ShellModuleTests
         // Arrange
         var localization = new LocalizationService();
         var menus = new MenuRegistry();
+        var commands = new FakeCommandRegistry();
         var module = new ShellModule();
+        await module.InjectAsync(new Lazy<IModulesManager>(() => new ShellTestModulesManager(commands: commands)));
         await module.InjectAsync(new Lazy<IIoCManager>(() => new TestIoC(localization, menus)));
 
         // Act
@@ -53,6 +57,9 @@ public sealed class ShellModuleTests
         secondStop.Should().BeTrue();
         menus.Menus.Should().BeEmpty();
         menus.GetItems("view").Should().BeEmpty();
+        commands.GetCommand("lyre.theme.light").Should().BeNull();
+        commands.GetCommand("lyre.theme.dark").Should().BeNull();
+        commands.GetCommand("lyre.theme.system").Should().BeNull();
     }
 
     [Fact(DisplayName = "3.OnDispose 释放启动时已注册的菜单句柄")]
@@ -61,7 +68,9 @@ public sealed class ShellModuleTests
         // Arrange
         var localization = new LocalizationService();
         var menus = new MenuRegistry();
+        var commands = new FakeCommandRegistry();
         var module = new ShellModule();
+        await module.InjectAsync(new Lazy<IModulesManager>(() => new ShellTestModulesManager(commands: commands)));
         await module.InjectAsync(new Lazy<IIoCManager>(() => new TestIoC(localization, menus)));
         (await module.StartServiceAsync()).Should().BeTrue();
 
@@ -71,18 +80,27 @@ public sealed class ShellModuleTests
         // Assert
         menus.Menus.Should().BeEmpty();
         menus.GetItems("view").Should().BeEmpty();
+        commands.GetCommand("lyre.theme.light").Should().BeNull();
     }
 
     [Fact(DisplayName = "4.主题项注册失败时回滚已注册的视图菜单与菜单项")]
     public async Task Test004()
     {
-        // Arrange：阻塞菜单已占用 dark 主题项的命令 Id，OnStart 注册到第二项时必然失败。
+        // Arrange：命令注册表已占用 dark 主题命令，OnStart 注册到第二条命令时必然失败。
         var localization = new LocalizationService();
         var menus = new MenuRegistry();
+        var commands = new FakeCommandRegistry();
         menus.RegisterMenu(new MenuDefinition("blocker", "blocker.menu", 0));
-        menus.RegisterItem(new MenuItemDefinition(
-            "blocker", "blocker.dark", "blocker.dark", 0, CommandId: "lyre.theme.dark"));
+        commands.Seed(new CommandDescriptor
+        {
+            CommandId = "lyre.theme.dark",
+            DisplayName = "Dark",
+            TitleKey = "lyre.shell.menu.theme.dark",
+            Surfaces = CommandSurface.User,
+            ExecuteAsync = (_, _) => Task.FromResult(CommandResult.Success()),
+        });
         var module = new ShellModule();
+        await module.InjectAsync(new Lazy<IModulesManager>(() => new ShellTestModulesManager(commands: commands)));
         await module.InjectAsync(new Lazy<IIoCManager>(() => new TestIoC(localization, menus)));
 
         // Act
@@ -93,6 +111,8 @@ public sealed class ShellModuleTests
         failure.Which.Message.Should().Contain("lyre.theme.dark");
         menus.Menus.Select(menu => menu.Id).Should().Equal("blocker");
         menus.GetItems("view").Should().BeEmpty();
+        commands.GetCommand("lyre.theme.light").Should().BeNull();
+        commands.GetCommand("lyre.theme.dark").Should().NotBeNull();
         (await module.StopServiceAsync()).Should().BeTrue();
     }
 

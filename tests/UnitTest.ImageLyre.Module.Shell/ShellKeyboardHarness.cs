@@ -1,10 +1,7 @@
-using System.Collections.Immutable;
 using Cangming.PicoPlugins;
 using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
-using Cangming.PicoPlugins.Core.Modules;
 using ImageLyre.Contracts;
-using ImageLyre.Contracts.Commands;
 using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Localization;
 using ImageLyre.Shell.Contracts;
@@ -14,17 +11,28 @@ using ImageLyre.Shell.Menus;
 
 namespace ImageLyre.Module.Shell.Tests;
 
-/// <summary>按宿主取壳顺序装配真实 <see cref="ShellWindow"/>，并可注入可选的快捷键分发器提供者。</summary>
+/// <summary>按宿主取壳顺序装配真实 <see cref="ShellWindow"/>，并提供命令注册表与可选的键表、快捷键分发器替身。</summary>
 internal sealed class ShellKeyboardHarness : IDisposable
 {
     private readonly ShellModule _module;
     private bool _disposed;
 
-    private ShellKeyboardHarness(ShellModule module, ShellWindow window, SlotManager slots)
+    private ShellKeyboardHarness(
+        ShellModule module,
+        ShellWindow window,
+        SlotManager slots,
+        LocalizationService localization,
+        MenuRegistry menus,
+        FakeCommandRegistry commands,
+        FakeKeybindingService? keybindings)
     {
         _module = module;
         Window = window;
         Slots = slots;
+        Localization = localization;
+        Menus = menus;
+        Commands = commands;
+        Keybindings = keybindings;
     }
 
     /// <summary>真实壳窗口。</summary>
@@ -33,16 +41,37 @@ internal sealed class ShellKeyboardHarness : IDisposable
     /// <summary>本次会话的槽位管理器。</summary>
     public SlotManager Slots { get; }
 
+    /// <summary>本次会话的本地化服务。</summary>
+    public LocalizationService Localization { get; }
+
+    /// <summary>本次会话的菜单注册表。</summary>
+    public MenuRegistry Menus { get; }
+
+    /// <summary>本次会话的命令注册表替身。</summary>
+    public FakeCommandRegistry Commands { get; }
+
+    /// <summary>本次会话的可选键表服务替身；为 <see langword="null"/> 表示提供者缺席。</summary>
+    public FakeKeybindingService? Keybindings { get; }
+
     /// <summary>装配并返回壳窗口；必须在 Avalonia UI 线程执行。</summary>
     /// <param name="dispatcher">可选快捷键分发器；为 <see langword="null"/> 时模块管理器视为提供者缺席。</param>
+    /// <param name="commands">可选命令注册表；为 <see langword="null"/> 时创建空的命令注册表替身。</param>
+    /// <param name="keybindings">可选键表服务；为 <see langword="null"/> 时模块管理器视为提供者缺席。</param>
     /// <returns>已贡献槽位的壳窗口。</returns>
-    public static ShellKeyboardHarness Create(IKeyboardShortcutDispatcher? dispatcher = null)
+    public static ShellKeyboardHarness Create(
+        IKeyboardShortcutDispatcher? dispatcher = null,
+        FakeCommandRegistry? commands = null,
+        FakeKeybindingService? keybindings = null)
     {
         var localization = new LocalizationService();
         var menus = new MenuRegistry();
         var ioc = new TestIoC(localization, menus);
         var slots = new SlotManager();
-        var modules = new TestModulesManager(dispatcher);
+        FakeCommandRegistry commandRegistry = commands ?? new FakeCommandRegistry();
+        var modules = new ShellTestModulesManager(
+            commands: commandRegistry,
+            dispatcher: dispatcher,
+            keybindings: keybindings);
         var module = new ShellModule();
 
         module.InjectAsync(new Lazy<IModulesManager>(() => modules)).GetAwaiter().GetResult();
@@ -52,7 +81,7 @@ internal sealed class ShellKeyboardHarness : IDisposable
         module.InjectAsync(new Lazy<ISlotManager>(() => slots)).GetAwaiter().GetResult();
 
         var window = (ShellWindow)module.Build().Value;
-        return new ShellKeyboardHarness(module, window, slots);
+        return new ShellKeyboardHarness(module, window, slots, localization, menus, commandRegistry, keybindings);
     }
 
     /// <summary>停止壳模块；用于验证窗口随停止路径退订键盘事件。</summary>
@@ -87,24 +116,6 @@ internal sealed class ShellKeyboardHarness : IDisposable
         public TService? ResolveKeyed<TService>(object serviceKey) where TService : notnull => default;
     }
 
-    private sealed class TestModulesManager(IKeyboardShortcutDispatcher? dispatcher) : IModulesManager
-    {
-        public IImmutableList<(PluginInfo Info, IPicoPlugin Plugin)> Modules { get; } =
-            ImmutableList<(PluginInfo Info, IPicoPlugin Plugin)>.Empty;
-
-        public bool IsAllModulesStarted => true;
-
-        public IModuleBuilder<TContract>? FindModuleBuilder<TContract>() where TContract : class =>
-            dispatcher is not null && typeof(TContract) == typeof(IKeyboardShortcutDispatcher)
-                ? (IModuleBuilder<TContract>)(object)new DispatcherModuleBuilder(dispatcher)
-                : null;
-    }
-
-    private sealed class DispatcherModuleBuilder(IKeyboardShortcutDispatcher dispatcher)
-        : IModuleBuilder<IKeyboardShortcutDispatcher>
-    {
-        public Lazy<IKeyboardShortcutDispatcher> Build(params object[] args) => new(() => dispatcher);
-    }
 }
 
 /// <summary>记录解析与执行调用、可配置返回值或异常的分发器替身。</summary>

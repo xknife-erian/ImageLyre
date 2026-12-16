@@ -88,7 +88,8 @@ internal sealed class ShellWindowHarness : IDisposable
         var menus = new MenuRegistry();
         var ioc = new TestIoC(localization, menus);
         var slots = new SlotManager();
-        var modules = new TestModulesManager(habits);
+        var commands = new TestCommandRegistry();
+        var modules = new TestModulesManager(commands, habits);
         var module = new ShellModule();
 
         module.InjectAsync(new Lazy<IModulesManager>(() => modules)).GetAwaiter().GetResult();
@@ -133,25 +134,6 @@ internal sealed class ShellWindowHarness : IDisposable
         public TService? Resolve<TService>() where TService : notnull => (TService?)Resolve(typeof(TService));
 
         public TService? ResolveKeyed<TService>(object serviceKey) where TService : notnull => default;
-    }
-
-    /// <summary>只提供 <see cref="IHabitService"/> 的可选模块管理器桩，其余契约一律视为缺席。</summary>
-    private sealed class TestModulesManager(IHabitService? habits) : IModulesManager
-    {
-        public IImmutableList<(PluginInfo Info, IPicoPlugin Plugin)> Modules { get; } =
-            ImmutableList<(PluginInfo Info, IPicoPlugin Plugin)>.Empty;
-
-        public bool IsAllModulesStarted => true;
-
-        public IModuleBuilder<T>? FindModuleBuilder<T>() where T : class =>
-            habits is not null && typeof(T) == typeof(IHabitService)
-                ? (IModuleBuilder<T>)(object)new HabitModuleBuilder(habits)
-                : null;
-    }
-
-    private sealed class HabitModuleBuilder(IHabitService habits) : IModuleBuilder<IHabitService>
-    {
-        public Lazy<IHabitService> Build(params object[] args) => new(() => habits);
     }
 
     private sealed record ShellModuleParts(

@@ -10,6 +10,7 @@ using Xunit;
 namespace ImageLyre.Module.Shell.Tests;
 
 /// <summary>真实 <see cref="ShellWindow"/> 的按键挂接、事件处理、上下文与释放路径 headless 测试。</summary>
+[Collection("HeadlessUi")]
 public sealed class ShellWindowKeyboardShortcutTests : ShellHeadlessUiTestBase
 {
     [Fact(DisplayName = "1.分发器提供者缺席时窗口不挂接键盘事件处理器，F1 不被消费")]

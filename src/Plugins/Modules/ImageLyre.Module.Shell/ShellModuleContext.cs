@@ -3,6 +3,7 @@ using Cangming.PicoPlugins.Core.Features;
 using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Commands;
 using ImageLyre.Contracts.Habits;
 using ImageLyre.Shell.Contracts.Keybinding;
 using ImageLyre.Shell.Contracts.Theming;
@@ -13,9 +14,9 @@ namespace ImageLyre.Module.Shell;
 /// <summary>壳插件自己的上下文：保存槽位管理器与 IoC 访问器的延迟引用，并给出取用入口。</summary>
 /// <remarks>
 /// <para>
-/// 依赖声明集中在 <c>ShellModule.DeclareDependencies</c>，本类只提供取用入口；壳不消费任何模块契约，
-/// 槽位管理器走 <see cref="ISupportSlotManager"/> 注入，本地化服务走 <see cref="ISupportUsingIoC"/> 注入，
-/// 两者都不写进依赖声明，也不经 <c>Use&lt;T&gt;()</c> 取用。上下文与模块一一对应，不共用实例，也不外传。
+/// 依赖声明集中在 <c>ShellModule.DeclareDependencies</c>，本类只提供取用入口；壳必需消费 <see cref="ICommandRegistry"/>，
+/// 可选消费习惯服务、快捷键分发器与键表服务；槽位管理器走 <see cref="ISupportSlotManager"/> 注入，本地化、菜单与主题服务走
+/// <see cref="ISupportUsingIoC"/> 注入，二者都不写进依赖声明，也不经 <c>Use&lt;T&gt;()</c> 取用。上下文与模块一一对应，不共用实例，也不外传。
 /// </para>
 /// <para>
 /// 时序：注入阶段只保存 <see cref="Lazy{T}"/>，第一次读取槽位或本地化服务才求值；
@@ -100,6 +101,20 @@ internal sealed class ShellModuleContext : BaseModuleContext
     /// 上下文尚未完成注入时 <see cref="UseOptional{T}"/> 抛出异常，不再在这里 catch 后降级成 <see langword="null"/>。
     /// </remarks>
     public Lazy<IHabitService>? Habits => UseOptional<IHabitService>();
+
+    /// <summary>命令注册表，延迟求值；构造与注入阶段不读取。</summary>
+    /// <remarks>
+    /// 这是壳的必需模块契约，走 <see cref="ShellModule.DeclareDependencies"/> 的 <c>Require</c> 声明与本类的 <c>Use</c> 解析；
+    /// 启动阶段注册主题命令、窗口渲染与点击菜单时读取，构造与注入阶段不求值。
+    /// </remarks>
+    public Lazy<ICommandRegistry> Commands => Use<ICommandRegistry>();
+
+    /// <summary>键表服务；提供者缺席时为 <see langword="null"/>，菜单照常显示但没有手势。</summary>
+    /// <remarks>
+    /// 这是可选模块契约，走 <c>Optional</c> 与 <c>UseOptional</c>，不经过 IoC 容器；窗口构造时取一次延迟引用，
+    /// 注入阶段不读取。上下文尚未完成注入时 <see cref="UseOptional{T}"/> 抛出异常，不 catch 降级为 <see langword="null"/>。
+    /// </remarks>
+    public Lazy<IKeybindingService>? Keybindings => UseOptional<IKeybindingService>();
 
     /// <summary>快捷键分发器；提供者缺席时为 <see langword="null"/>，壳不挂接键盘事件处理器。</summary>
     /// <remarks>

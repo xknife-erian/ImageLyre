@@ -5,6 +5,7 @@ using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Exceptions;
 using FluentAssertions;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Commands;
 using ImageLyre.Contracts.Habits;
 using ImageLyre.Localization;
 using ImageLyre.Shell.Contracts.Keybinding;
@@ -17,7 +18,7 @@ namespace ImageLyre.Module.Shell.Tests;
 /// <summary>守住壳对快捷键分发器的可选依赖声明、运行时取用入口与构造/启动阶段不求值约定。</summary>
 public sealed class ShellModuleKeyboardDependencyTests
 {
-    [Fact(DisplayName = "1.壳只可选依赖习惯服务与快捷键分发器，并在分发器之后启动")]
+    [Fact(DisplayName = "1.壳必需依赖命令注册表，并可选依赖习惯、快捷键分发与键表服务")]
     public void Test001()
     {
         // Arrange
@@ -29,9 +30,14 @@ public sealed class ShellModuleKeyboardDependencyTests
 
         // Assert
         dependencies.Should().Equal(
+            new ModuleDependency(typeof(ICommandRegistry), true),
             new ModuleDependency(typeof(IHabitService), false),
-            new ModuleDependency(typeof(IKeyboardShortcutDispatcher), false));
-        order.Should().Equal(typeof(IKeyboardShortcutDispatcher));
+            new ModuleDependency(typeof(IKeyboardShortcutDispatcher), false),
+            new ModuleDependency(typeof(IKeybindingService), false));
+        order.Should().Equal(
+            typeof(ICommandRegistry),
+            typeof(IKeyboardShortcutDispatcher),
+            typeof(IKeybindingService));
         module.Dispose();
     }
 
@@ -49,26 +55,46 @@ public sealed class ShellModuleKeyboardDependencyTests
             .WithMessage("*ShellModuleContext*尚未完成注入*");
     }
 
-    [Fact(DisplayName = "3.构造、注入与启动停止壳模块时都不查询快捷键分发器提供者")]
+    [Fact(DisplayName = "3.启动只读取必需命令注册表，不查询可选键表、分发器与习惯提供者")]
     public async Task Test003()
     {
         // Arrange
         var localization = new LocalizationService();
         var menus = new MenuRegistry();
-        var modules = new CountingModulesManager();
+        var modules = new ShellTestModulesManager(commands: new FakeCommandRegistry());
         var module = new ShellModule();
+        modules.ContractLookups.Should().BeEmpty();
         await module.InjectAsync(new Lazy<IModulesManager>(() => modules));
         await module.InjectAsync(new Lazy<IIoCManager>(() => new TestIoC(localization, menus)));
+        modules.ContractLookups.Should().BeEmpty();
 
         // Act
         bool started = await module.StartServiceAsync();
+        IReadOnlyList<Type> lookupsAfterStart = modules.ContractLookups;
         bool stopped = await module.StopServiceAsync();
 
         // Assert
         started.Should().BeTrue();
         stopped.Should().BeTrue();
-        modules.ContractLookups.Should().BeEmpty();
+        lookupsAfterStart.Should().Equal(typeof(ICommandRegistry));
         module.Dispose();
+    }
+
+    [Fact(DisplayName = "4.上下文未注入时读取 Commands 与 Keybindings 抛出未就绪异常")]
+    public void Test004()
+    {
+        // Arrange
+        var context = new ShellModuleContext();
+
+        // Act
+        Action readCommands = () => _ = context.Commands;
+        Action readKeybindings = () => _ = context.Keybindings;
+
+        // Assert
+        readCommands.Should().Throw<PluginIsNotLoadedYetException>()
+            .WithMessage("*ShellModuleContext*尚未完成注入*");
+        readKeybindings.Should().Throw<PluginIsNotLoadedYetException>()
+            .WithMessage("*ShellModuleContext*尚未完成注入*");
     }
 
     private sealed class TestIoC(ILocalizationService localization, IMenuRegistry menus) : IIoCManager
@@ -83,19 +109,4 @@ public sealed class ShellModuleKeyboardDependencyTests
         public TService? ResolveKeyed<TService>(object serviceKey) where TService : notnull => default;
     }
 
-    private sealed class CountingModulesManager : IModulesManager
-    {
-        public IImmutableList<(PluginInfo Info, IPicoPlugin Plugin)> Modules { get; } =
-            ImmutableList<(PluginInfo Info, IPicoPlugin Plugin)>.Empty;
-
-        public bool IsAllModulesStarted => true;
-
-        public List<Type> ContractLookups { get; } = [];
-
-        public IModuleBuilder<TContract>? FindModuleBuilder<TContract>() where TContract : class
-        {
-            ContractLookups.Add(typeof(TContract));
-            return null;
-        }
-    }
 }

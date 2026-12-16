@@ -9,7 +9,7 @@
 ## 边界（不放什么）
 
 - 不放生产代码或业务逻辑：测试只消费现有工程，不为测试把类型改成公开，也不复制壳的布局实现。
-- 不启动完整 HostPlan：headless 会话里 `Application.Current.ApplicationLifetime` 为 `null`，`DesktopStartup.RunAsync` 需要 `IClassicDesktopStyleApplicationLifetime`，且完整 Bootstrap 还需要插件目录与 `release.manifest.json`。本工程用 `ShellModule` 的真实注入（`IModulesManager`、`SlotManager`、`LocalizationService`、`MenuRegistry`、`IIoCManager`，其中模块管理器可按用例提供 `IHabitService`）+ `Build()` 取壳，等价于宿主启动与 `MainWindowFactory.BuildShell()` 的取壳调用；**插件扫描与 HostPlan 取壳是登记缺口**，不在这里假装覆盖。
+- 不启动完整 HostPlan：headless 会话里 `Application.Current.ApplicationLifetime` 为 `null`，`DesktopStartup.RunAsync` 需要 `IClassicDesktopStyleApplicationLifetime`，且完整 Bootstrap 还需要插件目录与 `release.manifest.json`。本工程用 `ShellModule` 的真实注入（`IModulesManager`、`SlotManager`、`LocalizationService`、`MenuRegistry`、`IIoCManager`，其中模块管理器提供壳必需的命令注册表替身与可选的 `IHabitService`）+ `Build()` 取壳，等价于宿主启动与 `MainWindowFactory.BuildShell()` 的取壳调用；**插件扫描与 HostPlan 取壳是登记缺口**，不在这里假装覆盖。
 - 不引入 `Avalonia.Headless.XUnit`：它编译依赖 `xunit.v3.extensibility.core 3.2.2`，与仓内 xunit.v3 4.0.3 在 discovery 阶段抛 `MissingMethodException`；本工程只用 `Avalonia.Headless` 12.2.0 + `HeadlessUnitTestSession` + 普通 `[Fact]`（T01 实测结论，见 `PLAN-0005`）。
 - 不覆盖关窗延时与治理面板：`LYRE_SMOKE_CLOSE_MS` 与 `LYRE_SMOKE_GOVERNANCE` 仍由 `scripts/qa` 的冒烟脚本驱动真实进程；治理面板自动化另立任务。
 - 不做截图、像素或渲染性能断言：`UseHeadlessDrawing=true`，只断言控件树与文案。

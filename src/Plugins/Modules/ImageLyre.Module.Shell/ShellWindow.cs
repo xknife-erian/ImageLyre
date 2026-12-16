@@ -12,6 +12,7 @@ using Cangming.Logs;
 using Cangming.PicoPlugins.Avalonias.Slots;
 using Cangming.PicoPlugins.Core.Features;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Commands;
 using ImageLyre.Contracts.Habits;
 using ImageLyre.Module.Shell.Internal;
 using ImageLyre.Shell.Contracts;
@@ -33,17 +34,18 @@ namespace ImageLyre.Module.Shell;
 /// </para>
 /// <para>
 /// 布局只是骨架：视口与辅助面板没有内容时分别显示“无图像”与“尚无测量”空态，工具栏默认为空；
-/// 菜单栏只保留一个「文件」顶层，下面依次是壳自有的中文/English 语言切换与一个置灰占位项，
-/// 其余菜单项将来由命令注册表平台插件与各 Feature 贡献（G2）。语言项之外的菜单项不挂任何点击命令。
+/// 菜单栏保留壳自有的「文件」顶层（语言切换与置灰占位项保持直接构造）并追加菜单注册表贡献的顶层菜单，后者只保存
+/// <c>CommandId</c>：标题、启用状态、手势与点击分别由本地化服务、命令注册表、键表服务与命令注册表解析。
 /// </para>
 /// <para>
-/// 文案：所有可见文本经 <see cref="ILocalizationService.Get"/> 取 <c>lyre.shell.*</c> 资源键；语言项只调用
-/// <see cref="ILocalizationService.SetLanguageAsync"/>，<see cref="ILocalizationService.LanguageChanged"/> 回调只
-/// <c>Post</c> 到 UI 线程逐项改 <c>Text</c>/<c>Header</c>，不重建窗口或控件树。M1 只有中英两套文案，更多语言由后续任务扩资源源。
+/// 文案：壳自有文本先经 <see cref="ILocalizationService.TryGet"/> 或 <see cref="ILocalizationService.Get"/> 取 <c>lyre.shell.*</c> 资源键；
+/// 菜单项标题先取自身 <c>TitleKey</c>，缺失时经 <c>CommandDisplayText</c> 回退命令标题，仍缺失则隐藏并记录诊断；顶层菜单标题缺失也隐藏，不展示裸键。
+/// 语言项只调用 <see cref="ILocalizationService.SetLanguageAsync"/>，菜单、命令可用性、键表与语言变化经单待处理刷新标志合并到一次
+/// <see cref="Dispatcher.UIThread.Post(Action)"/>，顶层菜单打开期间的重建延后到关闭之后。
 /// </para>
 /// <para>
-/// 生命周期：窗口由壳插件的停止路径在 UI 线程调用 <see cref="Dispose"/>，退订本地化/菜单事件并释放四个
-/// <c>SlotPanel</c> 的槽位引用；<see cref="Dispose"/> 不调用窗口的 <c>Close</c>，也不关闭宿主主窗体，
+/// 生命周期：窗口由壳插件的停止路径在 UI 线程调用 <see cref="Dispose"/>，停止菜单刷新调度器并退订本地化、菜单、命令与键表事件，
+/// 释放四个 <c>SlotPanel</c> 的槽位引用；<see cref="Dispose"/> 不调用窗口的 <c>Close</c>，也不关闭宿主主窗体，
 /// M1 不提供运行期摘除附着物，控件树随窗口销毁由 Avalonia 统一回收。
 /// </para>
 /// <para>
@@ -65,8 +67,14 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     private readonly ILocalizationService _localization;
     private readonly ISlotManager _slotManager;
     private readonly IMenuRegistry _menuRegistry;
+    private readonly ICommandRegistry _commands;
+    private readonly IKeybindingService? _keybindings;
     private readonly Lazy<IHabitService>? _habits;
     private readonly ShellKeyboardShortcutHandler? _shortcuts;
+    private readonly ShellMenuRefreshScheduler _menuRefresh;
+    private readonly List<AtomMenuItem> _contributedMenus = [];
+    private IDisposable? _commandSubscription;
+    private IDisposable? _keybindingSubscription;
     private readonly ToolbarSlotPanel _toolbarPanel;
     private readonly ViewportSlotPanel _viewportPanel;
     private readonly DockPaneSlotPanel _panel;
@@ -104,6 +112,12 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         _slotManager = context.SlotManager;
         _localization = context.Localization;
         _menuRegistry = context.Menus;
+        _commands = context.Commands.Value;
+        _keybindings = context.Keybindings?.Value;
+        _menuRefresh = new ShellMenuRefreshScheduler(
+            RefreshMenuOnUiThread,
+            action => Dispatcher.UIThread.Post(action),
+            IsAnyTopMenuOpen);
         ContributeSlots(context.Registry);
 
         Title = _localization.Get(ShellStringKeys.WindowTitle);
@@ -141,6 +155,58 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         Closing += OnWindowClosing;
         _localization.LanguageChanged += OnLanguageChanged;
         _menuRegistry.Changed += OnMenuRegistryChanged;
+        _commandSubscription = _commands.AvailableCommandsChanged.Subscribe(
+            new ShellMenuRefreshObserver<CommandRegistryChange>(_menuRefresh.Request));
+        if (_keybindings is not null)
+        {
+            _keybindingSubscription = _keybindings.KeybindingsChanged.Subscribe(
+                new ShellMenuRefreshObserver<KeybindingChange>(_menuRefresh.Request));
+        }
+    }
+
+    /// <summary>判断是否有顶层菜单处于打开状态；只能在 UI 线程调用。</summary>
+    private bool IsAnyTopMenuOpen()
+    {
+        if (_fileMenu is { IsSubMenuOpen: true })
+            return true;
+
+        foreach (AtomMenuItem menu in _contributedMenus)
+        {
+            if (menu.IsSubMenuOpen)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>顶层菜单关闭后恢复被延后的菜单刷新请求。</summary>
+    private void OnTopMenuPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property != Avalonia.Controls.MenuItem.IsSubMenuOpenProperty
+            || sender is not AtomMenuItem menu
+            || menu.IsSubMenuOpen)
+        {
+            return;
+        }
+
+        _menuRefresh.ResumeIfPending();
+    }
+
+    /// <summary>在 UI 线程刷新壳文案与菜单，并隔离刷新异常。</summary>
+    private void RefreshMenuOnUiThread()
+    {
+        if (_disposed)
+            return;
+
+        try
+        {
+            RefreshChromeTexts();
+            RebuildMenu();
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogError(ex, "刷新壳菜单失败。");
+        }
     }
 
     /// <summary>读取当前焦点元素；窗口尚未挂到平台或焦点管理器缺席时为 <see langword="null"/>。</summary>
@@ -289,10 +355,10 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
             new DynamicResourceExtension(SharedTokenKind.ColorBgLayout));
     }
 
-    /// <summary>退订槽位事件与本地化事件，释放对槽位管理器和本地化服务的引用。</summary>
+    /// <summary>停止菜单刷新并退订本地化、菜单、命令与键表事件，释放对槽位管理器与服务引用的持有。</summary>
     /// <remarks>
-    /// 控件树在窗口关闭时由 Avalonia 回收，本方法只负责事件退订；重复调用被 <c>_disposed</c> 挡住，
-    /// 因此不会重复退订，也不会在关闭后继续刷新文案；首次调用必须发生在 Avalonia UI 线程，
+    /// 控件树在窗口关闭时由 Avalonia 回收，本方法停止刷新调度器并释放命令与键表订阅；重复调用被 <c>_disposed</c> 挡住，
+    /// 因此不会重复退订，也不会在释放后继续访问控件或事件；首次调用必须发生在 Avalonia UI 线程，
     /// 由壳插件的停止路径通过 <c>Dispatcher.UIThread.InvokeAsync</c> 切回，其他线程调用时明确抛出。
     /// </remarks>
     /// <exception cref="InvalidOperationException">在非 UI 线程上首次调用。</exception>
@@ -306,6 +372,11 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
                 "ShellWindow.Dispose 只能在 Avalonia UI 线程上调用；壳插件停止路径负责切回 UI 线程。");
 
         _disposed = true;
+        _menuRefresh.Stop();
+        _commandSubscription?.Dispose();
+        _commandSubscription = null;
+        _keybindingSubscription?.Dispose();
+        _keybindingSubscription = null;
         if (_shortcuts is not null)
         {
             KeyDown -= OnKeyDown;
@@ -314,28 +385,23 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
 
         _localization.LanguageChanged -= OnLanguageChanged;
         _menuRegistry.Changed -= OnMenuRegistryChanged;
+        DetachContributedMenuHandlers();
+        _fileMenu.PropertyChanged -= OnTopMenuPropertyChanged;
         _toolbarPanel.SlotManager = null;
         _viewportPanel.SlotManager = null;
         _panel.SlotManager = null;
         _statusBarPanel.SlotManager = null;
     }
 
-    /// <summary>语言切换后把文本刷新投递到 UI 线程，不重建窗口。</summary>
-    /// <param name="sender">事件源，本方法不使用。</param>
-    /// <param name="e">事件参数，本方法不使用。</param>
-    /// <remarks>
-    /// <see cref="ILocalizationService.LanguageChanged"/> 可能在任意线程触发，控件只能在 UI 线程改；
-    /// <see cref="Dispatcher.UIThread.Post(Action)"/> 排到当前 UI 队列，窗口关闭后由 <c>_disposed</c> 挡住。
-    /// </remarks>
-    private void OnLanguageChanged(object? sender, EventArgs e) =>
-        Dispatcher.UIThread.Post(RefreshTexts);
+    /// <summary>语言切换后请求合并的 UI 线程菜单与文案刷新，不重建窗口。</summary>
+    private void OnLanguageChanged(object? sender, EventArgs e) => _menuRefresh.Request();
 
     /// <summary>按当前语言逐项改写已有控件的文本，不创建或替换任何控件。</summary>
     /// <remarks>
     /// 「文件」菜单的顶层与语言项、占位项、状态栏五段与就绪消息、视口/面板空态都只改 <c>Text</c>/<c>Header</c>；
     /// 当前语言项通过 <see cref="AtomMenuItem.IsEnabled"/> 置灰，真实视口内容与页签标题属于 Feature，不在这里改写。
     /// </remarks>
-    private void RefreshTexts()
+    private void RefreshChromeTexts()
     {
         if (_disposed)
             return;
@@ -353,7 +419,6 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         _readyText.Text = _localization.Get(ShellStringKeys.StatusReady);
         _viewportPanel.RefreshTexts();
         _panel.RefreshTexts();
-        RebuildMenu();
     }
 
     /// <summary>把当前语言对应的菜单项置灰，另一项保持可点击。</summary>
@@ -464,8 +529,8 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
 
     /// <summary>构造菜单栏：「文件」由壳提供，其余顶层菜单与菜单项来自 <see cref="IMenuRegistry"/>。</summary>
     /// <remarks>
-    /// 「文件」里的语言切换是壳自有的非插件功能；插件贡献的菜单与菜单项由注册表提供，
-    /// 壳只按 <c>Order</c> 排序并解析标题资源键，不硬编码任何插件的 Id。
+    /// 「文件」里的语言切换是壳自有的非插件功能；插件贡献的菜单与菜单项由注册表提供，壳按 <c>Order</c> 排序后经
+    /// <see cref="ShellMenuProjector"/> 按命令注册表、键表与本地化服务解析标题、可用性与手势，再过滤不可见项，不硬编码任何插件的 Id。
     /// </remarks>
     private void BuildMenu()
     {
@@ -501,6 +566,7 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         _fileMenu.Items.Add(_languageZhItem);
         _fileMenu.Items.Add(_languageEnItem);
         _fileMenu.Items.Add(_placeholderItem);
+        _fileMenu.PropertyChanged += OnTopMenuPropertyChanged;
         RefreshLanguageMenuState();
 
         RebuildMenu();
@@ -515,6 +581,7 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         if (_disposed)
             return;
 
+        DetachContributedMenuHandlers();
         _menu.Items.Clear();
         _menu.Items.Add(_fileMenu);
         AppendContributedMenus();
@@ -523,44 +590,63 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
     /// <summary>把注册表中的顶层菜单与菜单项追加到菜单栏。</summary>
     private void AppendContributedMenus()
     {
-        foreach (MenuDefinition definition in _menuRegistry.Menus)
+        IReadOnlyList<ShellMenuModel> menus = ShellMenuProjector.Project(
+            _menuRegistry,
+            _commands,
+            _keybindings,
+            _localization,
+            s_logger);
+
+        foreach (ShellMenuModel model in menus)
         {
             var menu = new AtomMenuItem
             {
-                Header = _localization.Get(definition.TitleKey),
-                IsEnabled = definition.IsEnabled,
+                Header = model.Title,
+                IsEnabled = model.IsEnabled,
             };
 
-            foreach (MenuItemDefinition item in _menuRegistry.GetItems(definition.Id))
+            foreach (ShellMenuItemModel item in model.Items)
                 menu.Items.Add(CreateMenuItem(item));
 
+            menu.PropertyChanged += OnTopMenuPropertyChanged;
+            _contributedMenus.Add(menu);
             _menu.Items.Add(menu);
         }
     }
 
-    /// <summary>按定义创建一个菜单项；没有动作的项渲染为禁用项。</summary>
-    /// <param name="item">菜单项定义。</param>
-    /// <returns>可加入顶层菜单的 AtomUI 菜单项。</returns>
-    private AtomMenuItem CreateMenuItem(MenuItemDefinition item)
+    /// <summary>移除旧贡献顶层菜单的属性变化订阅。</summary>
+    private void DetachContributedMenuHandlers()
     {
-        bool enabled = item.IsEnabled && item.Invoke is not null;
+        foreach (AtomMenuItem menu in _contributedMenus)
+            menu.PropertyChanged -= OnTopMenuPropertyChanged;
+
+        _contributedMenus.Clear();
+    }
+
+    /// <summary>按已解析模型创建一个菜单项；可执行项点击时只调用命令注册表。</summary>
+    /// <param name="item">已解析的菜单项模型。</param>
+    /// <returns>可加入顶层菜单的 AtomUI 菜单项。</returns>
+    private AtomMenuItem CreateMenuItem(ShellMenuItemModel item)
+    {
         var menuItem = new AtomMenuItem
         {
-            Header = BuildMenuHeader(item),
-            IsEnabled = enabled,
+            Header = BuildMenuHeader(item.Title, item.Gesture),
+            IsEnabled = item.IsEnabled,
         };
 
-        if (enabled && item.Invoke is { } invoke)
-            menuItem.Click += async (_, _) => await InvokeMenuItemAsync(item.Id, invoke);
+        if (item.IsEnabled)
+        {
+            menuItem.Click += async (_, _) =>
+                await ShellMenuCommandInvoker.ExecuteAsync(_commands, item.CommandId, s_logger);
+        }
 
         return menuItem;
     }
 
-    /// <summary>菜单项标题；有快捷键时在标题右侧以弱化文本显示。</summary>
-    private object BuildMenuHeader(MenuItemDefinition item)
+    /// <summary>菜单项标题；有手势文本时在标题右侧以弱化文本显示。</summary>
+    private static object BuildMenuHeader(string title, string? gesture)
     {
-        string title = _localization.Get(item.TitleKey);
-        if (string.IsNullOrWhiteSpace(item.Gesture))
+        if (string.IsNullOrWhiteSpace(gesture))
             return title;
 
         var panel = new StackPanel
@@ -571,30 +657,14 @@ public sealed class ShellWindow : AtomUIWindow, IWorkbenchShell
         panel.Children.Add(new AtomTextBlock { Text = title });
         panel.Children.Add(new AtomTextBlock
         {
-            Text = item.Gesture,
+            Text = gesture,
             Opacity = 0.55,
         });
         return panel;
     }
 
-    /// <summary>执行菜单项动作并隔离异常，避免一次点击把窗口事件链打断。</summary>
-    /// <param name="itemId">菜单项 Id，仅用于日志。</param>
-    /// <param name="invoke">菜单项动作。</param>
-    private async Task InvokeMenuItemAsync(string itemId, Func<Task> invoke)
-    {
-        try
-        {
-            await invoke();
-        }
-        catch (Exception ex)
-        {
-            s_logger.LogError(ex, "菜单项 {ItemId} 执行失败。", itemId);
-        }
-    }
-
-    /// <summary>菜单注册表变化后把菜单重建投递到 UI 线程。</summary>
-    private void OnMenuRegistryChanged(object? sender, EventArgs e) =>
-        Dispatcher.UIThread.Post(RebuildMenu);
+    /// <summary>菜单注册表变化后请求合并刷新。</summary>
+    private void OnMenuRegistryChanged(object? sender, EventArgs e) => _menuRefresh.Request();
 
     /// <summary>构造状态栏：左侧五段规格占位、中间插件读数槽位、右侧临时消息区。</summary>
     /// <returns>状态栏控件。</returns>
