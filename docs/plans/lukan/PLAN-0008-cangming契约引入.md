@@ -21,7 +21,8 @@
 | 0.17 | 2026-12-15 | 历史 | lukan | DESIGN-0006 0.14：§10/§11 补原子门、共享 deadline、LYRE-STOP-001、派生异步、长命令、G-QUIESCE 负向验收 |
 | 0.18 | 2026-12-15 | 历史 | lukan | DESIGN-0006 1.0 通过三视角十二轮评审；下一步写 ICommandRegistry 实施计划与任务书 |
 | 0.19 | 2026-12-15 | 历史 | lukan | ICommandRegistry 实施计划已落 PLAN-0010 0.1（T01 Contracts、T02 ActionConditions、T03 Commands、T04 About 真实消费者、T05 收口），待评审后开工 |
-| 0.20 | 2026-12-16 | 待评审 | lukan | PLAN-0010 1.1 完成：T01/T02 已落地（17 套 568 项、QA/smoke 全过）；T02b 菜单迁移、T03 键表/热键与后续契约仍待做 |
+| 0.20 | 2026-12-16 | 历史 | lukan | PLAN-0010 1.1 完成：T01/T02 已落地（17 套 568 项、QA/smoke 全过）；T02b 菜单迁移、T03 键表/热键与后续契约仍待做 |
+| 0.21 | 2026-12-16 | 正在实施 | lukan | 作者确认 PLAN-0008 进入实施；T01/T02 已完成（PLAN-0010 1.2），T03 键表/热键与 T02b 菜单迁移待分配；P2–P6 未启动 |
 
 ## 1 目标
 
