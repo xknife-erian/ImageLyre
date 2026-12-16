@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    库插件：不设 OutputType（默认 Library），动作条件服务由 Module 产出，不自己启动进程。
+    目标框架、可空与警告即错误由根 Directory.Build.props 提供。
+  -->
+  <ItemGroup>
+    <!-- 服务与表达式实现是内部类型，测试工程直接构造它们并验证队列、停止协议与求值语义。 -->
+    <InternalsVisibleTo Include="UnitTest.ImageLyre.Module.ActionConditions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 机制包提供 Module 基类与 [Plugin]；Logs 只用来取 LogHub。 -->
+    <PackageReference Include="Cangming.Logs" />
+    <PackageReference Include="Cangming.PicoPlugins" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 契约与实现的方向：本工程依赖 ImageLyre.Contracts，反向引用一律禁止。 -->
+    <ProjectReference Include="..\..\..\Infrastructure\Contracts\ImageLyre.Contracts\ImageLyre.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
