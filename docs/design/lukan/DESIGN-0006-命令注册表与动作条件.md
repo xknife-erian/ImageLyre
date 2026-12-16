@@ -18,6 +18,7 @@
 | 0.14 | 2026-12-15 | 历史 | lukan | 第十二轮处置：补 §10 原子门/共享 deadline/LYRE-STOP-001/派生异步/长命令/G-QUIESCE 负向验收与 §11-9 场景 |
 | 1.0 | 2026-12-15 | 已评审 | lukan | 三视角（平台架构/运行时可靠性/产品交互）十二轮评审全部接受；G-QUIESCE 作为运行期停用/重建前置缺口保留 |
 | 1.1 | 2026-12-16 | 已评审 | lukan | 与 DESIGN-0007 1.1 同步键表契约命名：`IKeybindingMap` 改为 `IKeybindingService`；键表行为与边界以 DESIGN-0007 为准，其余口径不变 |
+| 1.2 | 2026-12-16 | 已评审 | lukan | 承接 DESIGN-0007 1.1 D3：为工具/面板命令增加可选 `KeybindingScope DefaultShortcutScope`（默认 Global）；命令注册表只保存数据，不解释键表；默认快捷键仍只取 User 面命令；平台/可靠性轻量评审通过 |
 
 ## 1 目标与范围
 
@@ -69,6 +70,7 @@ ImageLyre.Contracts/Input/
     KeyCombination.cs
     KeyCode.cs
     ModifierKeys.cs
+    KeybindingScope.cs
 ```
 
 - 不引 Avalonia/AtomUI、`Cangming.*`、`System.Reactive`；`IObservable<T>` 为 BCL；
@@ -114,6 +116,7 @@ public sealed record CommandDescriptor
     public IReadOnlyList<string>? Keywords { get; init; }
     public string? IconGlyph { get; init; }
     public KeyCombination? DefaultShortcut { get; init; }
+    public KeybindingScope DefaultShortcutScope { get; init; } = KeybindingScope.Global;
     public string? When { get; init; }
     public required Func<object?, CancellationToken, Task<CommandResult>> ExecuteAsync { get; init; }
     public Func<object?, bool>? CanExecutePredicate { get; init; }
@@ -123,7 +126,8 @@ public sealed record CommandDescriptor
 - `CommandId` 是稳定公共身份：现有官方 ID `lyre.help.about`、`lyre.tools.preferences`、`lyre.plugins.refresh`、`lyre.theme.light/dark/system` 原样保留，不因插件命名/升级改名；新插件命令建议 `lyre.<plugin-id去lyre前缀>.<action>`；本期不做运行期别名/迁移窗口，插件改名需保留旧 ID 或作为破坏性变更声明；
 - `TitleKey`：`Surfaces` 含 `User` 必填，注册时拒绝缺失；`DisplayName` 只作回退/诊断；
 - `Category`/`Description`：`Surfaces` 含 `User` 且填写了这些文本时，必须同时提供 `CategoryKey`/`DescriptionKey`；解析链 `CategoryKey → Category → 省略`、`DescriptionKey → Description → 省略`、`TitleKey → DisplayName`；**不用 DisplayName 充当描述**；
-- `Keywords` 供搜索/旧菜单名；`DefaultShortcut` 只是数据；
+- `Keywords` 供搜索/旧菜单名；`DefaultShortcut` 与 `DefaultShortcutScope` 只是数据，命令注册表不解释、不冲突检测；键表只读取 `Surfaces` 含 `User` 的命令作为默认来源，`Automation`-only 命令的默认值不进入用户键盘表；
+- `DefaultShortcutScope` 是键表范围的声明，默认 `Global`；工具/面板命令可声明 `Canvas`/`Panel`，但目前不因声明自动注册快捷键；该字段是键表契约的前置增量，键表行为与冲突规则以 `DESIGN-0007` 1.1 为准；
 - 本期不注册需要非 null 参数的公共命令；`ExecuteAsync` 的 `parameter` 保留为未来契约，公共可发现命令必须能以 null 执行；
 - 非法描述符/重复 ID/非法 When 抛异常，由插件 `OnStartAsync` 回滚。
 
