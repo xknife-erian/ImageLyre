@@ -7,6 +7,7 @@
 | 0.3 | 2026-12-17 | 历史 | lukan | 第三轮应改处置：策略载体定为 release manifest v2；`IPluginCenterHost`/内容提供者接口、窗口所有权与兜底顺序定稿；自检快照/日志尾/启动失败载荷和 `LYRE-SELF-*` 定形；槽位 `ISlotDiagnostics` 投影；插件页用户/诊断分层；旧运行五读数与空态、报告与 CLI 边界明确 |
 | 1.0 | 2026-12-17 | 历史 | lukan | 三位专家最终接受；收口最后应改：提供者异常/窗口显示后语义、启动路径只接受 v2 策略、R0 不把尚未实现的 `lyre doctor` 当现有兜底、`lyre.startup/v1` 固定状态目录与文件；设计不再有阻断项 |
 | 1.1 | 2026-12-17 | 已定稿（owner 已确认） | lukan | owner 确认：critical 子集按 Shell/Commands/ActionConditions；当前 13 个 protected 为底座阶段策略、不写成永久机制；R1 重启生效版可先公开；报告不导出完整命令行参数；CLI 排期与契约命名定稿；设计收口 |
+| 1.2 | 2026-12-17 | 实施记录（R0，带登记缺口） | lukan | `PLAN-0014` 1.1 落地 R0 实施；本期决策不变，提交、测试/QA、真实冒烟与剩余缺口统一记录在 `PLAN-0014` §8；R1/R2/R3、CLI 命令与市场仍不在本期 |
 
 ## 1 目标与范围
 
@@ -240,3 +241,7 @@ R3（市场阶段）：市场目录、发布者/签名/权限/许可、更新通
 4. 报告摘要默认不含日志正文，所有报告和摘要均不导出完整命令行参数，仅保留无路径/无会话值的模式开关；支持包仍需日志尾显式勾选、预览、脱敏与上限。
 5. `lyre selfcheck --json` 与 `lyre.doctor` 的排期和契约按 §5.2：后续 CLI 任务实现 `lyre doctor`（`lyre.doctor/v1` 不变）与 `lyre selfcheck --json`（`lyre.selfcheck/v1` 新登记），共用宿主自检实现；R0 不新增命令。
 6. 契约归属定为：`IPluginProtectionPolicy` 在 `ImageLyre.Contracts.Governance`；`ISelfCheckDiagnostics`、`ISlotDiagnostics` 在 `ImageLyre.Contracts.Diagnostics`；`IPluginCenterHost`/`IPluginCenterContentProvider` 在 `ImageLyre.Shell.Contracts`；宿主实现由 Desktop/Cli 组合根共享注册并同步 `DESIGN-0005`。
+
+## 10 R0 实施记录
+
+`PLAN-0014` 1.1 的 T01–T06 已按本设计落地：v2 发行清单与保护/操作可用性、宿主自检/`lyre.startup/v1`、槽位投影、Shell「扩展→插件…」与宿主兜底、只读插件中心窗口和旧插件 UI 退役均进入现行构建。提交清单、全量构建/测试计数、6 份 QA/smoke、真实桌面/兜底/启动失败面冒烟与登记缺口见 `docs/plans/lukan/PLAN-0014-插件中心与自检实施.md` §8；本文不将只读插件中心写成 CORE-12/IX-12 完成，也不把 R1 安装/更新/卸载、运行期启停、市场或 CLI `selfcheck`/`doctor` 命令写成已交付。

@@ -44,6 +44,12 @@
         "file": "src/Plugins/Features/ImageLyre.Feature.CommandPalette/CommandPaletteFeature.cs",
         "reason": "PLAN-0013 T02 命令面板 Feature：实现 ISupportUsingIoC，只经 context 解析宿主本地化服务",
         "task": "PLAN-0013 T02"
+      },
+      {
+        "type": "PluginsFeature",
+        "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeature.cs",
+        "reason": "PLAN-0014 T05 插件中心 Feature：实现 ISupportUsingIoC，只经 context 解析宿主服务",
+        "task": "PLAN-0014 T05"
       }
     ],
     "calls": [
@@ -118,6 +124,14 @@
         "callSite": "CommandPaletteFeatureContext.Localization",
         "reason": "PLAN-0013 T02 命令面板 Feature：宿主本地化服务；强类型 context 属性解析，模块契约走 Use/UseOptional",
         "task": "PLAN-0013 T02"
+      },
+      {
+        "implementation": "PluginsFeature",
+        "target": "ILocalizationService",
+        "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
+        "callSite": "PluginsFeatureContext.Localization",
+        "reason": "PLAN-0014 T05 插件中心 Feature：宿主本地化服务；强类型 context 属性解析，启动时注册文案源",
+        "task": "PLAN-0014 T05"
       }
     ]
   },

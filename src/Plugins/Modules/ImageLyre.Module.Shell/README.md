@@ -2,7 +2,7 @@
 
 ## 意义
 
-M1 的壳插件：以 `BasePicoModule<IWorkbenchShell>` 的 `Module` 属性（单实例 `Lazy` 缓存 `ShellWindow`）产出主窗体，并在窗口构造期向 `IAttachmentRegistry` 贡献 `lyre.shell.toolbar`、`lyre.shell.viewport`、`lyre.shell.panel`、`lyre.shell.statusbar` 四个一级槽位。它把主窗体骨架、菜单栏、工具栏与辅助面板容器、视口空态、状态栏五段占位与状态栏读数槽位收在一个 UI 型 Module 里，App 只负责取壳挂窗与关停转发，不写布局代码；这样换壳实现时只换这个插件，启动链与 Feature 都不动。壳必需依赖 `ICommandRegistry`，在启动期注册 `lyre.theme.light`/`dark`/`system` 三个 User 命令并登记只带 CommandId 的「视图」菜单项（含 `lyre.commands.palette` 命令面板入口，命令本身属于命令面板 Feature），窗口菜单经 `ICommandRegistry.GetCommand`/`CanExecute`/`ExecuteAsync` 决定可见性、启用状态与点击执行。壳还经可选的模块依赖 `IHabitService` 记住主窗体的 `Width`/`Height`/`Left`/`Top`，经可选 `IKeybindingService` 从 `FindByCommand` 的 Effective 条目显示菜单手势，经可选 `IKeyboardShortcutDispatcher` 把未处理的 `KeyDown` 交给 `ShellKeybindingAdapter` 与 `ShellKeyboardShortcutHandler` 转换并调用同步 `Resolve`，解析出 `Ready` 后立即标记事件已处理并异步启动 `ExecuteAsync`。菜单与文案刷新订阅菜单、命令、键表与语言变化，合并为一次 UI 线程投递，顶层菜单打开期间延后重建。
+M1 的壳插件：以 `BasePicoModule<IWorkbenchShell>` 的 `Module` 属性（单实例 `Lazy` 缓存 `ShellWindow`）产出主窗体，并在窗口构造期向 `IAttachmentRegistry` 贡献 `lyre.shell.toolbar`、`lyre.shell.viewport`、`lyre.shell.panel`、`lyre.shell.statusbar` 四个一级槽位。它把主窗体骨架、菜单栏、工具栏与辅助面板容器、视口空态、状态栏五段占位与状态栏读数槽位收在一个 UI 型 Module 里，App 只负责取壳挂窗与关停转发，不写布局代码；这样换壳实现时只换这个插件，启动链与 Feature 都不动。壳必需依赖 `ICommandRegistry`，在启动期注册 `lyre.theme.light`/`dark`/`system` 与 `lyre.plugins.center` 四个 User 命令并登记只带 CommandId 的「视图」菜单项（含 `lyre.commands.palette` 命令面板入口，命令本身属于命令面板 Feature）及「扩展」顶层菜单/「插件…」叶子，窗口菜单经 `ICommandRegistry.GetCommand`/`CanExecute`/`ExecuteAsync` 决定可见性、启用状态与点击执行；插件中心内容提供者缺失或显示前抛异常时由宿主在同一入口走兜底诊断内容。壳还经可选的模块依赖 `IHabitService` 记住主窗体的 `Width`/`Height`/`Left`/`Top`，经可选 `IKeybindingService` 从 `FindByCommand` 的 Effective 条目显示菜单手势，经可选 `IKeyboardShortcutDispatcher` 把未处理的 `KeyDown` 交给 `ShellKeybindingAdapter` 与 `ShellKeyboardShortcutHandler` 转换并调用同步 `Resolve`，解析出 `Ready` 后立即标记事件已处理并异步启动 `ExecuteAsync`。菜单与文案刷新订阅菜单、命令、键表与语言变化，合并为一次 UI 线程投递，顶层菜单打开期间延后重建。
 
 ## 边界（不放什么）
 
@@ -31,7 +31,7 @@ M1 的壳插件：以 `BasePicoModule<IWorkbenchShell>` 的 `Module` 属性（�
 
 - `IWorkbenchShell` 实现：`ShellWindow` 主窗体，单实例由 `ShellModule.Module` 的 `Lazy` 缓存；窗口构造期贡献工具栏、视口、辅助面板与状态栏四个一级槽位，并渲染 `IMenuRegistry` 的菜单贡献。
 - 宿主与模块依赖取用入口：`ShellModuleContext` 的 `Localization`、`Menus`、`ThemeService` 强类型属性，必需模块契约 `Commands`（`Lazy<ICommandRegistry>`）以及可选模块契约 `Habits`、`ShortcutDispatcher`、`Keybindings`。
-- 壳自有文案源 `ShellStringSource`（`lyre.shell.*`，中英两套）与 `ILocalizationSource` 注册；`IMenuRegistry` 上的「视图」顶层菜单、浅色/深色/跟随系统三个 CommandId 主题菜单项与命令面板 CommandId 菜单项；三个对应 User 主题命令描述符。
+- 壳自有文案源 `ShellStringSource`（`lyre.shell.*`，中英两套）与 `ILocalizationSource` 注册；`IMenuRegistry` 上的「视图」顶层菜单、浅色/深色/跟随系统三个 CommandId 主题菜单项与命令面板 CommandId 菜单项，以及「扩展」顶层菜单与「插件…」叶子；三个主题命令与宿主级 `lyre.plugins.center` 对应 User 命令描述符。
 - 菜单渲染与刷新：`ShellMenuProjector` 把菜单、命令、键表与本地化快照投影为可见菜单模型并记录 `LYRE-MENU-001`/`002`/`003`，`ShellGestureFormatter` 格式化 Effective 手势，`ShellMenuCommandInvoker` 执行点击并记录 `LYRE-MENU-004`，`ShellMenuRefreshScheduler` 合并事件并把结构重建延后到打开的顶层菜单关闭之后。
 - 输入适配：`ShellKeybindingAdapter` 把 Avalonia `Key`/`KeyModifiers` 映射为逻辑 `KeyCombination`（macOS 的 Meta/Command 映射为 Control，Windows/Linux 的 Meta 映射为 Windows），把可编辑文本与数值控件（Avalonia `TextBox`、`NumericUpDown`、`AutoCompleteBox` 与 AtomUI `AbstractTextInput`、`NumericUpDown`）映射为 `TextInput`，其余映射为 `Global`；`ShellKeyboardShortcutHandler` 生成输入上下文、隔离解析与执行异常并记录非 `Executed` 的分发结果。
 
@@ -45,13 +45,13 @@ M1 的壳插件：以 `BasePicoModule<IWorkbenchShell>` 的 `Module` 属性（�
 ## 释放什么
 
 - `OnStartAsync` 在文案源、主题命令或菜单注册抛异常时按逆序释放本次已登记菜单与命令句柄并向上抛出，由管理器把插件判为 Failed；文案源没有移除接口，属于已知缺口。
-- `OnStopAsync` 释放「视图」菜单、三个主题项与三个主题命令的注册句柄，并在 UI 线程调用 `ShellWindow.Dispose`：停止菜单刷新调度器，退订 `KeyDown`、`ILocalizationService.LanguageChanged`、`IMenuRegistry.Changed`、命令注册表与键表服务的变更订阅，停止快捷键处理器并清空四个 `SlotPanel` 的 `SlotManager` 引用；不调用窗口 `Close`，不关闭宿主主窗体，可从非 UI 线程触发并通过 `Dispatcher.UIThread.InvokeAsync` 切回 UI 线程，重复调用幂等。停止不等待已开始的 `ExecuteAsync`，分发器的停止由它自己的模块负责。
+- `OnStopAsync` 释放「视图」菜单、三个主题项、三个主题命令、「扩展」菜单与「插件…」项以及 `lyre.plugins.center` 命令的注册句柄，并在 UI 线程调用 `ShellWindow.Dispose`：停止菜单刷新调度器，退订 `KeyDown`、`ILocalizationService.LanguageChanged`、`IMenuRegistry.Changed`、命令注册表与键表服务的变更订阅，停止快捷键处理器并清空四个 `SlotPanel` 的 `SlotManager` 引用；不调用窗口 `Close`，不关闭宿主主窗体，可从非 UI 线程触发并通过 `Dispatcher.UIThread.InvokeAsync` 切回 UI 线程，重复调用幂等。停止不等待已开始的 `ExecuteAsync`，分发器的停止由它自己的模块负责。
 - `OnDispose` 兜底释放命令与菜单注册句柄，不触碰窗口、控件或 `Dispatcher`；窗口在 Stop 未执行时不会被 `OnDispose` 关闭，符合 `DESIGN-0005` §4 的主清理点约定。
 - 已知缺口：`ILocalizationService` 没有移除来源的接口，停止后 `ShellStringSource` 仍由宿主追加持有；槽位附着不可撤销，`ShellWindow.Dispose` 只释放壳自己的槽位引用。
 
 ## 测试接缝
 
-- `tests/UnitTest.ImageLyre.Module.Shell` 覆盖 `ShellModule` 的主题命令注册/执行/回滚与菜单撤销、命令面板菜单项与主题命令 Keywords、`OnStartAsync` 失败回滚、`OnDispose` 兜底与 `Stop×2`，`ShellModuleContext` 的能力与未注入异常，依赖声明与启动顺序，按键/修饰键映射、焦点控件分类与输入上下文，菜单投影的标题回退/命令过滤/手势状态/空菜单隐藏与诊断码，点击经命令注册表、刷新调度器合并与打开延后、语言刷新、供应商先停与释放退订，以及通过 Avalonia headless 会话对真实 `ShellWindow` 验证菜单渲染、命令面板菜单项的缺失/非 User 隐藏与键表服务缺席/冲突点击、可用性刷新、手势、语言切换与释放路径；测试不触碰真实用户目录。
+- `tests/UnitTest.ImageLyre.Module.Shell` 覆盖 `ShellModule` 的主题命令注册/执行/回滚与菜单撤销、`lyre.plugins.center` 命令与「扩展→插件…」菜单、命令面板菜单项与主题命令 Keywords、`OnStartAsync` 失败回滚、`OnDispose` 兜底与 `Stop×2`，`ShellModuleContext` 的能力与未注入异常，依赖声明与启动顺序，按键/修饰键映射、焦点控件分类与输入上下文，菜单投影的标题回退/命令过滤/手势状态/空菜单隐藏与诊断码，点击经命令注册表、刷新调度器合并与打开延后、语言刷新、供应商先停与释放退订，以及通过 Avalonia headless 会话对真实 `ShellWindow` 验证菜单渲染、命令面板菜单项的缺失/非 User 隐藏与键表服务缺席/冲突点击、可用性刷新、手势、语言切换与释放路径；测试不触碰真实用户目录。
 - `tests/UnitTest.ImageLyre.UI.Headless` 的 `ShellWindowHarness` 按宿主顺序注入 `IModulesManager`（提供命令注册表与可选的 `IHabitService`）、`IIoCManager` 与 `ISlotManager`，覆盖多次取壳同实例、无/有 Habit 建窗、非 UI 线程求值失败、非 UI 线程 `Stop` 切回 UI 线程释放窗口与 `OnDispose` 不触碰 UI。
 - 测试不创建真实偏好/习惯文件，也不做真实窗口截屏；HostPlan 与插件扫描仍由冒烟脚本覆盖。
 

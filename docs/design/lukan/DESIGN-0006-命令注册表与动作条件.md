@@ -20,6 +20,7 @@
 | 1.1 | 2026-12-16 | 已评审 | lukan | 与 DESIGN-0007 1.1 同步键表契约命名：`IKeybindingMap` 改为 `IKeybindingService`；键表行为与边界以 DESIGN-0007 为准，其余口径不变 |
 | 1.2 | 2026-12-16 | 已评审 | lukan | 承接 DESIGN-0007 1.1 D3：为工具/面板命令增加可选 `KeybindingScope DefaultShortcutScope`（默认 Global）；命令注册表只保存数据，不解释键表；默认快捷键仍只取 User 面命令；平台/可靠性轻量评审通过 |
 | 1.3 | 2026-12-16 | 已评审 | lukan | 命名修订：基础键盘数据命名空间 `ImageLyre.Contracts.Input` 改为 `ImageLyre.Contracts.Keyboard`，目录 `Input/` 改为 `Keyboard/`；仅改命名空间与目录，类型名、语义、行为与验收标准不变 |
+| 1.4 | 2026-12-17 | 已评审 | lukan | 登记 `lyre.plugins.refresh` 的显式破坏性退役：`PLAN-0014`/`DESIGN-0010` 以「扩展→插件…」宿主级 `lyre.plugins.center` 取代旧桌面插件面板入口；命令 Id 稳定规则不变，退役也必须显式登记 |
 
 ## 1 目标与范围
 
@@ -124,7 +125,7 @@ public sealed record CommandDescriptor
 }
 ```
 
-- `CommandId` 是稳定公共身份：现有官方 ID `lyre.help.about`、`lyre.tools.preferences`、`lyre.plugins.refresh`、`lyre.theme.light/dark/system` 原样保留，不因插件命名/升级改名；新插件命令建议 `lyre.<plugin-id去lyre前缀>.<action>`；本期不做运行期别名/迁移窗口，插件改名需保留旧 ID 或作为破坏性变更声明；
+- `CommandId` 是稳定公共身份：现有官方 ID `lyre.help.about`、`lyre.tools.preferences`、`lyre.theme.light/dark/system` 与 `lyre.plugins.center` 保持稳定，不因插件命名/升级改名；`lyre.plugins.refresh` 已按 `DESIGN-0010`/`PLAN-0014` 显式退役，不提供运行期别名或迁移窗口；新插件命令建议 `lyre.<plugin-id去lyre前缀>.<action>`；插件改名需保留旧 ID 或作为破坏性变更声明；
 - `TitleKey`：`Surfaces` 含 `User` 必填，注册时拒绝缺失；`DisplayName` 只作回退/诊断；
 - `Category`/`Description`：`Surfaces` 含 `User` 且填写了这些文本时，必须同时提供 `CategoryKey`/`DescriptionKey`；解析链 `CategoryKey → Category → 省略`、`DescriptionKey → Description → 省略`、`TitleKey → DisplayName`；**不用 DisplayName 充当描述**；
 - `Keywords` 供搜索/旧菜单名；`DefaultShortcut` 与 `DefaultShortcutScope` 只是数据，命令注册表不解释、不冲突检测；键表只读取 `Surfaces` 含 `User` 的命令作为默认来源，`Automation`-only 命令的默认值不进入用户键盘表；

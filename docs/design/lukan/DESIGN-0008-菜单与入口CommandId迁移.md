@@ -6,6 +6,7 @@
 | 0.2 | 2026-12-16 | 待复审 | lukan | 两视角评审处置：明确 T02b 计划拆分与三态模板归属；固定 Feature 本地化源/命令/菜单注册与回滚顺序；补菜单刷新合并/打开时延后重建、空顶层菜单隐藏；取消对命令/键表先停的未保证依赖；明确缺翻译中文兜底与局部混用是 IX-11 已知行为 |
 | 0.3 | 2026-12-16 | 待复审 | lukan | 复审处置：当前语言缺键而中文回退命中时 `TryGet`/`Get` 的返回与诊断语义固定；PLAN-0008 T02b 引用更新为 0.23 菜单主链；同步 T02b 完成判据的语言兜底口径 |
 | 1.0 | 2026-12-16 | 已评审定稿 | lukan | 0.3 经平台架构与交互两视角复核接受；菜单主链范围、命令身份、本地化 TryGet/回退诊断、IMenuRegistry 规则与后续任务拆分定稿 |
+| 1.1 | 2026-12-17 | 已评审 | lukan | 同步 `PLAN-0014`/`DESIGN-0010` 的入口变化：旧顶部「插件」菜单与刷新项退役，Shell 注册「扩展」顶层菜单与「插件…」叶子；空菜单兜底继续按 D17 执行，内容提供者失败由宿主在同一入口兜底 |
 
 ## 1 目标与范围
 
@@ -74,8 +75,8 @@ public sealed record MenuItemDefinition(
 | :--- | :--- | :--- | :--- |
 | `ImageLyre.Feature.About` | `lyre.help.about` | 已有命令；菜单去掉 `Invoke` 与硬编码 `Gesture` | `DefaultShortcut = F1` 已存在 |
 | `ImageLyre.Feature.Preference` | `lyre.tools.preferences` | 执行打开首选项窗口的命令 | 原来菜单硬编码 `Ctrl+,`，迁移到命令 `DefaultShortcut` |
-| `ImageLyre.Feature.Plugins` | `lyre.plugins.refresh` | 执行刷新治理面板的命令 | 无默认快捷键；工具栏仍由独立任务处理 |
-| `ImageLyre.Module.Shell` | `lyre.theme.light`/`dark`/`system` | 执行切换主题的命令 | 无默认快捷键；ShellModule 需要命令注册表访问 |
+| `ImageLyre.Feature.Plugins` | 旧 `lyre.plugins.refresh` 已退役（`PLAN-0014`） | 不再注册旧面板/刷新菜单；本 Feature 改为插件中心内容提供者 | 旧顶层「插件」菜单、工具栏刷新按钮与旧面板随 `DESIGN-0010` 退役 |
+| `ImageLyre.Module.Shell` | `lyre.theme.light`/`dark`/`system`、`lyre.plugins.center` | 执行切换主题、打开插件中心；`lyre.plugins.center` 对应「扩展→插件…」 | 无默认快捷键；ShellModule 需要命令注册表访问 |
 
 - Preference、Plugins Feature 的依赖声明增加 `Require<ICommandRegistry>()` + `After<ICommandRegistry>()`；Shell 模块同样增加命令注册表依赖。命令句柄与现有菜单句柄一起参与启动失败回滚与 `OnStopAsync`/`OnDispose` 释放。
 - About 的 `ExecuteAboutCommandAsync` 仍在 Feature 内部存在，作为命令执行体与后续工具栏适配的共享实现；菜单不再通过 `Invoke` 调用它。菜单命令通过 `ICommandRegistry.ExecuteAsync` 进入同一执行体。
@@ -83,6 +84,8 @@ public sealed record MenuItemDefinition(
 - 命令描述符的 `DefaultShortcut` 是唯一默认键来源；菜单项不再保存 `Gesture`。Preference 原菜单字符串 `"Ctrl+,"` 迁移为 `new KeyCombination(KeyCode.Comma, ModifierKeys.Control)`（按设计用结构化键，不用字符串）。
 - 每个 Feature 的启动顺序固定为：先注册自己的本地化源（使标题与描述键立即可解析），再注册命令，最后注册菜单与菜单项；菜单注册事件是触发 Shell 刷新的最终步骤。启动失败按“菜单句柄 → 命令句柄 → 本地化源”逆序清理；由于 `ILocalizationService` 没有移除源接口，源残留按既有契约缺口登记，不能把回滚写成全部完成。
 - 已有 Shell 窗口存在时，后启动的 Feature 也走同一顺序：本地化源就绪后命令注册事件先到（菜单尚未出现），菜单注册事件最后到并触发刷新；不依赖 `ILocalizationService.AddSource` 触发事件。若后续需要运行期卸载/重装，源与订阅的移除仍是独立缺口。
+
+> 2026-12-17 后续变化：`PLAN-0014` 按 `DESIGN-0010` 落地插件中心入口。Shell 注册「扩展」顶层菜单与「插件…」叶子，叶子绑定宿主级 `lyre.plugins.center`、无默认快捷键；旧顶部「插件」菜单、旧菜单刷新项、工具栏刷新按钮与 `lyre.plugins.refresh` 显式退役。空顶层菜单仍按 D17 隐藏并记录诊断，Shell 对命令缺失/非 User 面隐藏该项的规则不变；内容提供者缺失或显示前异常由宿主在同一「扩展→插件…」入口打开兜底诊断内容，不增加第二个用户菜单功能。
 
 ### 3.3 本地化与命令展示
 

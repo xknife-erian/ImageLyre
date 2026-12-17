@@ -27,7 +27,7 @@
 ## 宿主基础设施例外
 
 - 宿主服务经强类型 `PluginsFeatureContext` 解析；`ILocalizationService` 是强类型 `Resolve<ILocalizationService>` 调用点，其余服务走 `Resolve(Type)` 的可选/延迟解析，关闭/停止不反噬启动。
-- 该新实现与 IoC 调用需在 `scripts/qa/verify-plugins-rules.json` 登记（T04 曾移除旧 Feature.Plugins 条目）；T05 按任务边界不改脚本，由 T06 复核登记并重跑门禁。
+- 该新实现与 IoC 调用已在 `scripts/qa/verify-plugins-rules.json` 登记 `PluginsFeature` 与 `PluginsFeatureContext.Localization`；T06 复核 `verify-plugins -Strict` 为 4/4、债务 0。
 
 ## 释放什么
 
@@ -53,7 +53,6 @@ dotnet tests\UnitTest.ImageLyre.Feature.Plugins\bin\Debug\net10.0\UnitTest.Image
 - 报告导出固定写到用户文档的 `ImageLyre` 目录，尚无文件选择器；预览框显示脱敏 JSON，导出按钮复用最近一次预览。
 - 自检服务当前没有 `Changed` 事件，窗口无法订阅自检变化；自检与日志在打开和手动/合并刷新时读取。
 - 概览的 Performance 数据来自可选 `IPerformanceMonitor` 快照；未实现周期采样，只有显式刷新时更新。
-- `verify-plugins` 的新 IoC 登记留待 T06 与门禁脚本同步；T05 不修改脚本。
 
 ## 边界变化时改哪份文档
 

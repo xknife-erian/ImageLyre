@@ -29,6 +29,7 @@
 | 0.25 | 2026-12-16 | 正在实施 | lukan | T02b 菜单主链由 PLAN-0012 1.1 完成（19 套 887 项、6 份 QA/smoke 与桌面 F1 复核）；T02b-T/T02b-P/T02b-S 待做；T03b ImageJ 映射与 P2–P6 未启动 |
 | 0.26 | 2026-12-17 | 正在实施 | lukan | 按 DESIGN-0009 0.3 扩充 T02b-T/P/S 口径：T02b-T 共享 `CommandRegistryICommand`；T02b-P 增加 Shell View 菜单入口与命令面板搜索/最近/手势范围；T02b-S 产出改为指南+可编译三态夹具；菜单路径、全量跨语言标题、Agent/View 分区与壳内 overlay 登记为缺口 |
 | 0.27 | 2026-12-17 | 正在实施 | lukan | T02b-T/T02b-P/T02b-S 由 PLAN-0013 1.1 完成（26 src/20 tests、1013 项、6 份 QA/smoke 与桌面命令面板冒烟）；T03b ImageJ 映射与 P2–P6 未启动；命令面板 overlay/Agent/View/Tab 分区、菜单路径/全量跨语言标题与 IME 人工冒烟登记缺口 |
+| 0.28 | 2026-12-17 | 正在实施 | lukan | `PLAN-0014` R0 已落地：插件中心与宿主自检、`lyre.plugins.center`/扩展菜单取代旧插件面板入口；`lyre.plugins.refresh` 与 Plugins 工具栏/旧插件菜单退役；T03b ImageJ 映射、P2–P6、CLI `selfcheck`/`doctor` 命令与 G-QUIESCE 仍未交付 |
 
 ## 1 目标
 
@@ -195,3 +196,7 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 - 前置缺口 G-QUIESCE（不在本期实现）：运行期单插件停用/重建须解决 cangming 管理器的 quiescence（强制停止超时/重建不得 Dispose 仍在回调或命令中的旧实例，或由插件实现延迟释放）；本期只做协作式宿主关停，不启用运行期停用/重建。
 
 下一步：T03 键表/热键核心按 PLAN-0011 §9 验收，T02b 菜单主链按 PLAN-0012 §9 验收，T02b-T/T02b-P/T02b-S 按 PLAN-0013 §9 验收；待做 T03b ImageJ 映射/IX-13 对照；P2–P6 未启动，G-QUIESCE 仍为运行期停用/重建前置缺口；命令面板 overlay/Agent/View/Tab 分区、菜单路径与全量跨语言搜索、IME 人工冒烟仍为登记缺口。
+
+## 11 PLAN-0014 后续变化（2026-12-17）
+
+`PLAN-0014` 1.1 完成 `DESIGN-0010` 1.1 的 R0：v2 发行清单与保护/操作可用性、宿主自检与 `lyre.startup/v1` 启动载荷、槽位诊断投影、Shell「扩展→插件…」与宿主级 `lyre.plugins.center`、About 同款只读插件中心窗口。旧顶部「插件」菜单、停靠面板、工具栏刷新按钮与 `lyre.plugins.refresh` 已退役；`lyre.plugins.center` 由 Shell 注册且无默认快捷键。`PLAN-0013` 的 Plugins 工具栏不再是现行交付物，About 工具栏与命令面板保留。当前收口计数为 26 src/20 tests、1084 项全绿（详见 `PLAN-0014` §8）；T03b ImageJ 映射、P2–P6、G-QUIESCE、CLI `lyre selfcheck`/`lyre doctor` 命令、R1+ 安装/启停/卸载与市场能力仍未交付，不因本次入口收敛而关闭。

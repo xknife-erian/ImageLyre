@@ -3,13 +3,12 @@
     插件形态统一（PLAN-0009 T03）的只读门禁骨架。
 
 .DESCRIPTION
-    在后续 T04–T07 之前先立 warning 基线，四项检查：
+    当前四项检查（债务基线已清空，仍保留扫描与 Strict 开关）：
     1. ISupportUsingIoC/ISupportUsingPlugin 白名单：实现类型 + Resolve<T> 目标 + 文件/调用点，
        目标必须在宿主基础设施固定例外清单内；新增未登记实现、目标或扫描点即 FAIL；
-    2. 产品 Module 的 Build 覆盖：当前 3 处登记为已知债务，输出 warning；未登记 Build 覆盖 FAIL；
-    3. context/属性形态：模块契约属性返回 T 与 Module 无 context 登记为已知债务；
-       新增未登记偏差 FAIL；
-    4. 产品插件 README 必备节（DESIGN-0005 §6 既有四节 + 插件补充节并集）：当前缺节登记为债务，
+    2. 产品 Module 的 Build 覆盖：当前无登记债务；未登记 Build 覆盖 FAIL；
+    3. context/属性形态：当前无登记债务；新增未登记偏差 FAIL；
+    4. 产品插件 README 必备节（DESIGN-0005 §6 既有四节 + 插件补充节并集）：当前 13 个产品插件齐全、无缺节债务；
        新增或未登记插件缺节 FAIL。
 
     不检查：插件间引用方向（verify-m1 已有）、动态生命周期（T04–T07 测试负责）、
@@ -24,7 +23,7 @@
               pwsh scripts/qa/verify-plugins.ps1 -SelfTest
     退出码：0 无 FAIL 且（非 -Strict 或债务为 0）；1 有 FAIL 或 -Strict 下债务非 0；
             2 脚本自身错误、缺配置或自测失败。
-    -Strict 是 T08 的升级开关：当前已登记债务非 0，默认非 Strict 只报 warning，-Strict 退出 1。
+    -Strict 是债务升级开关：当前已登记债务为 0，-Strict 仍要求全部 PASS；若未来新增债务则按 Strict 退出 1。
     脚本从 $PSScriptRoot 反推仓库根，不依赖当前工作目录。
 
     ponytail：正则/符号扫描会剥离 C# 注释但不解析字符串与类体边界，按当前插件源码结构取最小实现；

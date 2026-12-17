@@ -6,6 +6,7 @@
 | 0.2 | 2026-12-17 | 待复审 | lukan | 两视角评审处置：补 View 菜单命令面板入口；适配器强制 UI 上下文/按命令过滤/Dispose 语义；命令面板窗口失活关闭、IME 安全键盘路径、普通/最近模式与搜索矩阵、现有手势统一；三态模板载体明确为指南+夹具 |
 | 0.3 | 2026-12-17 | 待复审 | lukan | 复审处置：正文与计划同步 View 菜单入口与三态模板载体；IME 组合状态可判定时恢复搜索框 Enter/方向/Esc；搜索范围明确为当前语言标题+DisplayName+Keywords+分类/描述/CommandId，菜单路径与全量跨语言标题登记为缺口 |
 | 1.0 | 2026-12-17 | 已定稿 | lukan | 平台与交互复审接受；预算范围为实现 T02b-T 共享工具栏适配、T02b-P 命令面板 Feature（View 菜单入口、当前语言+Keywords 搜索、最近、Ctrl+K/Ctrl+9、IME 安全、失活关闭）与 T02b-S 指南+编译夹具；外观稿完整分区/overlay/菜单路径/跨语言全标题为登记缺口 |
+| 1.1 | 2026-12-17 | 已评审 | lukan | 同步 `PLAN-0014`/`DESIGN-0010`：T02b-T 的 Plugins 工具栏与 `lyre.plugins.refresh` 随旧插件面板退役；About 工具栏与命令面板设计不变 |
 
 ## 1 目标与范围
 
@@ -21,7 +22,7 @@
 | :--- | :--- |
 | D1 | 在 `ImageLyre.Shell.Attachments` 新增共享 `CommandRegistryICommand : System.Windows.Input.ICommand, IDisposable`，以 `CommandId` 查询 `ICommandRegistry.CanExecute` 并异步执行 `ExecuteAsync`；不在各 Feature 重复包装 |
 | D2 | 工具栏适配器不直接调用 Feature；CanExecute 不可用时按钮禁用；构造必须在 UI 线程或显式注入 `SynchronizationContext`，无法取得 UI 上下文时构造抛出 `InvalidOperationException`；只对自身 `CommandId` 的单条事件与批量 `AvailabilityChanged` 触发 `CanExecuteChanged`；Dispose 后 `CanExecute=false`、`Execute` 无操作、丢弃排队通知，Feature 负责构造/释放 |
-| D3 | About/Plugins 工具栏改用共享适配器，删除 `ShowAboutCommand`/`RefreshCommand` 手写包装；Preference 无工具栏不受影响；工具栏标题与图标不改 |
+| D3 | About 工具栏改用共享适配器；Plugins 工具栏随 `PLAN-0014` 的旧插件面板退役；Preference 无工具栏不受影响；工具栏标题与图标不改 |
 | D4 | 新增 `ImageLyre.Feature.CommandPalette`（插件 Id `lyre.feature.commandpalette`）：`Require<ICommandRegistry>`，`Optional<IKeybindingService>`、`Optional<IHabitService>`；由 `ISupportUsingIoC` 取本地化服务，不依赖菜单注册表 |
 | D5 | 注册 `lyre.commands.palette`（Ctrl+K）与 `lyre.commands.recent`（Ctrl+9）两个 User 命令；Shell 的 View 菜单同时承载 `lyre.commands.palette` 命令项作为不依赖快捷键/键表的入口（命令属于命令面板 Feature，菜单项属于 Shell）；`palette` 打开普通模式，`recent` 打开最近模式 |
 | D6 | 命令面板使用无边框、无模态的 AtomUI `Window` 作为浮动层，宽 560、最大高 480，居中拥有者；窗口失活/放弃激活时自动关闭，避免主窗口在面板仍可见时接收全局快捷键；当前没有壳内 overlay 槽位，不修改 `ShellSlots`；窗口式实现与后续壳内 overlay 的差异登记为已知限制 |
@@ -63,9 +64,11 @@ public sealed class CommandRegistryICommand : System.Windows.Input.ICommand, IDi
 ### 3.2 工具栏迁移
 
 - About：删除 `Internal/ShowAboutCommand.cs`；`RegisterAttachments` 用 `CommandRegistryICommand(commands, "lyre.help.about", ...)` 构造 `ToolbarButtonAttachment`；Feature 持有适配器，在 OnStart 之后创建，在 OnStop/OnDispose 释放。现有关闭关于窗口、命令注册与单实例逻辑不改。
-- Plugins：删除 `Internal/RefreshCommand.cs`；工具栏改用 `lyre.plugins.refresh` 的共享适配器；治理刷新仍由命令执行体完成；Feature 负责释放。工具栏原有图标、分组、排序与标题保留。
+- Plugins：本设计原将 `Internal/RefreshCommand.cs` 替换为 `lyre.plugins.refresh` 的共享适配器；`PLAN-0014`/`DESIGN-0010` 已将旧插件面板、工具栏刷新按钮与 `lyre.plugins.refresh` 一起退役，当前不再存在 Plugins 工具栏命令，Feature 只保留插件中心内容提供者职责。
 - About/Plugins 的工具栏 `Title` 继续由 Feature 用本地化服务取文本；T02b-T 不改工具栏渲染器，不对 `ToolbarButtonAttachment` 契约做破坏性修改。
-- 测试：共享适配器的 CanExecute/执行/异常/结果/事件/Dispose/同步上下文；About/Plugins 工具栏在命令不可用时禁用、可用时点击执行同一 CommandId；Feature 停止后释放适配器；无直接 Feature 回调路径。
+- 测试：共享适配器的 CanExecute/执行/异常/结果/事件/Dispose/同步上下文；About 工具栏在命令不可用时禁用、可用时点击执行同一 CommandId；Feature 停止后释放适配器；无直接 Feature 回调路径；Plugins 工具栏退役后的旧断言不得作为回归保留。
+
+> 2026-12-17 后续变化：Plugins 工具栏不再是现行交付物；相关旧工具栏命令与测试随 `PLAN-0014` 退役。About 工具栏仍使用 `lyre.help.about` 与共享适配器；插件中心入口由 Shell 的「扩展→插件…」和宿主级 `lyre.plugins.center` 提供，详见 `DESIGN-0010` 与 `PLAN-0014`。
 
 ## 4 T02b-P 命令面板
 

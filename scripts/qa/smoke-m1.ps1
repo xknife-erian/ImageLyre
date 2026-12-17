@@ -2,7 +2,7 @@
 #
 # 用法：pwsh -File scripts/qa/smoke-m1.ps1 [-Configuration Debug]
 # 前置：先 dotnet build src/ImageLyre.slnx；脚本不负责构建。
-# 判据：五条各输出 PASS（无界面过滤、扫描路线、关于注册、插件面板注册、Feature 数量），任一失败以退出码 1 结束，失败原因打印到 stderr。
+# 判据：五条各输出 PASS（无界面过滤、扫描路线、关于注册、插件中心内容提供者注册、Feature 数量），任一失败以退出码 1 结束，失败原因打印到 stderr。
 # 菜单展开与中英切换由 tests/UnitTest.ImageLyre.UI.Headless 的 headless 测试覆盖，不在本脚本重复。
 
 param(
@@ -93,7 +93,7 @@ if ($desktop.ExitCode -ne 0) {
     $failures.Add("桌面冒烟退出码为 $($desktop.ExitCode)，应为 0")
 }
 Assert-Contains -Name '关于功能注册' -Text $desktop.StdErr -Expected '关于 Feature 已启动，帮助菜单已注册。'
-Assert-Contains -Name '插件面板注册' -Text $desktop.StdErr -Expected '插件面板 Feature 已启动，插件菜单已注册。'
+Assert-Contains -Name '插件中心注册' -Text $desktop.StdErr -Expected '插件中心内容提供者已注册。'
 Assert-Contains -Name '桌面 Feature 数量' -Text $desktop.StdErr -Expected 'Feature 附着注册完毕，共 4 个已启动 Feature'
 
 if ($failures.Count -gt 0) {

@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lyre.selfcheck/v1",
+  "title": "ImageLyre 自检报告 v1",
+  "description": "宿主自检快照经 SelfCheckReportFormatter 脱敏后的公共摘要或支持包；原始快照不直接作为 CLI 输出。摘要默认不包含日志尾，支持包只有在显式勾选后才带日志尾。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "capturedAt",
+    "launchId",
+    "sessionId",
+    "welcomeSessionAssociated",
+    "appVersion",
+    "buildConfig",
+    "buildHash",
+    "gitCommit",
+    "gitBranch",
+    "osDescription",
+    "runtimeVersion",
+    "processArchitecture",
+    "processId",
+    "processStartTime",
+    "executablePath",
+    "modeSwitches",
+    "startupSteps",
+    "startupElapsedMs",
+    "workingSetBytes",
+    "threadCount",
+    "logDirectory",
+    "recentLogFile",
+    "startupReportPath",
+    "issues",
+    "availability",
+    "includesLogTail",
+    "logTail"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lyre.selfcheck/v1"
+    },
+    "capturedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "launchId": {
+      "type": "string"
+    },
+    "sessionId": {
+      "type": ["string", "null"]
+    },
+    "welcomeSessionAssociated": {
+      "type": "boolean"
+    },
+    "appVersion": {
+      "type": "string"
+    },
+    "buildConfig": {
+      "type": "string"
+    },
+    "buildHash": {
+      "type": ["string", "null"]
+    },
+    "gitCommit": {
+      "type": ["string", "null"]
+    },
+    "gitBranch": {
+      "type": ["string", "null"]
+    },
+    "osDescription": {
+      "type": "string"
+    },
+    "runtimeVersion": {
+      "type": "string"
+    },
+    "processArchitecture": {
+      "type": "string"
+    },
+    "processId": {
+      "type": "integer"
+    },
+    "processStartTime": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "executablePath": {
+      "type": ["string", "null"]
+    },
+    "modeSwitches": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["--dev", "--version", "--help", "--plugins", "--platform", "plugins", "platform", "--text"]
+      }
+    },
+    "startupSteps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "group",
+          "phase",
+          "outcome",
+          "elapsedMs",
+          "errorType",
+          "rolledBack",
+          "diagnostics"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string",
+            "enum": ["Host", "Presentation"]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["Completed", "Aborted", "Failed", "Degraded"]
+          },
+          "elapsedMs": {
+            "type": "number"
+          },
+          "errorType": {
+            "type": ["string", "null"]
+          },
+          "rolledBack": {
+            "type": "boolean"
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["module", "message"],
+              "properties": {
+                "module": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "startupElapsedMs": {
+      "type": "number"
+    },
+    "workingSetBytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "threadCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "logDirectory": {
+      "type": ["string", "null"]
+    },
+    "recentLogFile": {
+      "type": ["string", "null"]
+    },
+    "startupReportPath": {
+      "type": ["string", "null"]
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message", "field"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "LYRE-SELF-001",
+              "LYRE-SELF-002",
+              "LYRE-SELF-003",
+              "LYRE-SELF-004",
+              "LYRE-SELF-005"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "field": {
+            "type": ["string", "null"]
+          }
+        }
+      }
+    },
+    "availability": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "state", "reason"],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "state": {
+            "type": "integer",
+            "enum": [0, 1, 2],
+            "description": "SelfCheckAvailabilityState 枚举值：0=Available、1=NotApplicable、2=Unavailable。"
+          },
+          "reason": {
+            "type": ["string", "null"]
+          }
+        }
+      }
+    },
+    "includesLogTail": {
+      "type": "boolean"
+    },
+    "logTail": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["available", "logFile", "bytesRead", "lines", "truncated", "errorCode", "reason"],
+          "properties": {
+            "available": {
+              "type": "boolean"
+            },
+            "logFile": {
+              "type": ["string", "null"]
+            },
+            "bytesRead": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "errorCode": {
+              "type": ["string", "null"]
+            },
+            "reason": {
+              "type": ["string", "null"]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

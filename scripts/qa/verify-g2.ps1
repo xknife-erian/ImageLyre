@@ -3,7 +3,7 @@
     G2 只读治理的静态检查脚本。
 
 .DESCRIPTION
-    在完整树上检查六类约束：治理契约纯度、治理工程依赖、三份 schema、发行清单、命令 Id 唯一性与面板工程边界。
+    在完整树上检查六类约束：治理契约纯度、治理工程依赖、四份 schema、发行清单、命令 Id 唯一性与插件中心 Feature 边界。
     每项打印 PASS/FAIL 及一行原因；任一项失败时退出码为 1。脚本只读，不修改任何文件。
 
 .NOTES
@@ -171,8 +171,12 @@ function Test-Schemas {
             ExpectedId = 'lyre.platform/v1'
         },
         [pscustomobject]@{
-            File = 'lyre.release-manifest.v1.schema.json'
-            ExpectedId = 'lyre.release-manifest/v1'
+            File = 'lyre.release-manifest.v2.schema.json'
+            ExpectedId = 'lyre.release-manifest/v2'
+        },
+        [pscustomobject]@{
+            File = 'lyre.selfcheck.v1.schema.json'
+            ExpectedId = 'lyre.selfcheck/v1'
         })
 
     $details = [System.Collections.Generic.List[string]]::new()
@@ -198,11 +202,11 @@ function Test-Schemas {
 
     if ($details.Count -gt 0) {
         return New-CheckResult -Name '3. schema 存在且可解析' -Pass $false `
-            -Reason '三份 G2 schema 缺失、不可解析或 $id 不匹配。' -Details @($details)
+            -Reason '四份 schema 缺失、不可解析或 $id 不匹配。' -Details @($details)
     }
 
     return New-CheckResult -Name '3. schema 存在且可解析' -Pass $true `
-        -Reason 'lyre.plugins、lyre.platform 与 lyre.release-manifest 三份 schema 均存在、可解析且 $id 匹配。'
+        -Reason 'lyre.plugins、lyre.platform、lyre.release-manifest/v2 与 lyre.selfcheck/v1 四份 schema 均存在、可解析且 $id 匹配。'
 }
 
 function Test-ReleaseManifest {
@@ -221,8 +225,8 @@ function Test-ReleaseManifest {
             -Reason "release.manifest.json 无法解析：$($_.Exception.Message)"
     }
 
-    if ($manifest.schema -ne 'lyre.release-manifest/v1') {
-        $details.Add("schema 为 '$($manifest.schema)'，预期 'lyre.release-manifest/v1'。")
+    if ($manifest.schema -ne 'lyre.release-manifest/v2') {
+        $details.Add("schema 为 '$($manifest.schema)'，预期 'lyre.release-manifest/v2'。")
     }
 
     $required = @($manifest.requiredContracts)
@@ -236,6 +240,38 @@ function Test-ReleaseManifest {
         }
         if ([string]::IsNullOrWhiteSpace([string]$item.reason)) {
             $details.Add('requiredContracts 中存在缺少 reason 的条目。')
+        }
+    }
+
+    foreach ($collection in @('officialPlugins', 'protectedPlugins', 'criticalPlugins')) {
+        $items = @($manifest.$collection)
+        if ($items.Count -eq 0) {
+            $details.Add("$collection 为空。")
+            continue
+        }
+
+        $nonEmpty = @($items | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+        if ($nonEmpty.Count -ne $items.Count) {
+            $details.Add("$collection 中存在空白插件 Id。")
+        }
+
+        $duplicates = @($items | Group-Object | Where-Object { $_.Count -gt 1 })
+        foreach ($duplicate in $duplicates) {
+            $details.Add("$collection 存在重复插件 Id：$($duplicate.Name)。")
+        }
+    }
+
+    $protected = @($manifest.protectedPlugins)
+    $critical = @($manifest.criticalPlugins)
+    if ($protected.Count -ne 13) {
+        $details.Add("protectedPlugins 为 $($protected.Count) 项，预期 13 项。")
+    }
+    if ($critical.Count -ne 3) {
+        $details.Add("criticalPlugins 为 $($critical.Count) 项，预期 3 项。")
+    }
+    foreach ($criticalId in $critical) {
+        if ($protected -notcontains $criticalId) {
+            $details.Add("criticalPlugins 中的 $criticalId 不在 protectedPlugins 内。")
         }
     }
 
@@ -255,7 +291,7 @@ function Test-ReleaseManifest {
     }
 
     return New-CheckResult -Name '4. 发行清单' -Pass $true `
-        -Reason "发行清单 schema 正确，$($required.Count) 条 requiredContracts 均有 contract/reason，且 csproj 有 Content 分发。"
+        -Reason "发行清单 schema 为 v2，$($required.Count) 条 requiredContracts 均有 contract/reason，13 个 protected、3 个 critical 且 critical 均为 protected，csproj 有 Content 分发。"
 }
 
 function Test-CommandIds {
@@ -277,7 +313,11 @@ function Test-CommandIds {
         $details.Add("重复 CommandId：$($group.Name)（$($group.Count) 次）")
     }
 
-    foreach ($required in @('lyre.plugins.refresh', 'lyre.help.about')) {
+    if ($ids -contains 'lyre.plugins.refresh') {
+        $details.Add('已退役 CommandId 仍存在：lyre.plugins.refresh')
+    }
+
+    foreach ($required in @('lyre.plugins.center', 'lyre.help.about')) {
         if ($ids -notcontains $required) {
             $details.Add("缺少 CommandId：$required")
         }
@@ -285,11 +325,11 @@ function Test-CommandIds {
 
     if ($details.Count -gt 0) {
         return New-CheckResult -Name '5. 命令 Id 唯一' -Pass $false `
-            -Reason '命令 Id 有重复或缺少 G2 必需项。' -Details @($details)
+        -Reason '命令 Id 有重复、缺少 lyre.plugins.center/lyre.help.about 或仍登记已退役的 lyre.plugins.refresh。' -Details @($details)
     }
 
     return New-CheckResult -Name '5. 命令 Id 唯一' -Pass $true `
-        -Reason "扫描到 $($ids.Count) 个 CommandId，无重复，且包含 lyre.plugins.refresh 与 lyre.help.about。"
+        -Reason "扫描到 $($ids.Count) 个 CommandId，无重复，包含 lyre.plugins.center 与 lyre.help.about，且不存在 lyre.plugins.refresh。"
 }
 
 function Test-PanelBoundary {
@@ -313,12 +353,12 @@ function Test-PanelBoundary {
     }
 
     if ($details.Count -gt 0) {
-        return New-CheckResult -Name '6. 面板工程边界' -Pass $false `
-            -Reason '面板工程缺 README 或引用了 Module。' -Details @($details)
+        return New-CheckResult -Name '6. 插件中心 Feature 边界' -Pass $false `
+            -Reason '插件中心 Feature 缺 README 或引用了 Module。' -Details @($details)
     }
 
-    return New-CheckResult -Name '6. 面板工程边界' -Pass $true `
-        -Reason '面板工程有 README，且未引用任何 ImageLyre.Module.* 工程。'
+    return New-CheckResult -Name '6. 插件中心 Feature 边界' -Pass $true `
+        -Reason '插件中心 Feature 有 README，且未引用任何 ImageLyre.Module.* 工程。'
 }
 
 try {

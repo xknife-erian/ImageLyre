@@ -179,9 +179,12 @@ if (-not $text.StdOut.Contains('插件治理', [System.StringComparison]::Ordina
 if (-not $text.StdOut.Contains('lyre.feature.plugins', [System.StringComparison]::Ordinal)) {
     $details.Add('stdout 缺少 lyre.feature.plugins。')
 }
+if (-not $text.StdOut.Contains('名称: 插件中心', [System.StringComparison]::Ordinal)) {
+    $details.Add('stdout 缺少插件中心名称。')
+}
 
 Add-Result -Name '3. plugins --text' -Pass ($details.Count -eq 0) `
-    -Reason '文本模式输出插件治理与插件面板 Id 检查。' -Details @($details)
+    -Reason '文本模式输出插件清单与插件中心 Id/名称检查。' -Details @($details)
 
 # 4. governance hook
 $hook = Invoke-App -Arguments @('--dev') -Environment @{
@@ -237,8 +240,11 @@ if ($restrictedMoved) {
         if (-not $restricted.StdErr.Contains('受限=True', [System.StringComparison]::Ordinal)) {
             $details.Add('stderr 缺少「受限=True」。')
         }
-        if (-not $restricted.StdErr.Contains('状态栏片段已附着', [System.StringComparison]::Ordinal)) {
-            $details.Add('stderr 缺少「状态栏片段已附着」。')
+        if (-not $restricted.StdErr.Contains('扩展菜单已注册：插件…。', [System.StringComparison]::Ordinal)) {
+            $details.Add('stderr 缺少「扩展菜单已注册：插件…。」。')
+        }
+        if (-not $restricted.StdErr.Contains('Feature 附着注册完毕', [System.StringComparison]::Ordinal)) {
+            $details.Add('stderr 缺少「Feature 附着注册完毕」。')
         }
     }
     finally {
@@ -258,7 +264,7 @@ if ($restrictedMoved) {
 }
 
 Add-Result -Name '5. 受限模式' -Pass ($details.Count -eq 0) `
-    -Reason '移出 Platform.dll 后受限、状态栏片段与恢复检查。' -Details @($details)
+    -Reason '移出 Platform.dll 后受限、扩展菜单/Feature 附着与恢复检查。' -Details @($details)
 
 # 6. Platform 恢复后的可见性
 $details = [System.Collections.Generic.List[string]]::new()

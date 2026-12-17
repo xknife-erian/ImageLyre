@@ -11,10 +11,10 @@
 | `verify-m1.ps1` | M1 七类静态检查 | 引用方向、机制层词表、通配引用计数、工程 README、平台专属符号、壳契约纯度、Bootstrap 无 UI 引用 |
 | `verify-theme.ps1` | Lyre Lab 主题边界静态检查 | 主题 Token 白名单、壳颜色字面量、非壳插件主题切换 API；`-SelfTest` 验证误报/漏报 |
 | `verify-plugins.ps1` | 插件形态门禁骨架 | IoC/Plugin 白名单（实现类型 + 目标 + 文件/调用点）、Build/上下文/属性/README 债务基线、README 必备节；`-Strict` 将已登记债务升级为失败；`-SelfTest` 验证误报/漏报 |
-| `smoke-m1.ps1` | M1 回归与 Feature 注册 | 无界面 `--plugins` 的 Feature 0、About 与 Plugins 注册、桌面 4 个 Feature；菜单展开与中英切换由 `tests/UnitTest.ImageLyre.UI.Headless` 的 headless 测试覆盖 |
-| `verify-g2.ps1` | G2 治理静态检查 | 治理契约纯度、治理工程依赖、三份 schema、发行清单与分发项、命令 Id 唯一、面板工程 README/边界 |
+| `smoke-m1.ps1` | M1 回归与 Feature 注册 | 无界面 `--plugins` 的 Feature 0、About 注册、插件中心内容提供者注册、桌面 4 个 Feature；菜单展开与中英切换由 `tests/UnitTest.ImageLyre.UI.Headless` 的 headless 测试覆盖 |
+| `verify-g2.ps1` | G2 治理静态检查 | 治理契约纯度、治理工程依赖、四份 schema（含 manifest v2 与 selfcheck v1）、发行清单与保护名单、命令 Id 唯一、插件中心 Feature README/边界 |
 | `smoke-g2.ps1` | G2 治理 CLI 与受限模式 | `plugins`/`platform` JSON、`plugins --text`、治理钩子、临时移出 Platform.dll 的受限与恢复 |
-| `theme-capture.ps1` | 截取主窗体/菜单/关于/工具提示 | 按 Light/Dark/System 准备偏好，PrintWindow/屏幕裁剪输出 `main-`/`menu-`/`dialog-`/`tooltip-<appearance>.png`、stderr 与 metadata；首帧明确写 `first-frame=unavailable` |
+| `theme-capture.ps1` | 截取主窗体/菜单/关于/工具提示 | 按 Light/Dark/System 准备偏好，PrintWindow/屏幕裁剪输出 `main-`/`menu-`/`dialog-`/`tooltip-<appearance>.png`、stderr 与 metadata；Tooltip 目标为工具条「关于」按钮，首帧明确写 `first-frame=unavailable` |
 | `theme-visual.ps1` | 按采样 JSON 验图 | 18 点相对坐标、±通道容差/邻域、对比度阈值；输出 PASS/FAIL/NOT-COVERED 汇总 |
 | `theme-follow.ps1` | 运行时系统明暗跟随 | 临时切换 `AppsUseLightTheme` 并广播，截 before/after、比像素、查 `theme.commit`，finally 恢复注册表 |
 
@@ -65,7 +65,7 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 
 白名单、债务与 README 字段是 `scripts/qa/verify-plugins-rules.json` 的可执行数据，不是埋在脚本里的数组；JSON 的 `source` 字段标明同源于 `PLAN-0009` T03 与 `DESIGN-0005` §3.2、§3.3、§6。设计或计划变化时同步 JSON、`verify-plugins.ps1` 与本文件。
 
-1. **IoC/Plugin 白名单**：扫描 `src/Plugins` 下 `ISupportUsingIoC`/`ISupportUsingPlugin` 实现类型、每个 `Resolve<T>` 目标与 `IPluginManager.Plugins` 扫描点，按实现类型 + 允许目标类型/文件/调用点登记。`Resolve<T>` 目标必须限于宿主基础设施固定例外（`ILocalizationService`、`IMenuRegistry`、`IPluginGovernance`、`IThemeService`）；当前 11 处 `Resolve`、5 个 `ISupportUsingIoC` 实现与 `PreferencesServiceModule` 的 1 个扫描点在基线内。新增未登记实现、目标、扫描点，或已登记插件内新增 `Resolve<模块契约>`，都 FAIL。
+1. **IoC/Plugin 白名单**：扫描 `src/Plugins` 下 `ISupportUsingIoC`/`ISupportUsingPlugin` 实现类型、每个 `Resolve<T>` 目标与 `IPluginManager.Plugins` 扫描点，按实现类型 + 允许目标类型/文件/调用点登记。`Resolve<T>` 目标必须限于宿主基础设施固定例外（`ILocalizationService`、`IMenuRegistry`、`IPluginGovernance`、`IThemeService`、`IPluginProtectionPolicy`、`IPluginOperationAvailability`、`ISelfCheckDiagnostics`、`ISlotDiagnostics`、`IPluginCenterHost`）；当前 10 处 `Resolve`、5 个 `ISupportUsingIoC` 实现与 `PreferencesServiceModule` 的 1 个扫描点在基线内。新增未登记实现、目标、扫描点，或已登记插件内新增 `Resolve<模块契约>`，都 FAIL。
 2. **Build 覆盖/债务**：扫描产品 Module 的 `Build(params object[] args)` 覆盖；T04/T05/T06 已移除 ShellModule、PreferencesServiceModule、HabitServiceModule 的覆盖，当前无 Build 覆盖债务；未登记 Build 覆盖 FAIL。
 3. **上下文/属性形态**：扫描 context 的 `Use`/`UseOptional` 与 Module 是否 `UseContext`；T04/T05/T06 已迁走 ShellModuleContext.Habits、为 PreferencesServiceModule 与 HabitServiceModule 补 context，T07 已把 PerformanceModuleContext.Capabilities、PreferenceFeatureContext.Preferences、PluginsFeatureContext.Platform/Performance 迁移到 `Lazy`，当前无上下文/属性债务；新增未登记偏差 FAIL。不要求必须有 `OnStop`/`OnDispose`。
 4. **README 必备节**：按 `DESIGN-0005` 的既有四节 + 插件补充节（提供什么、宿主基础设施例外、释放什么、测试接缝、已知缺口）并集检查产品插件 README；T04–T07 已补齐全部产品插件 README，当前 13 个产品插件必备节齐全，无 README 缺节债务；新增或未登记插件缺节 FAIL。
@@ -78,8 +78,8 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 
 - 参数：`-OutDir`（必填）、`-Appearance Light|Dark|System`（默认 `System`）、`-Surface Main|Menu|About|Tooltip`（默认 `Main`）、`-TimeoutSeconds`（默认 30）。
 - 在临时目录生成 `preferences.toml`（`id=LyreLab`、`appearance=<小写>`），并用 `LYRE_PLUGIN_USER_DATA`、`LYRE_LOG_DIR` 指向临时目录隔离插件数据与日志。主题存储当前不读环境变量，脚本把临时偏好暂存到 `%APPDATA%/ImageLyre/preferences.toml`，退出时恢复原文件或删除本次写入；这是脚本的 `ponytail` 妥协，存储将来支持路径覆盖时应删除暂存。
-- 启动 `ImageLyre.App.exe --dev`，等待主窗体。`-Surface Main` 用 `PrintWindow(PW_RENDERFULLCONTENT)` 截整窗后裁客户区，保存 `main-<appearance>.png`；`-Surface Menu` 用 UIA 展开「视图」菜单，取三项菜单项外接矩形，只保存 `menu-<appearance>.png`（不拿主窗体冒充菜单）；`-Surface About` 用 UIA「帮助 → 关于」打开关于窗口（Help 展开失败时用工具条「关于」同一入口兜底），只截关于窗口（含标题栏），保存 `dialog-<appearance>.png`；`-Surface Tooltip` 找刷新按钮并悬停，截 ToolTip 顶层 + 外沿 8px，保存 `tooltip-<appearance>.png`。同时保留 `stderr[-surface]-<appearance>.log`、`stdout[-surface]-<appearance>.log` 与 `capture[-surface]-<appearance>.json`。首帧捕获不可靠，输出明确写 `first-frame=unavailable`，不伪造首帧。
-- 当前会话 Win32 光标实测：刷新按钮 HelpText=`刷新插件状态`，但外部桌面持续移动光标/抢前台，T03c 接入 ToolTip Token 后仍无法稳定出现 ToolTip 顶层，未取得 `tooltip-<appearance>.png`；tooltip 两点保持 not-covered，不假 pass。脚本删除旧目标、打印人工步骤并退出 3，诊断含按钮矩形、光标、HelpText、前台窗口与全部顶层窗口。
+- 启动 `ImageLyre.App.exe --dev`，等待主窗体。`-Surface Main` 用 `PrintWindow(PW_RENDERFULLCONTENT)` 截整窗后裁客户区，保存 `main-<appearance>.png`；`-Surface Menu` 用 UIA 展开「视图」菜单，取三项菜单项外接矩形，只保存 `menu-<appearance>.png`（不拿主窗体冒充菜单）；`-Surface About` 用 UIA「帮助 → 关于」打开关于窗口（Help 展开失败时用工具条「关于」同一入口兜底），只截关于窗口（含标题栏），保存 `dialog-<appearance>.png`；`-Surface Tooltip` 找工具条「关于」按钮并悬停，截 ToolTip 顶层 + 外沿 8px，保存 `tooltip-<appearance>.png`。同时保留 `stderr[-surface]-<appearance>.log`、`stdout[-surface]-<appearance>.log` 与 `capture[-surface]-<appearance>.json`。首帧捕获不可靠，输出明确写 `first-frame=unavailable`，不伪造首帧。
+- 当前会话 Win32 光标实测：工具条「关于」按钮 HelpText=`关于`，但外部桌面持续移动光标/抢前台，T03c 接入 ToolTip Token 后仍无法稳定出现 ToolTip 顶层，未取得 `tooltip-<appearance>.png`；tooltip 两点保持 not-covered，不假 pass。脚本删除旧目标、打印人工步骤并退出 3，诊断含按钮矩形、光标、HelpText、前台窗口与全部顶层窗口。
 - 退出码：`0` 成功；`3` 非 Windows、找不到主窗体、菜单/关于 UIA 失败、ToolTip 未出现、PrintWindow 失败或全黑图，打印人工步骤（偏好 TOML、启动命令、目标路径、恢复提醒），旧目标会先删除，不拿旧 PNG 冒充；`2` 缺主程序/参数前置错误；`1` 其它失败。
 
 `theme-visual.ps1`：
@@ -121,7 +121,7 @@ T01b 已把「视图」菜单接进主题：基础段与暗色条件段各写 `M
 - `verify-plugins`：默认仅未登记偏差退出 `1`，已登记债务报 warning 并退出 `0`；`-Strict` 下债务非 0 也退出 `1`；规则缺失、脚本错误或自测失败退出 `2`。
 - 退出码 `3`：`theme-capture` 的人工退路（非 Windows、找不到窗体、PrintWindow 失败/全黑），或 `theme-follow` 的注册表不可读/不可写/恢复失败/广播失败；此时必须按打印步骤手工处理，不能拿旧 PNG 冒充。
 - `smoke-g2` 的受限用例无论断言是否失败都先恢复 Platform.dll；恢复后额外用 `--plugins` 断言 `lyre.capability.platform` 仍可见。
-- `verify-g2` 的命令 Id 用正则近似扫描源码中的 `CommandId:`/`CommandId=` 字面量；重复或缺少 `lyre.plugins.refresh`、`lyre.help.about` 都失败。
+- `verify-g2` 的命令 Id 用正则近似扫描源码中的 `CommandId:`/`CommandId=` 字面量；重复、缺少 `lyre.plugins.center`/`lyre.help.about` 或仍登记已退役的 `lyre.plugins.refresh` 都失败。
 - `ponytail`：七类静态检查是 M1 的最小集，G2 之后已扩到治理契约与清单校验；故障样本 `ImageLyre.Module.Broken` 只进 Debug 输出是 M1 约定，G4 装包后由发行清单取代。
 
 ## 边界变化时改哪份文档

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lyre.release-manifest/v2",
+  "title": "ImageLyre 发行清单 v2",
+  "description": "登记发行必须存在的契约、官方插件与保护策略；不复制插件元数据。v1 仅保留给迁移与工具读取，启动路径只接受 v2。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "requiredContracts",
+    "officialPlugins",
+    "protectedPlugins",
+    "criticalPlugins"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lyre.release-manifest/v2"
+    },
+    "requiredContracts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contract", "reason"],
+        "properties": {
+          "contract": {
+            "type": "string",
+            "minLength": 1,
+            "description": "契约全名，例如 ImageLyre.Contracts.Platform.IPlatformCapabilities。"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "该契约为什么必须存在。"
+          }
+        }
+      }
+    },
+    "officialPlugins": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "官方插件 Id。"
+      }
+    },
+    "protectedPlugins": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "受保护插件 Id；当前底座阶段不可由用户停用或卸载。"
+      }
+    },
+    "criticalPlugins": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "description": "启动关键插件 Id；缺失或启动失败会显式阻断启动。"
+      }
+    }
+  }
+}

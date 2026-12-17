@@ -6,6 +6,7 @@
 | 1.1 | 2026-11-19 | 研发契约 | lukan | 产品口径改挂 PRD 4.1 的 CORE-14；测量选项、列序与对照容差改挂 `../requirements/measurement-baseline.md`；章节编号由 5.17.x 改为 1.x，内容不变 |
 | 1.2 | 2026-11-23 | 研发契约 | lukan | 宿主拓扑改为单入口双宿主：CLI 是 `ImageLyre.App` 的无界面模式，与桌面共用启动链与插件集，不初始化 AtomUI、Avalonia 或 SkiaSharp；删除已归档的 ADR-0006 与 `src/Apps/ImageLyre.Cli` 引用；废止 NativeAOT 单文件 CLI 与“CLI 输出目录不含 UI 程序集”的断言（单入口的必然结果，AOT 为 ADR-0001 非目标）；命令形状、JSON 与退出码不变 |
 | 1.3 | 2026-12-01 | 研发契约 | lukan | 增补 G2 治理命令 `plugins` 与 `platform`：两者走 `lyre.cli/v1` 信封、默认 JSON、`--text` 人读，`data` 分别按 `lyre.plugins/v1` 与 `lyre.platform/v1` 校验；`capabilities` 仍专指 Agent 工具清单；M1 的 `--version`、`--plugins`、`--help` 登记为过渡开关 |
+| 1.4 | 2026-12-17 | 研发契约 | lukan | R0 插件中心/自检同步：登记 `lyre.release-manifest/v2` 与 `lyre.selfcheck/v1` schema 口径，保留 v1 清单给迁移/工具；`lyre.plugins.refresh` 退役不影响 CLI 命令；R0 不新增 `lyre selfcheck`/`lyre doctor` 命令，仅共享宿主自检实现与报告格式化 |
 
 > 本文是研发契约，不是产品需求。产品经理只定义“要什么、为什么、怎样算好”；命令形状、JSON Schema、退出码、宿主拓扑与实现约束由研发在此维护。本文的产品落点是 PRD 4.1 的 CORE-14，测量口径与对照容差以 `../requirements/measurement-baseline.md` 为准，两者冲突时以交付物为准并回写本文。
 
@@ -75,9 +76,11 @@ lyre batch --manifest /data/files.json --out-dir /data/out --jobs 4 --cache-budg
 }
 ```
 
-`capabilities` 使用同一信封，`data` 按 `lyre.agent/v1` 校验；`lyre schema` 的 `schemas` 登记 `lyre.registry/v1`、`lyre.args/v1`、`lyre.cli/v1`、`lyre.agent/v1`、`lyre.info/v1`、`lyre.version/v1`、`lyre.doctor/v1`、`lyre.measure/v1`、`lyre.sidecar/v1`、`lyre.roi/v1`、`lyre.batch.manifest/v1`、`lyre.batch/v1`、`lyre.calibration/v1`、`lyre.host/v1`、`lyre.plugins/v1`、`lyre.platform/v1`；plan/event/audit 属 v1.1。
+`capabilities` 使用同一信封，`data` 按 `lyre.agent/v1` 校验；`lyre schema` 的 `schemas` 登记 `lyre.registry/v1`、`lyre.args/v1`、`lyre.cli/v1`、`lyre.agent/v1`、`lyre.info/v1`、`lyre.version/v1`、`lyre.doctor/v1`、`lyre.measure/v1`、`lyre.sidecar/v1`、`lyre.roi/v1`、`lyre.batch.manifest/v1`、`lyre.batch/v1`、`lyre.calibration/v1`、`lyre.host/v1`、`lyre.plugins/v1`、`lyre.platform/v1`、`lyre.release-manifest/v2`、`lyre.selfcheck/v1`；plan/event/audit 属 v1.1。`lyre.release-manifest/v1` 仅保留给迁移/工具，启动路径只接受 v2；`lyre.selfcheck/v1` 的公共输出是脱敏摘要或支持包，原始自检快照不进入 CLI/Agent 输出。
 
 `plugins` 与 `platform` 使用同一信封，`data` 分别按 `lyre.plugins/v1` 与 `lyre.platform/v1` 校验，两份 Schema 与其余横切 Schema 一并登记进 `lyre schema`；治理结论（包括受限模式与诊断项）是正常结果，走 `ok=true` 与 `data.restricted`、`data.diagnostics`，不占用错误码，只有宿主内部失败才以 `internal.unexpected` 与退出码 1 结束；两条命令的退出码沿用本节：成功 0、内部错误 1、用法错误 2。M1 的 `--version`、`--plugins`、`--help` 是过渡开关：行为保持不变、不进入信封，`lyre plugins --text` 是 `--plugins` 的契约化替代，G2 脚本全部改用子命令后退役。
+
+`lyre doctor` 仍是后续 P0 契约命令；`lyre selfcheck --json` 也留待后续 CLI 任务实现，两者未来共用宿主 `ISelfCheckDiagnostics`。R0 只交付共享宿主实现、`lyre.startup/v1` 固定载荷与 `SelfCheckReportFormatter`，不新增 CLI 命令；R0 运行期排障使用现有 `lyre plugins`、日志与 `lyre.startup/v1`。桌面旧命令 `lyre.plugins.refresh` 已退役，新入口是宿主级 `lyre.plugins.center`（桌面菜单「扩展→插件…」）；它不是 CLI 子命令，也不进入本节命令表。
 
 错误对象固定为 `{code, codeVersion, message, hint, hintCode, input, details, retryable, retryArgv, retryPlanHash}`；`code` 是跨版本封闭枚举，与 locale 无关；`retryArgv` 是可执行文件加参数数组，不经过 shell。
 

@@ -6,7 +6,7 @@
     在临时目录准备 preferences.toml，必要时暂存到当前用户的 %APPDATA%/ImageLyre，
     以指定 Light/Dark/System 启动 ImageLyre.App --dev；-Surface Main 等主窗体后用
     PrintWindow(PW_RENDERFULLCONTENT) 截整窗裁客户区，-Surface Menu 用 UIA 展开「视图」
-    菜单，-Surface About 打开「帮助 → 关于」截关于窗口，-Surface Tooltip 悬停刷新按钮
+    菜单，-Surface About 打开「帮助 → 关于」截关于窗口，-Surface Tooltip 悬停工具条「关于」按钮
     截 ToolTip + 外沿 8px。分别保存 main-/menu-/dialog-/tooltip-<appearance>.png。
     只截一张终态；首帧捕获不可靠，输出明确写 first-frame=unavailable。
 
@@ -298,7 +298,7 @@ function Open-AboutDialog {
     return [IntPtr]::Zero
 }
 
-function Get-ToolbarRefreshBounds {
+function Get-ToolbarButtonBounds {
     param(
         [Parameter(Mandatory)][System.Windows.Automation.AutomationElement]$Root,
         [Parameter(Mandatory)][int]$ClientX,
@@ -493,8 +493,8 @@ public static class LyreThemeCapture
             string titleText = title.ToString();
             if (className.IndexOf("ToolTip", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 className.IndexOf("Tooltip", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                titleText.IndexOf("刷新", StringComparison.Ordinal) >= 0 ||
-                titleText.IndexOf("插件状态", StringComparison.Ordinal) >= 0)
+                titleText.IndexOf("关于", StringComparison.Ordinal) >= 0 ||
+                titleText.IndexOf("About", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 found = hWnd;
                 return false;
@@ -653,10 +653,13 @@ try {
         Start-Sleep -Milliseconds 300
         [void][LyreThemeCapture]::ForceForeground($handle)
         $root = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
-        $refreshButton = Find-UiaButtonByHelpText -Root $root -HelpText '刷新插件状态'
-        if ($null -ne $refreshButton) {
-            $buttonRect = $refreshButton.Current.BoundingRectangle
-            $refreshBounds = [pscustomobject]@{
+        $aboutButton = Find-UiaButtonByHelpText -Root $root -HelpText '关于'
+        if ($null -eq $aboutButton) {
+            $aboutButton = Find-UiaButtonByHelpText -Root $root -HelpText 'About'
+        }
+        if ($null -ne $aboutButton) {
+            $buttonRect = $aboutButton.Current.BoundingRectangle
+            $aboutBounds = [pscustomobject]@{
                 X = [int]$buttonRect.X
                 Y = [int]$buttonRect.Y
                 Width = [int]$buttonRect.Width
@@ -664,11 +667,11 @@ try {
             }
         }
         else {
-            $refreshBounds = Get-ToolbarRefreshBounds -Root $root -ClientX $clientOrigin.X -ClientY $clientOrigin.Y
+            $aboutBounds = Get-ToolbarButtonBounds -Root $root -ClientX $clientOrigin.X -ClientY $clientOrigin.Y
         }
 
-        $targetX = [int]($refreshBounds.X + $refreshBounds.Width / 2)
-        $targetY = [int]($refreshBounds.Y + $refreshBounds.Height / 2)
+        $targetX = [int]($aboutBounds.X + $aboutBounds.Width / 2)
+        $targetY = [int]($aboutBounds.Y + $aboutBounds.Height / 2)
         [void][LyreThemeCapture]::ForceForeground($handle)
         for ($moveStep = 1; $moveStep -le 12; $moveStep++) {
             [void][LyreThemeCapture]::SetCursorPos(
@@ -695,8 +698,8 @@ try {
 
         $cursor = [LyreThemeCapture+POINT]::new()
         [void][LyreThemeCapture]::GetCursorPos([ref]$cursor)
-        $helpText = if ($null -ne $refreshButton) { $refreshButton.Current.HelpText } else { '<UIA button unavailable>' }
-        Write-Host "TOOLTIP DIAG button=($($refreshBounds.X),$($refreshBounds.Y),$($refreshBounds.Width)x$($refreshBounds.Height)) help=[$helpText] cursor=($($cursor.X),$($cursor.Y)) foreground=$([LyreThemeCapture]::GetForegroundWindow()) main=$handle"
+        $helpText = if ($null -ne $aboutButton) { $aboutButton.Current.HelpText } else { '<UIA button unavailable>' }
+        Write-Host "TOOLTIP DIAG button=($($aboutBounds.X),$($aboutBounds.Y),$($aboutBounds.Width)x$($aboutBounds.Height)) help=[$helpText] cursor=($($cursor.X),$($cursor.Y)) foreground=$([LyreThemeCapture]::GetForegroundWindow()) main=$handle"
         $topLevelWindows = [LyreThemeCapture]::ListTopLevelWindows([uint32]$process.Id)
         foreach ($windowInfo in $topLevelWindows) {
             Write-Host "TOOLTIP WINDOW $windowInfo"
@@ -732,7 +735,7 @@ try {
         $tooltipWidth = $tooltipRect.Right - $tooltipRect.Left
         $tooltipHeight = $tooltipRect.Bottom - $tooltipRect.Top
         if ($tooltipWidth -lt 20 -or $tooltipHeight -lt 10) {
-            Write-ManualSteps -Reason 'UIA 悬停刷新按钮后没有找到 ToolTip 窗口。' -PreferenceToml $toml -TargetPath $targetPath -PreferencePath $appDataPref
+            Write-ManualSteps -Reason 'UIA 悬停工具条「关于」按钮后没有找到 ToolTip 窗口。' -PreferenceToml $toml -TargetPath $targetPath -PreferencePath $appDataPref
             exit 3
         }
 

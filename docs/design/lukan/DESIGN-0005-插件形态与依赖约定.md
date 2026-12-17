@@ -3,6 +3,7 @@
 | 版本 | 日期 | 状态 | 作者 | 说明 |
 | :--- | :--- | :--- | :--- | :--- |
 | 1.0 | 2026-12-15 | 已评审 | lukan | `PLAN-0009` T02 产物：把 `ADR-0010` 落成 Feature/Module 两套模板、三类依赖通道、context 语义、生命周期、测试接缝与迁移清单 |
+| 1.1 | 2026-12-17 | 已评审 | lukan | 同步 `PLAN-0014` R0：宿主基础设施表补入 `IPluginProtectionPolicy`、`IPluginOperationAvailability`、`ISelfCheckDiagnostics`、`ISlotDiagnostics`、`IPluginCenterHost`；不改变插件形态与依赖通道决策 |
 
 ## 1 目标与边界
 
@@ -140,6 +141,11 @@ public sealed class XxxModule : BasePicoModule<IXxxService>
 | `IMenuRegistry` | DesktopStartup / CliHost（含 `--plugins`） | 桌面、CLI | 菜单登记 |
 | `IPluginGovernance` | DesktopStartup / CliHost | 桌面、CLI | 只读治理快照 |
 | `IThemeService` | DesktopStartup | 仅桌面 UI | 依赖 Avalonia 初始化后的 AtomUI 管理器；**首帧主题由 `Program` 的 `WithInitialTheme` 直接完成，不经过它** |
+| `IPluginProtectionPolicy` | DesktopStartup / CliHost（经 `HostDiagnosticsRegistration`） | 桌面、CLI | 读取启动接受的 v2 发行清单；按 Id 查询 protected/critical，不从代码常量派生 |
+| `IPluginOperationAvailability` | DesktopStartup / CliHost（经 `HostDiagnosticsRegistration`） | 桌面、CLI | R0 只读宿主对所有插件管理操作返回不可用与原因；能力判定不交给 UI 推断 |
+| `ISelfCheckDiagnostics` | DesktopStartup / CliHost（经 `HostDiagnosticsRegistration`） | 桌面、CLI | 宿主共享自检快照与有界日志尾读取；Feature 延迟、可选解析，不参与启动失败判定 |
+| `ISlotDiagnostics` | DesktopStartup / CliHost | 桌面、CLI | T03 槽位投影 holder；Presentation 创建槽位后 attach，未 attach/无界面时返回不可用 |
+| `IPluginCenterHost` | DesktopStartup | 仅桌面 UI | 插件中心内容提供者注册与打开；CLI 无该服务时 Feature 启动成功但不注册 provider，宿主命令安全降级 |
 | `ISlotManager` | 宿主注入 | Feature 与需要贡献槽位的 Module | 经 `ISupportSlotManager`，不归 IoC 例外 |
 
 `ISupportUsingIoC` 只允许解析上表；`ISupportUsingPlugin` 只允许确需插件清单/元信息的点（当前：`PreferencesServiceModule` 扫描 `IPreferenceManifest`，契约级依赖、只读契约成员）。两者按“实现类型 + 允许目标类型/调用点”登记；禁止用 IoC 取模块契约。

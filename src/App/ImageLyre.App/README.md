@@ -10,6 +10,8 @@
 
 日志失败不阻断启动：工厂创建、目录解析或 NLog 装配失败只向 stderr 写一行诊断，必要时退回空日志工厂；`--version` 的 stdout 仍只有版本行。欢迎器的日志是独立的 `ImageLyre.Welcome` 目录，见 Welcome README；本工程不引 Welcome。
 
+启动诊断：桌面与 CLI 组合根把 `DefaultLogging.Initialize` 返回的实际日志目录与回退原因放入 `SelfCheckDiagnosticsOptions`，由 `HostDiagnosticsRegistration` 注册共享保护/自检服务；启动成功或失败时由 `AppBootstrapService` 原子写 `%LOCALAPPDATA%\ImageLyre\startup-last.json`（`lyre.startup/v1`），失败面读取同一载荷。`--dev` 失败时 `DesktopStartup` 把实际日志目录/回退原因传给启动画面，Welcome 会话则通过 `LOGDIR` 行与载荷读取；本工程不自己重算默认日志目录。
+
 ## 边界（不放什么）
 
 - 不放桌面编排：轻量启动画面、Generic Host 启动、槽位管理器、取壳、Feature 附着、主窗体显示、关停收口与冒烟回调都在 `ImageLyre.UI.Desktop`；本工程的 `App` 只判断生命周期类型并转交 `DesktopStartup.RunAsync`，`OnFrameworkInitializationCompleted` 内不出现任何启动项或顺序。
