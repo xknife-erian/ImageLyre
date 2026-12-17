@@ -11,7 +11,7 @@ using Cangming.PicoPlugins.Avalonias.Core;
 using Cangming.PicoPlugins.Core.Modules;
 using Cangming.PicoPlugins.Core.Support;
 using Cangming.Toolkit.Ordering;
-using ImageLyre.Feature.About.Internal;
+using ImageLyre.Shell.Attachments;
 using ImageLyre.Shell.Contracts;
 using ImageLyre.Contracts;
 using ImageLyre.Contracts.Commands;
@@ -29,8 +29,8 @@ namespace ImageLyre.Feature.About;
 /// 不在本 Feature 保留第二条开窗路径。注册动作只发生在 <see cref="OnStartAsync"/>，此时壳窗口尚未构造，因此注册项一定会出现在首帧菜单里。
 /// </para>
 /// <para>
-/// 生命周期：停止时释放命令注册句柄、撤销菜单与菜单项注册，并在 UI 线程关闭已打开的关于窗口；释放时只释放同一批
-/// 非 UI 句柄，不触碰窗口、控件或 Dispatcher。窗口按需创建，关闭即丢弃，不缓存控件。
+/// 生命周期：停止时释放工具栏命令适配器与命令注册句柄、撤销菜单与菜单项注册，并在 UI 线程关闭已打开的关于窗口；释放时只释放同一批
+/// 非 UI 句柄，不触碰窗口、控件或 Dispatcher。窗口按需创建，关闭即丢弃，不缓存控件；工具栏适配器在附着时创建，停止或释放后只能禁用与空操作。
 /// </para>
 /// </remarks>
 [Plugin(id: "lyre.feature.about", name: "关于")]
@@ -81,9 +81,11 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
     private readonly AboutFeatureContext _context;
     private ILocalizationService? _localization;
     private IMenuRegistry? _menus;
+    private ICommandRegistry? _commands;
     private IDisposable? _menuHandle;
     private IDisposable? _itemHandle;
     private IDisposable? _commandHandle;
+    private CommandRegistryICommand? _toolbarCommand;
     private AboutWindow? _window;
     private bool _disposed;
 
@@ -131,8 +133,9 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
 
         try
         {
+            _commands = _context.Commands.Value;
             _localization.AddSource(this);
-            _commandHandle = _context.Commands.Value.RegisterCommand(CreateCommandDescriptor());
+            _commandHandle = _commands.RegisterCommand(CreateCommandDescriptor());
             _menuHandle = _menus.RegisterMenu(new MenuDefinition("help", AboutStringKeys.MenuHelp, 100));
             _itemHandle = _menus.RegisterItem(
                 new MenuItemDefinition("help", "about", AboutStringKeys.MenuAbout, CommandId));
@@ -153,9 +156,18 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
     public override void RegisterAttachments(IAttachmentRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
+
+        if (_commands is null || _localization is null)
+            throw new InvalidOperationException("关于 Feature 尚未启动，不能附着控件。");
+
+        DisposeToolbarCommand();
+        _toolbarCommand = new CommandRegistryICommand(
+            _commands,
+            CommandId,
+            onError: ex => s_logger.LogError(ex, "关于工具栏命令执行失败。"));
         var button = new ToolbarButtonAttachment(
-            _localization?.Get(AboutStringKeys.ToolbarTitle) ?? "About",
-            new ShowAboutCommand(() => _ = ExecuteAboutCommandAsync()),
+            _localization.Get(AboutStringKeys.ToolbarTitle),
+            _toolbarCommand,
             Icon: "M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z")
         {
             GroupId = "help",
@@ -168,6 +180,7 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
     /// <returns>恒为 <see langword="true"/>；重复调用幂等。</returns>
     protected override async Task<bool> OnStopAsync()
     {
+        DisposeToolbarCommand();
         UnregisterCommand();
         UnregisterMenus();
         await CloseWindowAsync();
@@ -179,6 +192,7 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
     protected override void OnDispose()
     {
         _disposed = true;
+        DisposeToolbarCommand();
         UnregisterCommand();
         UnregisterMenus();
 
@@ -203,16 +217,6 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
 
         value = string.Empty;
         return false;
-    }
-
-    /// <summary>经命令注册表执行 <c>lyre.help.about</c> 命令，供工具条按钮与后续入口共用；命令执行体直接开窗，不回调本方法。</summary>
-    /// <returns>命令执行完成的任务。</returns>
-    private async Task ExecuteAboutCommandAsync()
-    {
-        if (_commandHandle is null)
-            return;
-
-        await _context.Commands.Value.ExecuteAsync(CommandId);
     }
 
     /// <summary>构造 <c>lyre.help.about</c> 的命令描述符。</summary>
@@ -293,5 +297,12 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
     {
         _commandHandle?.Dispose();
         _commandHandle = null;
+    }
+
+    /// <summary>释放工具栏命令适配器；重复调用幂等。</summary>
+    private void DisposeToolbarCommand()
+    {
+        _toolbarCommand?.Dispose();
+        _toolbarCommand = null;
     }
 }

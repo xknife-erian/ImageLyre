@@ -1,6 +1,6 @@
 # UnitTest.ImageLyre.Feature.Plugins
 
-`ImageLyre.Feature.Plugins` 的单元测试工程：`lyre.plugins.refresh` 命令注册与菜单 `CommandId` 化、菜单/命令/订阅生命周期与停止撤销、`OnStartAsync` 失败回滚、`Require<ICommandRegistry>` 与可选契约声明、可选契约缺席与异常传播、附件不捕获 context、以及面板首次加载/显式刷新时的契约求值。
+`ImageLyre.Feature.Plugins` 的单元测试工程：`lyre.plugins.refresh` 命令注册与菜单 `CommandId` 化、菜单/命令/订阅生命周期与停止撤销、工具栏使用共享 `CommandRegistryICommand` 且命令注销后禁用、停止后点击不再触发、无手写包装类型、`OnStartAsync` 失败回滚、`Require<ICommandRegistry>` 与可选契约声明、可选契约缺席与异常传播、附件不捕获 context、以及面板首次加载/显式刷新时的契约求值。
 
 ## 意义
 
@@ -18,7 +18,7 @@
 
 ## 依赖方向
 
-引用被测工程 `ImageLyre.Feature.Plugins`、`ImageLyre.Shell.Menus`、`ImageLyre.Localization`，并复用 `UnitTest.ImageLyre.UI.Headless` 的 headless 会话夹具；不直接引用 App、Bootstrap 或其他插件工程，headless 夹具的传递依赖只用于无窗口会话。被 `src/ImageLyre.slnx` 的 `/Tests/` 引用。
+引用被测工程 `ImageLyre.Feature.Plugins`、`ImageLyre.Shell.Attachments`（断言工具栏命令适配器）、`ImageLyre.Shell.Menus`、`ImageLyre.Localization`，并复用 `UnitTest.ImageLyre.UI.Headless` 的 headless 会话夹具；不直接引用 App、Bootstrap 或其他插件工程，headless 夹具的传递依赖只用于无窗口会话。被 `src/ImageLyre.slnx` 的 `/Tests/` 引用。
 
 ## 怎么跑
 
@@ -30,4 +30,4 @@ dotnet tests\UnitTest.ImageLyre.Feature.Plugins\bin\Debug\net10.0\UnitTest.Image
 
 ## 边界变化时改哪份文档
 
-先改 `docs/plans/lukan/PLAN-0009-插件形态统一.md` 的 T07、`docs/design/lukan/DESIGN-0005-插件形态与依赖约定.md` §2.1/§2.4/§4/§6，再改 `ImageLyre.Feature.Plugins` 的 README 与本工程用例。
+先改 `docs/plans/lukan/PLAN-0009-插件形态统一.md` 的 T07、`docs/design/lukan/DESIGN-0005-插件形态与依赖约定.md` §2.1/§2.4/§4/§6、`docs/design/lukan/DESIGN-0009-工具栏命令化与命令面板.md` §3，再改 `ImageLyre.Feature.Plugins` 的 README 与本工程用例。

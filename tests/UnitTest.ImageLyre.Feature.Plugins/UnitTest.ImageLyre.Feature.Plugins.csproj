@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Plugins\Features\ImageLyre.Feature.Plugins\ImageLyre.Feature.Plugins.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Shell.Attachments\ImageLyre.Shell.Attachments.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Shell.Menus\ImageLyre.Shell.Menus.csproj" />
     <ProjectReference Include="..\..\src\Infrastructure\ImageLyre.Localization\ImageLyre.Localization.csproj" />
     <!-- 复用现有 headless 夹具启动 AtomUI/Avalonia 无窗口会话，验证面板附件与刷新语义。 -->

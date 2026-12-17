@@ -1,5 +1,6 @@
 using Avalonia.Threading;
 using Cangming.PicoPlugins;
+using Cangming.PicoPlugins.Avalonias.Core;
 using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
 using Cangming.PicoPlugins.Core.Modules;
@@ -12,6 +13,7 @@ using ImageLyre.Contracts.Platform;
 using ImageLyre.Feature.Plugins;
 using ImageLyre.Feature.Plugins.Internal;
 using ImageLyre.Localization;
+using ImageLyre.Shell.Attachments;
 using ImageLyre.Shell.Contracts;
 using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Menus;
@@ -337,5 +339,67 @@ public sealed class PluginsFeatureTests : HeadlessUiTestBase
         menus.Menus.Should().BeEmpty("OnDispose 必须撤销菜单注册");
         menus.GetItems("plugins").Should().BeEmpty();
         governance.ChangedSubscriberCount.Should().Be(0);
+    }
+
+    [Fact(DisplayName = "13.工具栏按钮使用共享 CommandRegistryICommand 并经 lyre.plugins.refresh 执行治理刷新")]
+    public async Task Test013()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (PluginsFeature feature, FakeGovernance governance, MenuRegistry _, LocalizationService _, FakeCommandRegistry commands) =
+                CreateStarted();
+            var registry = new FakeAttachmentRegistry();
+            feature.RegisterAttachments(registry);
+            ToolbarButtonAttachment button = registry.Attachments
+                .Should().ContainSingle(entry => entry.SlotName == ShellSlots.Toolbar)
+                .Subject.Attachment.Should().BeOfType<ToolbarButtonAttachment>().Subject;
+            int refreshesBefore = governance.RefreshCount;
+
+            // Act
+            button.Command.Execute(null);
+
+            // Assert
+            button.Command.Should().BeOfType<CommandRegistryICommand>();
+            button.Command.CanExecute(null).Should().BeTrue();
+            governance.RefreshCount.Should().Be(refreshesBefore + 1);
+            commands.ExecuteCalls.Should().ContainSingle()
+                .Which.Should().Be(new CommandExecuteCall(RefreshCommandId, null));
+            feature.Dispose();
+        });
+    }
+
+    [Fact(DisplayName = "14.命令注销后工具栏禁用，停止后按钮点击不再触发且手写包装已删除")]
+    public async Task Test014()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (PluginsFeature feature, FakeGovernance governance, MenuRegistry _, LocalizationService _, FakeCommandRegistry commands) =
+                CreateStarted();
+            var registry = new FakeAttachmentRegistry();
+            feature.RegisterAttachments(registry);
+            ToolbarButtonAttachment button = registry.Attachments
+                .Should().ContainSingle(entry => entry.SlotName == ShellSlots.Toolbar)
+                .Subject.Attachment.Should().BeOfType<ToolbarButtonAttachment>().Subject;
+            button.Command.CanExecute(null).Should().BeTrue();
+
+            // Act
+            commands.UnregisterCommand(RefreshCommandId);
+            bool disabledAfterUnregister = button.Command.CanExecute(null);
+            feature.StopServiceAsync().GetAwaiter().GetResult();
+            int executeCallsAfterStop = commands.ExecuteCalls.Count;
+            int refreshesAfterStop = governance.RefreshCount;
+            button.Command.Execute(null);
+
+            // Assert
+            disabledAfterUnregister.Should().BeFalse();
+            button.Command.CanExecute(null).Should().BeFalse();
+            commands.ExecuteCalls.Should().HaveCount(executeCallsAfterStop);
+            governance.RefreshCount.Should().Be(refreshesAfterStop);
+            typeof(PluginsFeature).Assembly.GetType("ImageLyre.Feature.Plugins.Internal.RefreshCommand")
+                .Should().BeNull();
+            feature.Dispose();
+        });
     }
 }

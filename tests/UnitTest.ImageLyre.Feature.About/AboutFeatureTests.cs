@@ -11,6 +11,7 @@ using ImageLyre.Contracts.Commands;
 using ImageLyre.Contracts.Keyboard;
 using ImageLyre.Feature.About;
 using ImageLyre.Localization;
+using ImageLyre.Shell.Attachments;
 using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Menus;
 using ImageLyre.UI.Headless.Tests;
@@ -505,5 +506,74 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         // Act & Assert
         property.Should().NotBeNull("模块契约访问属性必须存在");
         property!.PropertyType.Should().Be(typeof(Lazy<ICommandRegistry>));
+    }
+
+    [Fact(DisplayName = "21.工具栏按钮使用共享 CommandRegistryICommand 且保留标题、图标、分组与排序")]
+    public async Task Test021()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (AboutFeature feature, MenuRegistry _, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
+            var attachments = new CapturingAttachmentRegistry();
+
+            // Act
+            feature.RegisterAttachments(attachments);
+
+            // Assert
+            ToolbarButtonAttachment button = attachments.Attachments
+                .Should().ContainSingle().Subject.Attachment.Should().BeOfType<ToolbarButtonAttachment>().Subject;
+            button.Command.Should().BeOfType<CommandRegistryICommand>();
+            button.Title.Should().Be("关于");
+            button.Icon.Should().StartWith("M11 7h2v2h-2");
+            button.GroupId.Should().Be("help");
+            button.Command.CanExecute(null).Should().BeTrue();
+            button.Command.Execute(null);
+            commands.ExecuteCalls.Should().ContainSingle()
+                .Which.Should().Be(new CommandExecuteCall(AboutCommandId, null));
+            GetWindow(feature).IsVisible.Should().BeTrue();
+
+            feature.StopServiceAsync().GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            feature.Dispose();
+        });
+    }
+
+    [Fact(DisplayName = "22.命令注销后工具栏禁用，Feature 停止后按钮点击不再执行命令")]
+    public async Task Test022()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            // Arrange
+            (AboutFeature feature, MenuRegistry _, FakeCommandRegistry commands) = CreateStartedAsync().GetAwaiter().GetResult();
+            var attachments = new CapturingAttachmentRegistry();
+            feature.RegisterAttachments(attachments);
+            ToolbarButtonAttachment button = attachments.Attachments
+                .Should().ContainSingle().Subject.Attachment.Should().BeOfType<ToolbarButtonAttachment>().Subject;
+            button.Command.CanExecute(null).Should().BeTrue();
+
+            // Act
+            commands.UnregisterCommand(AboutCommandId);
+            bool disabledAfterUnregister = button.Command.CanExecute(null);
+            feature.StopServiceAsync().GetAwaiter().GetResult();
+            int callsAfterStop = commands.ExecuteCalls.Count;
+            button.Command.Execute(null);
+
+            // Assert
+            disabledAfterUnregister.Should().BeFalse();
+            button.Command.CanExecute(null).Should().BeFalse();
+            commands.ExecuteCalls.Should().HaveCount(callsAfterStop);
+            feature.Dispose();
+        });
+    }
+
+    [Fact(DisplayName = "23.关于 Feature 不再包含手写 ShowAboutCommand 包装类型")]
+    public void Test023()
+    {
+        // Act
+        Type? legacy = typeof(AboutFeature).Assembly.GetType("ImageLyre.Feature.About.Internal.ShowAboutCommand");
+
+        // Assert
+        legacy.Should().BeNull();
     }
 }

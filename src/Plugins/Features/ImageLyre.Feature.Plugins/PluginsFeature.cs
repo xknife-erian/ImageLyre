@@ -87,9 +87,11 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
     private IPluginGovernance? _governance;
     private ILocalizationService? _localization;
     private IMenuRegistry? _menus;
+    private ICommandRegistry? _commands;
     private Lazy<IPlatformCapabilities>? _platform;
     private Lazy<IPerformanceMonitor>? _performance;
     private PluginsPanel? _panel;
+    private CommandRegistryICommand? _toolbarCommand;
     private IDisposable? _menuHandle;
     private IDisposable? _itemHandle;
     private IDisposable? _commandHandle;
@@ -140,10 +142,11 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
 
         try
         {
+            _commands = _context.Commands.Value;
             _platform = _context.Platform;
             _performance = _context.Performance;
             _localization.AddSource(this);
-            _commandHandle = _context.Commands.Value.RegisterCommand(CreateCommandDescriptor());
+            _commandHandle = _commands.RegisterCommand(CreateCommandDescriptor());
             _menuHandle = _menus.RegisterMenu(new MenuDefinition("plugins", PluginsStringKeys.MenuPlugins, 50));
             _itemHandle = _menus.RegisterItem(
                 new MenuItemDefinition("plugins", "refresh", PluginsStringKeys.MenuRefresh, CommandId));
@@ -168,6 +171,7 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
     protected override Task<bool> OnStopAsync()
     {
         Unsubscribe();
+        DisposeToolbarCommand();
         UnregisterCommand();
         UnregisterMenus();
         return base.OnStopAsync();
@@ -177,6 +181,7 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
     protected override void OnDispose()
     {
         Unsubscribe();
+        DisposeToolbarCommand();
         UnregisterCommand();
         UnregisterMenus();
         base.OnDispose();
@@ -187,7 +192,7 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        if (_governance is null || _localization is null)
+        if (_governance is null || _localization is null || _commands is null)
             throw new InvalidOperationException("插件面板尚未启动，不能附着控件。");
 
         Lazy<IPlatformCapabilities>? platform = _platform;
@@ -199,9 +204,14 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
             () => performance?.Value);
         _panel.Root.Loaded += (_, _) => RefreshPanel();
 
+        DisposeToolbarCommand();
+        _toolbarCommand = new CommandRegistryICommand(
+            _commands,
+            CommandId,
+            onError: ex => s_logger.LogError(ex, "插件面板刷新工具栏命令执行失败。"));
         var toolbar = new ToolbarButtonAttachment(
             _localization.Get(PluginsStringKeys.Refresh),
-            new RefreshCommand(() => _governance.Refresh()),
+            _toolbarCommand,
             Icon: "M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z")
         {
             GroupId = "governance",
@@ -329,5 +339,12 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
     {
         _commandHandle?.Dispose();
         _commandHandle = null;
+    }
+
+    /// <summary>释放工具栏命令适配器；重复调用幂等。</summary>
+    private void DisposeToolbarCommand()
+    {
+        _toolbarCommand?.Dispose();
+        _toolbarCommand = null;
     }
 }
