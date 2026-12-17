@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -24,7 +26,12 @@ internal sealed class WelcomeSplashWindow : Window
     private static readonly Color s_failureForeground = Color.Parse("#FF8A80");
 
     private readonly TextBlock _status;
+    private readonly TextBlock _detail;
     private readonly Button _exitButton;
+    private readonly Button _copyButton;
+    private readonly Button _openLogButton;
+    private string? _failureText;
+    private string? _logDirectory;
 
     internal WelcomeSplashWindow()
     {
@@ -45,6 +52,13 @@ internal sealed class WelcomeSplashWindow : Window
             MaxWidth = 480,
             Foreground = new SolidColorBrush(s_statusForeground),
         };
+        _detail = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 480,
+            Foreground = new SolidColorBrush(s_statusForeground),
+            IsVisible = false,
+        };
         _exitButton = new Button
         {
             Content = "退出",
@@ -56,23 +70,12 @@ internal sealed class WelcomeSplashWindow : Window
             Foreground = Brushes.White,
             Padding = new Thickness(14, 6),
         };
-        // 本进程不加载任何主题包，按钮的默认模板也不存在；这里给一个最小边框模板，
-        // 深色半透明底 + 1px 浅边，适配背景图上的失败态。
-        _exitButton.Template = new FuncControlTemplate<Button>(
-            (button, _) => new Border
-            {
-                Background = button.Background,
-                BorderBrush = button.BorderBrush,
-                BorderThickness = button.BorderThickness,
-                CornerRadius = new CornerRadius(4),
-                Padding = button.Padding,
-                Child = new TextBlock
-                {
-                    Text = button.Content?.ToString() ?? string.Empty,
-                    Foreground = button.Foreground,
-                },
-            });
         _exitButton.Click += (_, _) => Close();
+        _copyButton = CreateFailureButton("复制摘要");
+        _copyButton.Click += (_, _) => _ = CopySummaryAsync();
+        _openLogButton = CreateFailureButton("打开日志");
+        _openLogButton.Click += (_, _) => OpenLogDirectory();
+        ApplyFailureButtonStyle(_exitButton);
 
         var content = new StackPanel
         {
@@ -90,7 +93,18 @@ internal sealed class WelcomeSplashWindow : Window
                     Foreground = Brushes.White,
                 },
                 _status,
-                _exitButton,
+                _detail,
+                new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 8,
+                    Children =
+                    {
+                        _copyButton,
+                        _openLogButton,
+                        _exitButton,
+                    },
+                },
             },
         };
 
@@ -118,12 +132,87 @@ internal sealed class WelcomeSplashWindow : Window
         Console.Error.WriteLine($"欢迎：画面={text}");
     }
 
-    internal void ShowFailure(string reason)
+    internal void ShowFailure(string reason, string? detail = null, string? logDirectory = null)
     {
         _status.Text = reason;
         _status.Foreground = new SolidColorBrush(s_failureForeground);
+        _failureText = string.IsNullOrWhiteSpace(detail) ? reason : $"{reason}{Environment.NewLine}{detail}";
+        _detail.Text = detail ?? "启动载荷不可用。";
+        _detail.IsVisible = true;
+        _logDirectory = logDirectory;
+        _copyButton.IsVisible = true;
+        _openLogButton.IsVisible = !string.IsNullOrWhiteSpace(logDirectory);
         _exitButton.IsVisible = true;
         ArmSmokeCloseOnFailure();
+    }
+
+    private static Button CreateFailureButton(string text) =>
+        new()
+        {
+            Content = text,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            IsVisible = false,
+            Background = new SolidColorBrush(Color.Parse("#B315171A")),
+            BorderBrush = new SolidColorBrush(Color.Parse("#59FFFFFF")),
+            BorderThickness = new Thickness(1),
+            Foreground = Brushes.White,
+            Padding = new Thickness(14, 6),
+        };
+
+    // 本进程不加载任何主题包，按钮的默认模板也不存在；这里给一个最小边框模板，
+    // 深色半透明底 + 1px 浅边，适配背景图上的失败态。
+    private static void ApplyFailureButtonStyle(Button button)
+    {
+        button.Template = new FuncControlTemplate<Button>(
+            (source, _) => new Border
+            {
+                Background = source.Background,
+                BorderBrush = source.BorderBrush,
+                BorderThickness = source.BorderThickness,
+                CornerRadius = new CornerRadius(4),
+                Padding = source.Padding,
+                Child = new TextBlock
+                {
+                    Text = source.Content?.ToString() ?? string.Empty,
+                    Foreground = source.Foreground,
+                },
+            });
+    }
+
+    private async Task CopySummaryAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_failureText))
+            return;
+
+        try
+        {
+            var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clipboard is not null)
+                await clipboard.SetTextAsync(_failureText);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"欢迎：复制失败摘要失败：{ex.GetType().Name}：{ex.Message}");
+        }
+    }
+
+    private void OpenLogDirectory()
+    {
+        if (string.IsNullOrWhiteSpace(_logDirectory))
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = _logDirectory,
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"欢迎：打开日志目录失败：{ex.GetType().Name}：{ex.Message}");
+        }
     }
 
     // ponytail: 资源缺失/解码异常只回退纯色，不写日志、不阻塞启动；换资源格式或需要现场诊断时再评估是否上报。

@@ -18,6 +18,7 @@ internal sealed class WelcomeLauncher
 
     private readonly WelcomeSplashWindow _splash;
     private readonly Action<int> _setExitCode;
+    private WelcomeLogLocation? _logLocation;
 
     internal WelcomeLauncher(WelcomeSplashWindow splash, Action<int> setExitCode)
     {
@@ -101,6 +102,17 @@ internal sealed class WelcomeLauncher
                 return;
             }
 
+            if (line.StartsWith(WelcomeProtocol.LogDirectoryPrefix, StringComparison.Ordinal))
+            {
+                if (WelcomeProtocol.TryParseLogDirectoryLine(line, out WelcomeLogLocation? location) &&
+                    location is not null)
+                {
+                    _logLocation = location;
+                }
+
+                continue;
+            }
+
             if (line.StartsWith(WelcomeProtocol.FailedPrefix, StringComparison.Ordinal))
             {
                 string reason = WelcomeProtocol.Decode(line[WelcomeProtocol.FailedPrefix.Length..]);
@@ -154,7 +166,11 @@ internal sealed class WelcomeLauncher
         WelcomeLog.Error(reason);
         Console.Error.WriteLine($"欢迎：{reason}");
         _setExitCode(1);
-        Dispatcher.UIThread.Post(() => _splash.ShowFailure(reason));
+        WelcomeStartupSummary summary = WelcomeProtocol.ReadStartupSummary();
+        string? logDirectory = _logLocation?.LogDirectory ?? summary.LogDirectory;
+        string? fallbackReason = _logLocation?.FallbackReason ?? summary.LogDirectoryFallbackReason;
+        string detail = WelcomeProtocol.FormatFailureDetail(summary, logDirectory, fallbackReason);
+        Dispatcher.UIThread.Post(() => _splash.ShowFailure(reason, detail, logDirectory));
     }
 
     private static Process StartApp(string appPath, string session)
