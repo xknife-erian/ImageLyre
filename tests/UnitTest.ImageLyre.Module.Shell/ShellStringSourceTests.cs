@@ -21,6 +21,7 @@ public sealed class ShellStringSourceTests
             ["lyre.shell.menu.theme.light"] = "浅色",
             ["lyre.shell.menu.theme.dark"] = "深色",
             ["lyre.shell.menu.theme.system"] = "跟随系统",
+            ["lyre.shell.menu.commandPalette"] = "命令面板",
             ["lyre.shell.menu.languageZh"] = "中文",
             ["lyre.shell.menu.languageEn"] = "English",
             ["lyre.shell.menu.placeholderItem"] = "（菜单项由插件提供）",
@@ -57,6 +58,7 @@ public sealed class ShellStringSourceTests
             ["lyre.shell.menu.theme.light"] = "Light",
             ["lyre.shell.menu.theme.dark"] = "Dark",
             ["lyre.shell.menu.theme.system"] = "Follow system",
+            ["lyre.shell.menu.commandPalette"] = "Command Palette",
             ["lyre.shell.menu.languageZh"] = "中文",
             ["lyre.shell.menu.languageEn"] = "English",
             ["lyre.shell.menu.placeholderItem"] = "(Menu items supplied by plugins)",
@@ -112,11 +114,11 @@ public sealed class ShellStringSourceTests
         zhValue.Should().NotBe(enValue);
     }
 
-    [Fact(DisplayName = "5.全部登记键都以 lyre.shell. 为前缀且数量为 17")]
+    [Fact(DisplayName = "5.全部登记键都以 lyre.shell. 为前缀且数量为 18")]
     public void Test005()
     {
         // Act & Assert
-        ShellStringKeys.All.Should().HaveCount(17);
+        ShellStringKeys.All.Should().HaveCount(18);
         ShellStringKeys.All.Should().OnlyContain(
             key => key.StartsWith("lyre.shell.", StringComparison.Ordinal));
     }
@@ -133,6 +135,7 @@ public sealed class ShellStringSourceTests
             "lyre.shell.menu.theme.light",
             "lyre.shell.menu.theme.dark",
             "lyre.shell.menu.theme.system",
+            "lyre.shell.menu.commandPalette",
             "lyre.shell.menu.languageZh",
             "lyre.shell.menu.languageEn",
             "lyre.shell.menu.placeholderItem",

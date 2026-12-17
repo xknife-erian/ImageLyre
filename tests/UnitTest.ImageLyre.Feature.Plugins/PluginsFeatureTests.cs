@@ -269,6 +269,7 @@ public sealed class PluginsFeatureTests : HeadlessUiTestBase
         descriptor.TitleKey.Should().Be(PluginsStringKeys.MenuRefresh);
         descriptor.DisplayName.Should().Be("Refresh governance panel");
         descriptor.DefaultShortcut.Should().BeNull();
+        descriptor.Keywords.Should().Equal("插件", "刷新", "治理", "plugins", "refresh", "governance");
     }
 
     [Fact(DisplayName = "10.经命令注册表执行 lyre.plugins.refresh 触发一次治理刷新")]

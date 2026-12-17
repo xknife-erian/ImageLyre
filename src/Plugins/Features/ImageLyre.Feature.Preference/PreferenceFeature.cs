@@ -213,6 +213,7 @@ public sealed class PreferenceFeature : BasePicoFeatures, ILocalizationSource, I
         DisplayName = "Preferences",
         TitleKey = PreferenceStringKeys.MenuPreferences,
         Surfaces = CommandSurface.User,
+        Keywords = ["工具", "首选项", "设置", "tools", "preferences", "settings"],
         DefaultShortcut = new KeyCombination(KeyCode.Comma, ModifierKeys.Control),
         ExecuteAsync = async (_, _) =>
         {

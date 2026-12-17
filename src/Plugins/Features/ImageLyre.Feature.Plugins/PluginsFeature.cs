@@ -268,6 +268,7 @@ public sealed class PluginsFeature : BasePicoFeatures, ILocalizationSource, ISup
         DisplayName = "Refresh governance panel",
         TitleKey = PluginsStringKeys.MenuRefresh,
         Surfaces = CommandSurface.User,
+        Keywords = ["插件", "刷新", "治理", "plugins", "refresh", "governance"],
         ExecuteAsync = async (_, _) =>
         {
             await RefreshGovernanceAsync();

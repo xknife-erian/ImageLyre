@@ -1,6 +1,6 @@
 # UnitTest.ImageLyre.Feature.About
 
-`ImageLyre.Feature.About` 的单元测试：帮助菜单与 `lyre.help.about` 命令注册、菜单项只声明 `CommandId`、注册顺序与失败逆序回滚、停止撤销、命令描述符口径、菜单与工具条经命令执行、工具栏使用共享 `CommandRegistryICommand` 且命令注销后禁用、停止后点击空操作、无手写包装类型、单实例开窗、中英双语文案完整性、停止关窗与释放不触碰 UI。
+`ImageLyre.Feature.About` 的单元测试：帮助菜单与 `lyre.help.about` 命令注册、菜单项只声明 `CommandId`、注册顺序与失败逆序回滚、停止撤销、命令描述符口径与中英文旧名关键词、菜单与工具条经命令执行、工具栏使用共享 `CommandRegistryICommand` 且命令注销后禁用、停止后点击空操作、无手写包装类型、单实例开窗、中英双语文案完整性、停止关窗与释放不触碰 UI。
 
 ## 意义
 

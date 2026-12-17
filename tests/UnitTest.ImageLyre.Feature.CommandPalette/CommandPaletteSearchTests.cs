@@ -330,6 +330,109 @@ public sealed class CommandPaletteSearchTests
             .Should().Equal("lyre.test.a", "lyre.test.b");
     }
 
+    [Theory(DisplayName = "14.真实命令旧菜单名与中英文关键词可搜到对应命令")]
+    [InlineData("帮助", "lyre.help.about")]
+    [InlineData("关于", "lyre.help.about")]
+    [InlineData("help", "lyre.help.about")]
+    [InlineData("about", "lyre.help.about")]
+    [InlineData("工具", "lyre.tools.preferences")]
+    [InlineData("首选项", "lyre.tools.preferences")]
+    [InlineData("设置", "lyre.tools.preferences")]
+    [InlineData("tools", "lyre.tools.preferences")]
+    [InlineData("preferences", "lyre.tools.preferences")]
+    [InlineData("settings", "lyre.tools.preferences")]
+    [InlineData("插件", "lyre.plugins.refresh")]
+    [InlineData("刷新", "lyre.plugins.refresh")]
+    [InlineData("治理", "lyre.plugins.refresh")]
+    [InlineData("plugins", "lyre.plugins.refresh")]
+    [InlineData("refresh", "lyre.plugins.refresh")]
+    [InlineData("governance", "lyre.plugins.refresh")]
+    [InlineData("浅色", "lyre.theme.light")]
+    [InlineData("light", "lyre.theme.light")]
+    [InlineData("深色", "lyre.theme.dark")]
+    [InlineData("dark", "lyre.theme.dark")]
+    [InlineData("跟随系统", "lyre.theme.system")]
+    [InlineData("system", "lyre.theme.system")]
+    public void Test014(string query, string expectedCommandId)
+    {
+        // Arrange
+        TestLocalizationService localization = CreateLocalization();
+        IReadOnlyList<CommandDescriptor> commands = CreateRealCommandCatalog();
+
+        // Act
+        CommandPaletteResult result = Build(commands, null, query, CommandPaletteMode.Palette, localization);
+
+        // Assert
+        FlattenIds(result).Should().Equal(expectedCommandId);
+    }
+
+    [Theory(DisplayName = "15.视图、主题与 view/theme 关键词命中三个主题命令")]
+    [InlineData("视图")]
+    [InlineData("主题")]
+    [InlineData("view")]
+    [InlineData("theme")]
+    public void Test015(string query)
+    {
+        // Arrange
+        TestLocalizationService localization = CreateLocalization();
+        IReadOnlyList<CommandDescriptor> commands = CreateRealCommandCatalog();
+
+        // Act
+        CommandPaletteResult result = Build(commands, null, query, CommandPaletteMode.Palette, localization);
+
+        // Assert
+        FlattenIds(result).Should().BeEquivalentTo(
+            "lyre.theme.light",
+            "lyre.theme.dark",
+            "lyre.theme.system");
+    }
+
+    private static TestLocalizationService CreateLocalization()
+    {
+        var localization = new TestLocalizationService();
+        localization.SetText("test.about.title", "关于", "About");
+        localization.SetText("test.preferences.title", "首选项", "Preferences");
+        localization.SetText("test.plugins.title", "刷新治理面板", "Refresh governance panel");
+        localization.SetText("test.theme.light.title", "浅色", "Light");
+        localization.SetText("test.theme.dark.title", "深色", "Dark");
+        localization.SetText("test.theme.system.title", "跟随系统", "Follow system");
+        return localization;
+    }
+
+    private static IReadOnlyList<CommandDescriptor> CreateRealCommandCatalog() =>
+    [
+        CreateCommand(
+            "lyre.help.about",
+            "About",
+            titleKey: "test.about.title",
+            keywords: ["帮助", "关于", "help", "about"]),
+        CreateCommand(
+            "lyre.tools.preferences",
+            "Preferences",
+            titleKey: "test.preferences.title",
+            keywords: ["工具", "首选项", "设置", "tools", "preferences", "settings"]),
+        CreateCommand(
+            "lyre.plugins.refresh",
+            "Refresh governance panel",
+            titleKey: "test.plugins.title",
+            keywords: ["插件", "刷新", "治理", "plugins", "refresh", "governance"]),
+        CreateCommand(
+            "lyre.theme.light",
+            "Light",
+            titleKey: "test.theme.light.title",
+            keywords: ["视图", "主题", "浅色", "view", "theme", "light"]),
+        CreateCommand(
+            "lyre.theme.dark",
+            "Dark",
+            titleKey: "test.theme.dark.title",
+            keywords: ["视图", "主题", "深色", "view", "theme", "dark"]),
+        CreateCommand(
+            "lyre.theme.system",
+            "Follow system",
+            titleKey: "test.theme.system.title",
+            keywords: ["视图", "主题", "跟随系统", "view", "theme", "system"]),
+    ];
+
     private static string EnglishTitle(CommandPaletteResult result) =>
         result.Sections.Single().Items.Single().Title;
 }

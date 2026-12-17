@@ -359,6 +359,7 @@ public sealed class PreferenceFeatureTests : HeadlessUiTestBase
         descriptor.TitleKey.Should().Be(PreferenceStringKeys.MenuPreferences);
         descriptor.DisplayName.Should().Be("Preferences");
         descriptor.DefaultShortcut.Should().Be(new KeyCombination(KeyCode.Comma, ModifierKeys.Control));
+        descriptor.Keywords.Should().Equal("工具", "首选项", "设置", "tools", "preferences", "settings");
     }
 
     [Fact(DisplayName = "14.经命令注册表执行 lyre.tools.preferences 打开首选项窗口且连续执行只保留一个窗口")]

@@ -1,6 +1,6 @@
 # UnitTest.ImageLyre.Feature.Preference
 
-`ImageLyre.Feature.Preference` 的单元测试：首选项树构建、编辑器种类映射、保存会话、`lyre.tools.preferences` 命令注册与菜单 `CommandId` 化、`Ctrl+,` 默认快捷键，以及 T07 的 `Lazy<IPreferencesService>` 迁移、启动失败回滚与窗口生命周期。
+`ImageLyre.Feature.Preference` 的单元测试：首选项树构建、编辑器种类映射、保存会话、`lyre.tools.preferences` 命令注册与菜单 `CommandId` 化、命令描述符中英文旧名关键词、`Ctrl+,` 默认快捷键，以及 T07 的 `Lazy<IPreferencesService>` 迁移、启动失败回滚与窗口生命周期。
 
 ## 意义
 

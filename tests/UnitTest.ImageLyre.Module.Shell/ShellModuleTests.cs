@@ -52,7 +52,8 @@ public sealed class ShellModuleTests
         registeredItems.Should().Equal(
             "lyre.shell.theme.light",
             "lyre.shell.theme.dark",
-            "lyre.shell.theme.system");
+            "lyre.shell.theme.system",
+            "lyre.shell.commandPalette");
         firstStop.Should().BeTrue();
         secondStop.Should().BeTrue();
         menus.Menus.Should().BeEmpty();

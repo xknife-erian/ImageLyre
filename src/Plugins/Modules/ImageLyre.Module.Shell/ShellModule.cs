@@ -46,7 +46,7 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
     private readonly ShellStringSource _stringSource = new();
     private readonly Lazy<IWorkbenchShell> _shell;
     private IDisposable? _viewMenuHandle;
-    private readonly List<IDisposable> _themeItemHandles = [];
+    private readonly List<IDisposable> _viewItemHandles = [];
     private readonly List<IDisposable> _themeCommandHandles = [];
 
     /// <summary>创建一个只完成上下文装配的壳插件。</summary>
@@ -133,7 +133,7 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
     /// <returns>成功时为 <see langword="true"/>；文案源、命令或菜单注册失败时异常向上抛出。</returns>
     /// <exception cref="InvalidOperationException">宿主未注册 <c>ILocalizationService</c> 或 <c>IMenuRegistry</c>，命令或菜单注册发生冲突。</exception>
     /// <remarks>
-    /// <c>OnStartAsync</c> 早于 Avalonia 就绪，构建窗口必须留到 <see cref="Module"/>；这里按“文案源 → 主题命令 → 视图菜单 → 主题菜单项”
+    /// <c>OnStartAsync</c> 早于 Avalonia 就绪，构建窗口必须留到 <see cref="Module"/>；这里按“文案源 → 主题命令 → 视图菜单 → 四项菜单项”
     /// 的顺序注册，使窗口构造时命令与标题键都可解析。任一步抛出异常时释放本次已登记的菜单与命令句柄并把异常交给管理器；
     /// 文案源没有移除接口，已追加的来源按 <c>DESIGN-0005</c> §8 的已知缺口保留。
     /// </remarks>
@@ -143,7 +143,7 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
         {
             _context.Localization.AddSource(_stringSource);
             RegisterThemeCommands();
-            RegisterThemeMenu();
+            RegisterViewMenu();
             s_logger.LogInformation("壳插件已启动：主题命令、视图菜单与文案源已注册。");
 
             return Task.FromResult(true);
@@ -165,39 +165,63 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
     {
         ICommandRegistry commands = _context.Commands.Value;
         _themeCommandHandles.Add(commands.RegisterCommand(
-            CreateThemeCommand("lyre.theme.light", ShellStringKeys.MenuThemeLight, "Light", ThemePreference.Light)));
+            CreateThemeCommand(
+                "lyre.theme.light",
+                ShellStringKeys.MenuThemeLight,
+                "Light",
+                ThemePreference.Light,
+                ["视图", "主题", "浅色", "view", "theme", "light"])));
         _themeCommandHandles.Add(commands.RegisterCommand(
-            CreateThemeCommand("lyre.theme.dark", ShellStringKeys.MenuThemeDark, "Dark", ThemePreference.Dark)));
+            CreateThemeCommand(
+                "lyre.theme.dark",
+                ShellStringKeys.MenuThemeDark,
+                "Dark",
+                ThemePreference.Dark,
+                ["视图", "主题", "深色", "view", "theme", "dark"])));
         _themeCommandHandles.Add(commands.RegisterCommand(
-            CreateThemeCommand("lyre.theme.system", ShellStringKeys.MenuThemeSystem, "Follow system", ThemePreference.System)));
+            CreateThemeCommand(
+                "lyre.theme.system",
+                ShellStringKeys.MenuThemeSystem,
+                "Follow system",
+                ThemePreference.System,
+                ["视图", "主题", "跟随系统", "view", "theme", "system"])));
     }
 
     private CommandDescriptor CreateThemeCommand(
         string commandId,
         string titleKey,
         string displayName,
-        ThemePreference preference) => new()
+        ThemePreference preference,
+        IReadOnlyList<string> keywords) => new()
     {
         CommandId = commandId,
         DisplayName = displayName,
         TitleKey = titleKey,
         Surfaces = CommandSurface.User,
+        Keywords = keywords,
         ExecuteAsync = async (_, _) => await ApplyThemeAsync(preference).ConfigureAwait(false),
     };
 
-    /// <summary>注册「视图」顶层菜单与浅色/深色/跟随系统三个菜单项。</summary>
+    /// <summary>注册「视图」顶层菜单与浅色/深色/跟随系统/命令面板四个菜单项。</summary>
     /// <remarks>
     /// 菜单项只携带 <c>CommandId</c>，不保存回调或手势；标题与手势由窗口按命令注册表、键表和本地化服务解析。
+    /// 命令面板菜单项只声明 <c>lyre.commands.palette</c>，命令本身属于命令面板 Feature，不由壳注册或持有；命令缺失时窗口按既有规则隐藏该项。
     /// 注册失败向上抛出，由 <see cref="OnStartAsync"/> 回滚本次菜单与命令句柄。
     /// </remarks>
-    private void RegisterThemeMenu()
+    private void RegisterViewMenu()
     {
         IMenuRegistry menus = _context.Menus;
         _viewMenuHandle = menus.RegisterMenu(new MenuDefinition("view", ShellStringKeys.MenuView, 20));
-        _themeItemHandles.Add(RegisterThemeItem(menus, "light", ShellStringKeys.MenuThemeLight, 10));
-        _themeItemHandles.Add(RegisterThemeItem(menus, "dark", ShellStringKeys.MenuThemeDark, 20));
-        _themeItemHandles.Add(RegisterThemeItem(menus, "system", ShellStringKeys.MenuThemeSystem, 30));
-        s_logger.LogInformation("视图菜单已注册：浅色/深色/跟随系统。");
+        _viewItemHandles.Add(RegisterThemeItem(menus, "light", ShellStringKeys.MenuThemeLight, 10));
+        _viewItemHandles.Add(RegisterThemeItem(menus, "dark", ShellStringKeys.MenuThemeDark, 20));
+        _viewItemHandles.Add(RegisterThemeItem(menus, "system", ShellStringKeys.MenuThemeSystem, 30));
+        _viewItemHandles.Add(menus.RegisterItem(new MenuItemDefinition(
+            "view",
+            "lyre.shell.commandPalette",
+            ShellStringKeys.MenuCommandPalette,
+            "lyre.commands.palette",
+            40)));
+        s_logger.LogInformation("视图菜单已注册：浅色/深色/跟随系统/命令面板。");
     }
 
     private IDisposable RegisterThemeItem(
@@ -250,7 +274,7 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
     /// <summary>停止时撤销主题菜单并释放已创建的壳窗口，不关闭宿主主窗体。</summary>
     /// <returns>恒为 <see langword="true"/>；重复调用保持幂等。</returns>
     /// <remarks>
-    /// <see cref="DisposeMenuHandles"/> 撤销本插件登记的视图菜单与三个主题项，<see cref="DisposeCommandHandles"/> 释放三个主题命令句柄；
+    /// <see cref="DisposeMenuHandles"/> 撤销本插件登记的视图菜单与四个菜单项，<see cref="DisposeCommandHandles"/> 释放三个主题命令句柄；
     /// 窗口在宿主先关闭主窗体之后，由 <see cref="OnStopAsync"/> 在 UI 线程调用 <see cref="ShellWindow.Dispose"/> 退订本地化/菜单/命令/键表事件并释放槽位引用，
     /// 不调用窗口的 <c>Close</c>，也不关闭宿主主窗体。方法可从非 UI 线程触发，切回 UI 线程由
     /// <see cref="Dispatcher.UIThread.InvokeAsync"/> 完成；<see cref="OnDispose"/> 只涉及非 UI 的命令与菜单句柄。
@@ -282,13 +306,13 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
         DisposeCommandHandles();
     }
 
-    /// <summary>释放当前登记的主题菜单与主题项句柄；重复调用幂等。</summary>
+    /// <summary>释放当前登记的视图菜单与菜单项句柄；重复调用幂等。</summary>
     private void DisposeMenuHandles()
     {
-        foreach (IDisposable handle in _themeItemHandles)
+        foreach (IDisposable handle in _viewItemHandles)
             handle.Dispose();
 
-        _themeItemHandles.Clear();
+        _viewItemHandles.Clear();
         _viewMenuHandle?.Dispose();
         _viewMenuHandle = null;
     }

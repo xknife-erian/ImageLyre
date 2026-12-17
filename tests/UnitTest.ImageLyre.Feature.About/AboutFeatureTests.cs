@@ -317,6 +317,7 @@ public sealed class AboutFeatureTests : HeadlessUiTestBase
         descriptor.DescriptionKey.Should().Be("lyre.feature.about.command.description");
         descriptor.Description.Should().Be("View product, version, and license information about ImageLyre");
         descriptor.DefaultShortcut.Should().Be(new KeyCombination(KeyCode.F1));
+        descriptor.Keywords.Should().Equal("帮助", "关于", "help", "about");
     }
 
     [Fact(DisplayName = "12.直接执行命令描述符打开关于窗口并返回成功，不回调命令注册表")]

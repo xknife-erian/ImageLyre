@@ -1,6 +1,6 @@
 # UnitTest.ImageLyre.Module.Shell
 
-`ImageLyre.Module.Shell` 的单元测试工程，覆盖 `ShellStringSource` 的中英两套键、`lyre.shell.*` 前缀、未知键与同一键跨语言差异，`ShellModule` 主题命令与菜单生命周期、`OnStartAsync` 回滚、`OnDispose` 兜底与 `ShellModuleContext` 约定，菜单投影的标题回退、命令过滤、诊断码、手势状态与空菜单隐藏，`ShellMenuRefreshScheduler` 的事件合并与打开延后，`ShellMenuCommandInvoker` 的异常隔离，快捷键输入适配的键/修饰键映射、焦点控件分类与输入上下文，以及通过 Avalonia headless 会话对真实 `ShellWindow` 验证菜单渲染、可用性刷新、点击经命令注册表、手势显示、语言切换、释放退订与键盘事件。窗口布局、取壳与非 UI 线程关闭窗口的视觉行为仍由 `UnitTest.ImageLyre.UI.Headless` 的 headless 测试验证。
+`ImageLyre.Module.Shell` 的单元测试工程，覆盖 `ShellStringSource` 的中英两套键、`lyre.shell.*` 前缀、未知键与同一键跨语言差异，`ShellModule` 主题命令与菜单生命周期、命令面板菜单项与主题命令 Keywords、`OnStartAsync` 回滚、`OnDispose` 兜底与 `ShellModuleContext` 约定，菜单投影的标题回退、命令过滤、诊断码、手势状态与空菜单隐藏，`ShellMenuRefreshScheduler` 的事件合并与打开延后，`ShellMenuCommandInvoker` 的异常隔离，快捷键输入适配的键/修饰键映射、焦点控件分类与输入上下文，以及通过 Avalonia headless 会话对真实 `ShellWindow` 验证菜单渲染、命令面板菜单项的缺失/非 User 隐藏与键表服务缺席/冲突点击、运行期注册/注销显隐、可用性刷新、点击经命令注册表、手势显示、语言切换、释放退订与键盘事件。窗口布局、取壳与非 UI 线程关闭窗口的视觉行为仍由 `UnitTest.ImageLyre.UI.Headless` 的 headless 测试验证。
 
 ## 意义
 

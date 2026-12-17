@@ -231,6 +231,7 @@ public sealed class AboutFeature : BasePicoFeatures, ILocalizationSource, ISuppo
         CategoryKey = AboutStringKeys.CommandCategory,
         Description = "View product, version, and license information about ImageLyre",
         DescriptionKey = AboutStringKeys.CommandDescription,
+        Keywords = ["帮助", "关于", "help", "about"],
         DefaultShortcut = new KeyCombination(KeyCode.F1),
         ExecuteAsync = async (_, _) =>
         {

@@ -9,6 +9,7 @@ internal static class ShellStringKeys
     internal static string MenuThemeLight => "lyre.shell.menu.theme.light";
     internal static string MenuThemeDark => "lyre.shell.menu.theme.dark";
     internal static string MenuThemeSystem => "lyre.shell.menu.theme.system";
+    internal static string MenuCommandPalette => "lyre.shell.menu.commandPalette";
     internal static string MenuLanguageZh => "lyre.shell.menu.languageZh";
     internal static string MenuLanguageEn => "lyre.shell.menu.languageEn";
     internal static string MenuPlaceholderItem => "lyre.shell.menu.placeholderItem";
@@ -29,6 +30,7 @@ internal static class ShellStringKeys
         MenuThemeLight,
         MenuThemeDark,
         MenuThemeSystem,
+        MenuCommandPalette,
         MenuLanguageZh,
         MenuLanguageEn,
         MenuPlaceholderItem,

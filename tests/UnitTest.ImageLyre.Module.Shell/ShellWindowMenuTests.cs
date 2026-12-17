@@ -29,6 +29,8 @@ public sealed class ShellWindowMenuTests : ShellHeadlessUiTestBase
             AtomMenuItem view = FindTopMenu(harness.Window, "视图");
             string[] titles = [.. view.Items.OfType<AtomMenuItem>().Select(item => HeaderText(item.Header))];
 
+            harness.Menus.GetItems("view").Select(item => item.CommandId)
+                .Should().Contain("lyre.commands.palette");
             titles.Should().Equal("浅色", "深色", "跟随系统");
             view.Items.OfType<AtomMenuItem>().Should().OnlyContain(item => item.IsEnabled);
             view.Items.OfType<AtomMenuItem>().Should().OnlyContain(item => GestureText(item.Header) == null);
@@ -241,7 +243,7 @@ public sealed class ShellWindowMenuTests : ShellHeadlessUiTestBase
             Dispatcher.UIThread.RunJobs();
             int after = commands.GetCommandCalls.Count;
 
-            (after - before).Should().Be(3);
+            (after - before).Should().Be(4);
             harness.Window.Close();
             Dispatcher.UIThread.RunJobs();
         });
@@ -270,7 +272,7 @@ public sealed class ShellWindowMenuTests : ShellHeadlessUiTestBase
             int afterClose = commands.GetCommandCalls.Count;
 
             whileOpen.Should().Be(before);
-            afterClose.Should().Be(before + 3);
+            afterClose.Should().Be(before + 4);
             harness.Window.Close();
             Dispatcher.UIThread.RunJobs();
         });
@@ -349,6 +351,136 @@ public sealed class ShellWindowMenuTests : ShellHeadlessUiTestBase
             harness.Window.Title.Should().Be("ImageLyre 工作台");
         });
     }
+
+    [Fact(DisplayName = "13.命令面板命令注册后视图菜单显示命令面板项，键表缺席仍可点击执行")]
+    public async Task Test013()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            var commands = new FakeCommandRegistry
+            {
+                ExecuteHandler = (_, _, _) => Task.FromResult(CommandResult.Success()),
+            };
+            commands.Seed(PaletteCommand(CommandSurface.User));
+            using var harness = ShellKeyboardHarness.Create(commands: commands);
+            harness.Window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            AtomMenuItem view = FindTopMenu(harness.Window, "视图");
+            view.Items.OfType<AtomMenuItem>().Select(item => HeaderText(item.Header))
+                .Should().Equal("浅色", "深色", "跟随系统", "命令面板");
+            AtomMenuItem palette = FindMenuItem(view, "命令面板");
+            GestureText(palette.Header).Should().BeNull("键表服务缺席时不显示任何手势");
+
+            Click(palette);
+
+            commands.ExecuteCalls.Should().Contain((
+                "lyre.commands.palette",
+                (object?)null,
+                CancellationToken.None));
+
+            harness.Localization.SetLanguageAsync("en-US").GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            FindTopMenu(harness.Window, "View")
+                .Items.OfType<AtomMenuItem>().Select(item => HeaderText(item.Header))
+                .Should().Equal("Light", "Dark", "Follow system", "Command Palette");
+            harness.Window.Close();
+            Dispatcher.UIThread.RunJobs();
+        });
+    }
+
+    [Fact(DisplayName = "14.Ctrl+K 键表冲突时命令面板项不显示手势，但仍经菜单执行命令")]
+    public async Task Test014()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            var keybindings = new FakeKeybindingService();
+            keybindings.SetEntry(
+                "lyre.commands.palette",
+                new KeyCombination(KeyCode.K, ModifierKeys.Control),
+                KeybindingStatus.Conflict);
+            var commands = new FakeCommandRegistry
+            {
+                ExecuteHandler = (_, _, _) => Task.FromResult(CommandResult.Success()),
+            };
+            commands.Seed(PaletteCommand(CommandSurface.User));
+            using var harness = ShellKeyboardHarness.Create(commands: commands, keybindings: keybindings);
+            harness.Window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            AtomMenuItem palette = FindMenuItem(FindTopMenu(harness.Window, "视图"), "命令面板");
+            GestureText(palette.Header).Should().BeNull();
+
+            Click(palette);
+
+            commands.ExecuteCalls.Should().Contain((
+                "lyre.commands.palette",
+                (object?)null,
+                CancellationToken.None));
+            harness.Window.Close();
+            Dispatcher.UIThread.RunJobs();
+        });
+    }
+
+    [Fact(DisplayName = "15.命令面板命令不含 User 面时视图菜单隐藏该项")]
+    public async Task Test015()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            var commands = new FakeCommandRegistry();
+            commands.Seed(PaletteCommand(CommandSurface.Automation));
+            using var harness = ShellKeyboardHarness.Create(commands: commands);
+            harness.Window.Show();
+            Dispatcher.UIThread.RunJobs();
+
+            harness.Menus.GetItems("view").Select(item => item.CommandId)
+                .Should().Contain("lyre.commands.palette");
+            AtomMenuItem view = FindTopMenu(harness.Window, "视图");
+            view.Items.OfType<AtomMenuItem>().Select(item => HeaderText(item.Header))
+                .Should().Equal("浅色", "深色", "跟随系统");
+            harness.Window.Close();
+            Dispatcher.UIThread.RunJobs();
+        });
+    }
+
+    [Fact(DisplayName = "16.命令面板命令运行期注册后视图菜单出现该项，注销后再次隐藏")]
+    public async Task Test016()
+    {
+        await RunOnHeadlessUiAsync(() =>
+        {
+            var commands = new FakeCommandRegistry();
+            using var harness = ShellKeyboardHarness.Create(commands: commands);
+            harness.Window.Show();
+            Dispatcher.UIThread.RunJobs();
+            FindTopMenu(harness.Window, "视图").Items.OfType<AtomMenuItem>()
+                .Select(item => HeaderText(item.Header))
+                .Should().Equal("浅色", "深色", "跟随系统");
+
+            IDisposable handle = commands.RegisterCommand(PaletteCommand(CommandSurface.User));
+            Dispatcher.UIThread.RunJobs();
+            FindTopMenu(harness.Window, "视图").Items.OfType<AtomMenuItem>()
+                .Select(item => HeaderText(item.Header))
+                .Should().Equal("浅色", "深色", "跟随系统", "命令面板");
+
+            handle.Dispose();
+            Dispatcher.UIThread.RunJobs();
+            FindTopMenu(harness.Window, "视图").Items.OfType<AtomMenuItem>()
+                .Select(item => HeaderText(item.Header))
+                .Should().Equal("浅色", "深色", "跟随系统");
+            harness.Window.Close();
+            Dispatcher.UIThread.RunJobs();
+        });
+    }
+
+    private static CommandDescriptor PaletteCommand(CommandSurface surfaces) => new()
+    {
+        CommandId = "lyre.commands.palette",
+        DisplayName = "Command Palette",
+        TitleKey = "lyre.feature.commandpalette.command.title",
+        Surfaces = surfaces,
+        DefaultShortcut = new KeyCombination(KeyCode.K, ModifierKeys.Control),
+        ExecuteAsync = (_, _) => Task.FromResult(CommandResult.Success()),
+    };
 
     private static AtomMenu FindRootMenu(ShellWindow window) =>
         window.GetVisualDescendants()

@@ -14,7 +14,7 @@ namespace ImageLyre.Module.Shell.Tests;
 /// <summary>守住壳注册的三个主题命令、菜单 CommandId、执行体、失败回滚与停止释放。</summary>
 public sealed class ShellModuleThemeCommandTests
 {
-    [Fact(DisplayName = "1.启动注册三个 User 主题命令并把视图菜单三个菜单项改为 CommandId")]
+    [Fact(DisplayName = "1.启动注册三个 User 主题命令并把视图菜单四项改为 CommandId")]
     public async Task Test001()
     {
         // Arrange
@@ -34,7 +34,8 @@ public sealed class ShellModuleThemeCommandTests
         viewCommands.Should().Equal(
             "lyre.theme.light",
             "lyre.theme.dark",
-            "lyre.theme.system");
+            "lyre.theme.system",
+            "lyre.commands.palette");
         harness.Commands.GetCommand("lyre.theme.light")!.TitleKey.Should().Be(ShellStringKeys.MenuThemeLight);
         harness.Commands.GetCommand("lyre.theme.dark")!.TitleKey.Should().Be(ShellStringKeys.MenuThemeDark);
         harness.Commands.GetCommand("lyre.theme.system")!.TitleKey.Should().Be(ShellStringKeys.MenuThemeSystem);
@@ -43,7 +44,9 @@ public sealed class ShellModuleThemeCommandTests
         harness.Menus.GetItems("view").Should().Equal(
             new MenuItemDefinition("view", "lyre.shell.theme.light", ShellStringKeys.MenuThemeLight, "lyre.theme.light", 10),
             new MenuItemDefinition("view", "lyre.shell.theme.dark", ShellStringKeys.MenuThemeDark, "lyre.theme.dark", 20),
-            new MenuItemDefinition("view", "lyre.shell.theme.system", ShellStringKeys.MenuThemeSystem, "lyre.theme.system", 30));
+            new MenuItemDefinition("view", "lyre.shell.theme.system", ShellStringKeys.MenuThemeSystem, "lyre.theme.system", 30),
+            new MenuItemDefinition("view", "lyre.shell.commandPalette", "lyre.shell.menu.commandPalette", "lyre.commands.palette", 40));
+        harness.Commands.GetCommand("lyre.commands.palette").Should().BeNull("命令面板命令属于命令面板 Feature，不由壳注册");
         await harness.Module.StopServiceAsync();
         harness.Module.Dispose();
     }
@@ -109,6 +112,29 @@ public sealed class ShellModuleThemeCommandTests
         harness.Commands.GetCommand("lyre.theme.system").Should().BeNull();
         harness.Menus.GetItems("view").Should().BeEmpty();
         (await harness.Module.StopServiceAsync()).Should().BeTrue();
+    }
+
+    [Fact(DisplayName = "5.三个主题命令的 Keywords 含中英文视图主题与各自别名，默认键保持为空")]
+    public async Task Test005()
+    {
+        // Arrange
+        var harness = new ModuleHarness();
+        (await harness.StartAsync()).Should().BeTrue();
+
+        // Act
+        CommandDescriptor light = harness.Commands.GetCommand("lyre.theme.light")!;
+        CommandDescriptor dark = harness.Commands.GetCommand("lyre.theme.dark")!;
+        CommandDescriptor system = harness.Commands.GetCommand("lyre.theme.system")!;
+
+        // Assert
+        light.Keywords.Should().Equal("视图", "主题", "浅色", "view", "theme", "light");
+        dark.Keywords.Should().Equal("视图", "主题", "深色", "view", "theme", "dark");
+        system.Keywords.Should().Equal("视图", "主题", "跟随系统", "view", "theme", "system");
+        light.DefaultShortcut.Should().BeNull();
+        dark.DefaultShortcut.Should().BeNull();
+        system.DefaultShortcut.Should().BeNull();
+        await harness.Module.StopServiceAsync();
+        harness.Module.Dispose();
     }
 
     private sealed class ModuleHarness
