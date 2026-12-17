@@ -39,6 +39,7 @@
 - `PreferenceWindow`：按分组树与选项板参数渲染编辑器，保存时经 `PreferenceEditSession` 调用 `IPreferencesService.MultiModifyPreference`；窗口与保存会话只持有 `Lazy<IPreferencesService>` 访问器。
 - `ILocalizationSource` 实现：提供 `lyre.feature.preference.*` 的中英两套文案。
 - `IPreferenceManifest` 实现：示例开关打开时提供验收示例记录，真实清单由各插件声明。
+- 命令面三态（User/Automation/All）的模板与注册/回滚骨架见 [插件命令三态模板](../../../../docs/guide/01-插件命令三态模板.md)。
 
 ## 宿主基础设施例外
 

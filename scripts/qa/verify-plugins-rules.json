@@ -39,6 +39,12 @@
         "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModule.cs",
         "reason": "实现 ISupportUsingIoC；主题服务取用围栏待 T04 收进 context",
         "task": "T04"
+      },
+      {
+        "type": "CommandPaletteFeature",
+        "file": "src/Plugins/Features/ImageLyre.Feature.CommandPalette/CommandPaletteFeature.cs",
+        "reason": "PLAN-0013 T02 命令面板 Feature：实现 ISupportUsingIoC，只经 context 解析宿主本地化服务",
+        "task": "PLAN-0013 T02"
       }
     ],
     "calls": [
@@ -121,6 +127,14 @@
         "callSite": "ShellModuleContext.ThemeService",
         "reason": "仅桌面 UI 宿主注册的主题服务；菜单点击时经 context 属性解析",
         "task": "T04"
+      },
+      {
+        "implementation": "CommandPaletteFeature",
+        "target": "ILocalizationService",
+        "file": "src/Plugins/Features/ImageLyre.Feature.CommandPalette/CommandPaletteFeatureContext.cs",
+        "callSite": "CommandPaletteFeatureContext.Localization",
+        "reason": "PLAN-0013 T02 命令面板 Feature：宿主本地化服务；强类型 context 属性解析，模块契约走 Use/UseOptional",
+        "task": "PLAN-0013 T02"
       }
     ]
   },

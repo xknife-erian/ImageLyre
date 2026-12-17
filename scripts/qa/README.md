@@ -11,7 +11,7 @@
 | `verify-m1.ps1` | M1 七类静态检查 | 引用方向、机制层词表、通配引用计数、工程 README、平台专属符号、壳契约纯度、Bootstrap 无 UI 引用 |
 | `verify-theme.ps1` | Lyre Lab 主题边界静态检查 | 主题 Token 白名单、壳颜色字面量、非壳插件主题切换 API；`-SelfTest` 验证误报/漏报 |
 | `verify-plugins.ps1` | 插件形态门禁骨架 | IoC/Plugin 白名单（实现类型 + 目标 + 文件/调用点）、Build/上下文/属性/README 债务基线、README 必备节；`-Strict` 将已登记债务升级为失败；`-SelfTest` 验证误报/漏报 |
-| `smoke-m1.ps1` | M1 回归与 Feature 注册 | 无界面 `--plugins` 的 Feature 0、About 与 Plugins 注册、桌面 3 个 Feature；菜单展开与中英切换由 `tests/UnitTest.ImageLyre.UI.Headless` 的 headless 测试覆盖 |
+| `smoke-m1.ps1` | M1 回归与 Feature 注册 | 无界面 `--plugins` 的 Feature 0、About 与 Plugins 注册、桌面 4 个 Feature；菜单展开与中英切换由 `tests/UnitTest.ImageLyre.UI.Headless` 的 headless 测试覆盖 |
 | `verify-g2.ps1` | G2 治理静态检查 | 治理契约纯度、治理工程依赖、三份 schema、发行清单与分发项、命令 Id 唯一、面板工程 README/边界 |
 | `smoke-g2.ps1` | G2 治理 CLI 与受限模式 | `plugins`/`platform` JSON、`plugins --text`、治理钩子、临时移出 Platform.dll 的受限与恢复 |
 | `theme-capture.ps1` | 截取主窗体/菜单/关于/工具提示 | 按 Light/Dark/System 准备偏好，PrintWindow/屏幕裁剪输出 `main-`/`menu-`/`dialog-`/`tooltip-<appearance>.png`、stderr 与 metadata；首帧明确写 `first-frame=unavailable` |
@@ -65,10 +65,10 @@ pwsh scripts/qa/smoke-g2.ps1 -Configuration Debug
 
 白名单、债务与 README 字段是 `scripts/qa/verify-plugins-rules.json` 的可执行数据，不是埋在脚本里的数组；JSON 的 `source` 字段标明同源于 `PLAN-0009` T03 与 `DESIGN-0005` §3.2、§3.3、§6。设计或计划变化时同步 JSON、`verify-plugins.ps1` 与本文件。
 
-1. **IoC/Plugin 白名单**：扫描 `src/Plugins` 下 `ISupportUsingIoC`/`ISupportUsingPlugin` 实现类型、每个 `Resolve<T>` 目标与 `IPluginManager.Plugins` 扫描点，按实现类型 + 允许目标类型/文件/调用点登记。`Resolve<T>` 目标必须限于宿主基础设施固定例外（`ILocalizationService`、`IMenuRegistry`、`IPluginGovernance`、`IThemeService`）；当前 10 处 `Resolve`、4 个 `ISupportUsingIoC` 实现与 `PreferencesServiceModule` 的 1 个扫描点在基线内。新增未登记实现、目标、扫描点，或已登记插件内新增 `Resolve<模块契约>`，都 FAIL。
+1. **IoC/Plugin 白名单**：扫描 `src/Plugins` 下 `ISupportUsingIoC`/`ISupportUsingPlugin` 实现类型、每个 `Resolve<T>` 目标与 `IPluginManager.Plugins` 扫描点，按实现类型 + 允许目标类型/文件/调用点登记。`Resolve<T>` 目标必须限于宿主基础设施固定例外（`ILocalizationService`、`IMenuRegistry`、`IPluginGovernance`、`IThemeService`）；当前 11 处 `Resolve`、5 个 `ISupportUsingIoC` 实现与 `PreferencesServiceModule` 的 1 个扫描点在基线内。新增未登记实现、目标、扫描点，或已登记插件内新增 `Resolve<模块契约>`，都 FAIL。
 2. **Build 覆盖/债务**：扫描产品 Module 的 `Build(params object[] args)` 覆盖；T04/T05/T06 已移除 ShellModule、PreferencesServiceModule、HabitServiceModule 的覆盖，当前无 Build 覆盖债务；未登记 Build 覆盖 FAIL。
 3. **上下文/属性形态**：扫描 context 的 `Use`/`UseOptional` 与 Module 是否 `UseContext`；T04/T05/T06 已迁走 ShellModuleContext.Habits、为 PreferencesServiceModule 与 HabitServiceModule 补 context，T07 已把 PerformanceModuleContext.Capabilities、PreferenceFeatureContext.Preferences、PluginsFeatureContext.Platform/Performance 迁移到 `Lazy`，当前无上下文/属性债务；新增未登记偏差 FAIL。不要求必须有 `OnStop`/`OnDispose`。
-4. **README 必备节**：按 `DESIGN-0005` 的既有四节 + 插件补充节（提供什么、宿主基础设施例外、释放什么、测试接缝、已知缺口）并集检查产品插件 README；T04–T07 已补齐全部产品插件 README，当前 8 个产品插件必备节齐全，无 README 缺节债务；新增或未登记插件缺节 FAIL。
+4. **README 必备节**：按 `DESIGN-0005` 的既有四节 + 插件补充节（提供什么、宿主基础设施例外、释放什么、测试接缝、已知缺口）并集检查产品插件 README；T04–T07 已补齐全部产品插件 README，当前 13 个产品插件必备节齐全，无 README 缺节债务；新增或未登记插件缺节 FAIL。
 
 默认（非 `-Strict`）只把已登记债务报为 warning，当前仓库应 PASS；T07 债务清零后 `-Strict` 也 PASS，若未来债务非 0 时 `-Strict` 退出 1，供 T08 升级判断。`-SelfTest` 在系统临时目录构造合法样本与未登记 IoC 目标/实现、未登记 Build、未登记上下文属性或 Module 无 context、新增插件 README 缺节等违规，另断言 `Module.Broken` 与 `tests` 夹具不误报、已登记债务只报 warning、`-Strict` 会升级；自测失败退出 2。退出码：`0` 无 FAIL 且未触发 Strict；`1` 有 FAIL 或 Strict 下债务非 0；`2` 脚本自身错误、缺配置或自测失败。脚本不检查插件间引用方向（`verify-m1` 已有）、动态生命周期、槽位/本地化源移除。
 

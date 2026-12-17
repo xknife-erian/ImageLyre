@@ -27,6 +27,7 @@
 - `ICommandRegistry` 上的 `lyre.commands.palette`（`Ctrl+K`）与 `lyre.commands.recent`（`Ctrl+9`）两个 User 命令；执行体只负责在 UI 线程打开或切换面板并返回真实 `CommandResult`（打开失败时返回 `Failed` 并记录，不向调用方抛异常）。
 - `CommandPaletteWindow`：搜索框、最近与命令分区列表、手势、可用性置灰、空态提示与键盘交互；`CommandPaletteSearch`、`CommandPaletteRecentStore`、`CommandPaletteLifetime`、`CommandPaletteImeTracker` 与 `CommandPaletteMode` 是内部协作者。
 - `ILocalizationSource` 实现：提供 `lyre.feature.commandpalette.*` 的中英两套文案与两个命令的中英文 `Keywords`。
+- 命令面三态（User/Automation/All）的模板与注册/回滚骨架见 [插件命令三态模板](../../../../docs/guide/01-插件命令三态模板.md)。
 
 ## 宿主基础设施例外
 
@@ -48,7 +49,7 @@
 
 ## 真实中文 IME 人工冒烟登记
 
-待执行（计划 T05 桌面冒烟）：在 Windows 桌面启动 ImageLyre，切换微软拼音输入法，打开命令面板并在搜索框输入中文拼音；确认组合期间 Esc、Enter 与上下键不关闭窗口、不执行命令、不移动列表选择，候选确认后 preedit 清空、非组合态 Enter 执行选中命令并关闭窗口、Esc 关闭并归还焦点。本任务未在无头环境执行该冒烟，不将其记为已通过。
+T05 桌面冒烟未执行中文 IME 组合确认：当前自动化会话无法安全驱动微软拼音的 preedit 事件，`CommandPaletteImeTests` 只用注入的组合状态接缝覆盖 preedit 跟踪与组合态按键分流，真实中文 IME 仍需人工验证。人工步骤：在 Windows 桌面启动 ImageLyre，切换微软拼音输入法，打开命令面板并在搜索框输入中文拼音；确认组合期间 Esc、Enter 与上下键不关闭窗口、不执行命令、不移动列表选择，候选确认后 preedit 清空、非组合态 Enter 执行选中命令并关闭窗口、Esc 关闭并归还焦点。本项保持未验证，不记为通过。
 
 ## 依赖方向
 
@@ -61,6 +62,10 @@
 ```powershell
 dotnet tests\UnitTest.ImageLyre.Feature.CommandPalette\bin\Debug\net10.0\UnitTest.ImageLyre.Feature.CommandPalette.dll
 ```
+
+## 桌面冒烟（T05）
+
+T05 在真实桌面 `--dev` 下复核：Ctrl+K 打开命令面板窗口；搜索 `about` 过滤到「关于」并显示 `F1`，同一查询不显示「首选项」；Enter 经命令注册表打开「关于 ImageLyre」并关闭面板；Esc 与窗口失活均关闭面板；View 菜单有「命令面板」入口并可打开；工具栏「关于」按钮打开关于窗口、「刷新插件状态」按钮可点击；切换 English 后菜单为 File/View/Tools/Plugins/Help、窗口标题为 ImageLyre Workbench。自动化会话中 Esc 关闭后的操作系统前台被宿主窗口占用，应用内焦点归还由 headless 测试覆盖，不作为真实窗口结论；中文 IME 人工冒烟未执行。
 
 ## 已知缺口
 

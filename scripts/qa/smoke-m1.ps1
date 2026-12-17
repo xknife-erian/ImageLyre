@@ -94,7 +94,7 @@ if ($desktop.ExitCode -ne 0) {
 }
 Assert-Contains -Name '关于功能注册' -Text $desktop.StdErr -Expected '关于 Feature 已启动，帮助菜单已注册。'
 Assert-Contains -Name '插件面板注册' -Text $desktop.StdErr -Expected '插件面板 Feature 已启动，插件菜单已注册。'
-Assert-Contains -Name '桌面 Feature 数量' -Text $desktop.StdErr -Expected 'Feature 附着注册完毕，共 3 个已启动 Feature'
+Assert-Contains -Name '桌面 Feature 数量' -Text $desktop.StdErr -Expected 'Feature 附着注册完毕，共 4 个已启动 Feature'
 
 if ($failures.Count -gt 0) {
     Write-Host ''

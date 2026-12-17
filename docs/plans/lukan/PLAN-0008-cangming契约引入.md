@@ -27,6 +27,8 @@
 | 0.23 | 2026-12-16 | 正在实施 | lukan | 按 DESIGN-0008 0.2 拆分 T02b：T02b 只做菜单主链；工具栏命令化（T02b-T）、命令面板与快捷键搜索（T02b-P）、命令面三态模板示例（T02b-S）另列；同步范围与验收，避免把未实现的入口算入 T02b |
 | 0.24 | 2026-12-16 | 正在实施 | lukan | 对齐 DESIGN-0008 0.3 与 IX-11：缺当前语言但中文回退命中时仍记录缺翻译诊断，`Get` 返回值不变；T02b 完成判据改为不显示裸键或旧语言文本，中文兜底按需求记录诊断 |
 | 0.25 | 2026-12-16 | 正在实施 | lukan | T02b 菜单主链由 PLAN-0012 1.1 完成（19 套 887 项、6 份 QA/smoke 与桌面 F1 复核）；T02b-T/T02b-P/T02b-S 待做；T03b ImageJ 映射与 P2–P6 未启动 |
+| 0.26 | 2026-12-17 | 正在实施 | lukan | 按 DESIGN-0009 0.3 扩充 T02b-T/P/S 口径：T02b-T 共享 `CommandRegistryICommand`；T02b-P 增加 Shell View 菜单入口与命令面板搜索/最近/手势范围；T02b-S 产出改为指南+可编译三态夹具；菜单路径、全量跨语言标题、Agent/View 分区与壳内 overlay 登记为缺口 |
+| 0.27 | 2026-12-17 | 正在实施 | lukan | T02b-T/T02b-P/T02b-S 由 PLAN-0013 1.1 完成（26 src/20 tests、1013 项、6 份 QA/smoke 与桌面命令面板冒烟）；T03b ImageJ 映射与 P2–P6 未启动；命令面板 overlay/Agent/View/Tab 分区、菜单路径/全量跨语言标题与 IME 人工冒烟登记缺口 |
 
 ## 1 目标
 
@@ -95,9 +97,9 @@
 | T01 命令/动作条件契约（已完成） | 无 | `ImageLyre.Contracts/Commands`、`/ActionConditions`、`/Keyboard`（原 `Input`）：命令描述/执行/可用性/CommandSurface/取消结果、布尔 `When`、`IActionConditionStateService` + 编译表达式、键数据；`IObservable` 自有载荷与快照 | 构建 0/0；不引 Avalonia/AtomUI/System.Reactive；契约注释写清线程/回放/hot；不引 cangming 包 |
 | T02 命令/动作条件模块实现 | T01 | `ImageLyre.Module.ActionConditions`（状态+When 编译/求值）与 `ImageLyre.Module.Commands`（注册表、键过滤、diff/合并、句柄代际、分发 helper）；壳/Feature 菜单迁移不在本任务 | 两个模块可按默认模块契约解析；重复/非法/句柄/分派/键过滤有 TDD；现有 15 套不回退 |
 | T02b 菜单与入口 CommandId 迁移（菜单主链，已完成，PLAN-0012 §9） | T02、T03 core（PLAN-0011 已完成） | 壳/Feature 菜单从 `Invoke` 迁到 `CommandId`；菜单项移除 `Gesture`，手势从 `IKeybindingService` 取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；补 `ILocalizationService.TryGet`/`CommandDisplayText`；命令注册补齐（About/Preferences/Plugins/Theme）；Shell 菜单执行、可用性、刷新合并与停止处理；不含工具栏、命令面板与模板示例 | 菜单项不再保存或调用 Feature 回调；命令注册、菜单注册、可用性与手势刷新测试全绿；空顶层菜单、缺命令/非 User 命令不展示裸键；`IMenuRegistry` 新规则通过；语言切换不显示裸键或旧语言文本，缺当前语言翻译时按 IX-11 回退中文并记录诊断；工具栏/命令面板/模板明确另列 |
-| T02b-T 工具栏命令化（待做） | T02b | 共享 `CommandId → System.Windows.Input.ICommand` 适配层；About/Plugins 工具栏改用对应命令，订阅可用性；不改变菜单主链 | 工具栏与菜单执行同一 `CommandId`；命令不可用时状态一致；适配层可释放；无 Feature 直调 |
-| T02b-P 命令面板与快捷键搜索（待设计/待做） | T02b；需要独立 UI 设计 | 命令面板 Feature：打开、搜索（含旧菜单名关键字）、最近命令、`Ctrl+K` 默认键、快捷键显示、可用性过滤与冲突可达 | 按 IX-15/IX-13 验收命令面板可查快捷键、可搜索旧菜单名、冲突后仍可达；不得把命令面板算入 T02b 菜单主链 |
-| T02b-S 命令面三态模板与示例（待做） | T02b | 插件模板/README 给出 User/Automation/All 三态命令面示例，补对应验收/文档 | 三档 Surface 示例可编译、可审阅，UI/自动化过滤口径与 DESIGN-0006 一致 |
+| T02b-T 工具栏命令化（已完成，PLAN-0013 §9） | T02b | `ImageLyre.Shell.Attachments` 共享 `CommandRegistryICommand`（UI 上下文、按命令过滤、Dispose 语义）；About/Plugins 工具栏改用对应命令并订阅可用性；不改变菜单主链 | 工具栏与菜单执行同一 `CommandId`；命令不可用时状态一致；适配器强制 UI 上下文、Dispose 后禁用/空操作；无 Feature 直调 |
+| T02b-P 命令面板与快捷键搜索（已完成，PLAN-0013 §9） | T02b；需要独立 UI 设计 | 命令面板 Feature：打开、搜索（当前语言标题/DisplayName/Keywords/分类/描述/CommandId，Keywords 含旧菜单名）、最近命令、`Ctrl+K`/`Ctrl+9` 默认键、快捷键显示、可用性过滤与冲突可达；Shell View 菜单提供 `lyre.commands.palette` 入口；无模态浮动窗口（非壳内 overlay） | 按 T02b-P 计划验收命令面板可查快捷键、可搜索当前语言与 Keywords 中的旧菜单名、冲突或键表缺席时经 View 菜单仍可达；窗口失活关闭、IME 组合安全、最近去重上限与持久化、可用性置灰；菜单路径、全量跨语言标题、Agent/View/Tab 分区与 overlay 作为登记缺口，不冒充完成 |
+| T02b-S 命令面三态模板与示例（已完成，PLAN-0013 §9） | T02b | 新增 `docs/guide/01-插件命令三态模板.md`（User/Automation/All 示例、Feature/Module 最小骨架、Keywords/标题/注册/回滚规则）与 `UnitTest.ImageLyre.Module.Commands` 编译级三态夹具；不新建生产插件工程 | 三档 Surface 示例可编译、可审阅；指南含可复制骨架与 README 链接；UI/自动化过滤口径与 DESIGN-0006 一致；计划口径已从“插件模板/README”改为“指南+编译夹具” |
 | T03 键表、热键适配与覆盖持久化（核心已完成） | T02 | 由 PLAN-0011 1.2 完成：`ImageLyre.Shell.Contracts/Keybinding` 的 `IKeybindingService`/`IKeyboardShortcutDispatcher` 契约；`ImageLyre.Module.Keybindings` 与 `ImageLyre.Module.KeybindingDispatch` 两个模块；`shortcuts.toml` 专用存储；Shell 可选输入适配与 F1 真实触发；不引入 `IHotkeyManager`/`KeyChord`，不按命令写 Preference 动态键 | 键表冲突确定性报错；应用内快捷键在窗口激活时生效；用户覆盖持久化并可重开；`DefaultShortcut` 为唯一默认来源；以 PLAN-0011 §9 的 19 套 797 项、QA/smoke 与真实 F1 冒烟为验收证据；旧 cangming 形状、`IKeybindingMap` 与 Preference 口径由 DESIGN-0007 1.2 取代 |
 | T03b ImageJ 兼容映射与 IX-13 对照（待做） | T03 core；映射所需命令目录内容可用 | `lyre.imagej` 内建预设的完整命令映射；IX-13 的 20 个高频动作键位覆盖与 100% 改动对照；可选 Ctrl、`&` 多物理键、StartupMacros/toolset 导入的差异清单；不包含编辑器 UI | 对照表与映射数据可复核；按 IX-13 验收高频动作 ≥95%、改动 100% 可查；未支持项逐条列出，不声称已导入宏/toolset |
 | T04 后台任务与忙状态 | T01 可并行（不依赖命令） | `IBackgroundTaskManager`、`IBusyManager` 契约与实现（插件或基础设施）；状态栏/壳接进度 | 启动任务可取消、进度可见；完成/失败/超时有通知；TDD 覆盖队列/取消/并发 |
@@ -116,7 +118,7 @@
 | C 消费者 | 每个引入契约 | 至少一个真实调用点；不是“先建接口等以后用” |
 | D 失败路径 | 命令冲突、键表冲突、任务取消、文件取消、凭据失败、通知失败 | 均有确定性结果/诊断，不静默、不拖垮启动 |
 | E 主题 | 通知/状态栏/首选项设置页 | 亮/暗可读，无固定颜色字面量；`verify-theme` 不回退 |
-| F 纪律 | 构建/测试/QA | 0/0；当前 19 套 887 项 + 后续新增测试全绿；`verify-m1`/`verify-g2`/`verify-theme`/`smoke` 不回退 |
+| F 纪律 | 构建/测试/QA | 0/0；当前 20 套 1013 项 + 后续新增测试全绿；`verify-m1`/`verify-g2`/`verify-theme`/`smoke` 不回退 |
 
 ## 6 风险
 
@@ -134,7 +136,7 @@
 1. T01 命令/动作条件契约（已完成）；
 2. T02 ActionConditions/Commands 模块实现（已完成）；
 3. T03 键表、热键与覆盖持久化核心（已完成，见 PLAN-0011）；T03b ImageJ 映射与 IX-13 对照待做；
-4. T02b 菜单主链（T02、T03 core 前置已满足，可开始）；工具栏 T02b-T、命令面板 T02b-P、三态模板 T02b-S 另列。
+4. T02b 菜单主链（已完成，见 PLAN-0012 §9）；工具栏 T02b-T、命令面板 T02b-P、三态模板 T02b-S 由 PLAN-0013 §9 完成。
 
 若想先拿到最直接的体验收益，可以先做 **T06 文件对话框 + 凭据**：它能立刻补 Preference 里的路径手输和密码不落 TOML 两个缺口，随后再回到 P1。
 
@@ -189,7 +191,7 @@ P2/P3 不并行开工；P4 以后按消费者出现顺序开。P6 等文档和�
 - 注册句柄绑定注册代际，旧句柄不误删新命令；插件 `OnStart` 失败回滚，`OnStop` 取消/等待本插件在飞命令；
 - Undo/Redo 历史自闭环，标签保存本地化键/可刷新提供方，命令注销不使历史失效；当前无文档模型，不实现 undo/redo 契约；
 - 菜单/快捷键/工具栏/命令面板统一以 CommandId 执行、CanExecute 置灰、Gesture 从键表取；`IMenuRegistry` 改为同菜单 `(MenuId, CommandId)` 唯一、跨菜单允许；该迁移与 TryGet/helper 是独立 T02b；
-- 第一批实施顺序：T01 契约（已完成）→ T02 ActionConditions/Commands 模块（已完成）→ T03 键表/热键核心（已完成）→ T02b 菜单主链（已完成，PLAN-0012 §9）→ T02b-T/T02b-P/T02b-S 后续；T03b ImageJ 映射按命令目录内容推进。
+- 第一批实施顺序：T01 契约（已完成）→ T02 ActionConditions/Commands 模块（已完成）→ T03 键表/热键核心（已完成）→ T02b 菜单主链（已完成，PLAN-0012 §9）→ T02b-T/T02b-P/T02b-S（已完成，PLAN-0013 §9）；T03b ImageJ 映射按命令目录内容推进。
 - 前置缺口 G-QUIESCE（不在本期实现）：运行期单插件停用/重建须解决 cangming 管理器的 quiescence（强制停止超时/重建不得 Dispose 仍在回调或命令中的旧实例，或由插件实现延迟释放）；本期只做协作式宿主关停，不启用运行期停用/重建。
 
-下一步：T03 键表/热键核心按 PLAN-0011 §9 验收，T02b 菜单主链按 PLAN-0012 §9 验收；待做 T02b-T/T02b-P/T02b-S 与 T03b ImageJ 映射/IX-13 对照；P2–P6 未启动，G-QUIESCE 仍为运行期停用/重建前置缺口。
+下一步：T03 键表/热键核心按 PLAN-0011 §9 验收，T02b 菜单主链按 PLAN-0012 §9 验收，T02b-T/T02b-P/T02b-S 按 PLAN-0013 §9 验收；待做 T03b ImageJ 映射/IX-13 对照；P2–P6 未启动，G-QUIESCE 仍为运行期停用/重建前置缺口；命令面板 overlay/Agent/View/Tab 分区、菜单路径与全量跨语言搜索、IME 人工冒烟仍为登记缺口。

@@ -119,7 +119,7 @@ public sealed class CliHostTests
         root.GetProperty("warnings").GetArrayLength().Should().Be(0);
         root.GetProperty("error").ValueKind.Should().Be(JsonValueKind.Null);
         JsonElement data = root.GetProperty("data");
-        data.GetProperty("plugins").GetArrayLength().Should().Be(13);
+        data.GetProperty("plugins").GetArrayLength().Should().Be(14);
         data.GetProperty("restricted").GetProperty("isRestricted").GetBoolean().Should().BeFalse();
         data.GetProperty("capturedAt").GetString().Should().NotBeNullOrWhiteSpace();
     }

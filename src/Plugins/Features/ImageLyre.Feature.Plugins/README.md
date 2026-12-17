@@ -27,6 +27,7 @@ G2 的插件治理面板：消费 `IPluginGovernance` 的只读快照，向辅�
 - `ShellSlots.Panel` 上的三页签治理面板 `PluginsPanel` 与 `ShellSlots.Toolbar` 上的刷新按钮（命令为 `CommandRegistryICommand`，绑定 `lyre.plugins.refresh`）；受限模式下额外贡献 `ShellSlots.StatusBar` 片段。
 - `ILocalizationSource` 实现：提供 `lyre.feature.plugins.*` 的中英两套文案。
 - 运行读数消费：平台能力与性能监控均为可选项，提供者缺席时运行页显示不可用，面板仍能呈现受限状态。
+- 命令面三态（User/Automation/All）的模板与注册/回滚骨架见 [插件命令三态模板](../../../../docs/guide/01-插件命令三态模板.md)。
 
 ## 宿主基础设施例外
 
@@ -62,4 +63,4 @@ dotnet tests\UnitTest.ImageLyre.Feature.Plugins\bin\Debug\net10.0\UnitTest.Image
 - 运行期插件启停与 `Stopped` 提供方语义不在 `PLAN-0009` 承诺内；`After` 只约束存在提供者时的启动先后，不承诺运行期顺序。
 - 受限状态栏片段在启动时定稿，运行期治理快照从受限变为正常时不会自动移除；面板顶部受限提示随快照刷新。
 - 可选契约的真实异常由 `PluginsPanel.Refresh` 向上传播，Feature 的加载/事件回调记录日志并继续界面事件链；用户界面不把异常伪装成“不可用”行。
-- 命令面板与三态命令面模板分别属于 T02b-P/T02b-S；工具栏刷新按钮已完成 T02b-T 的共享命令桥迁移，不再使用手写 `RefreshCommand`。
+- 工具栏刷新按钮已完成 T02b-T 的共享命令桥迁移，不再使用手写 `RefreshCommand`；命令面板与三态模板分别由 `ImageLyre.Feature.CommandPalette` 与 `docs/guide/01-插件命令三态模板.md` 承担。

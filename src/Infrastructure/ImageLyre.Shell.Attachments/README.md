@@ -27,6 +27,7 @@
 
 - `DockPaneAttachment`：可挂到辅助面板槽位的页面描述。
 - `CommandRegistryICommand`：以 `ICommandRegistry` 与 `CommandId` 构造的 `ICommand` + `IDisposable` 适配器；构造要求 UI `SynchronizationContext`，`CanExecute` 实时查询并隔离异常，`Execute` 异步执行并把结果与异常回调到该上下文，只对自身命令的注册/注销与批量可用性事件触发 `CanExecuteChanged`，`Dispose` 后禁用、空操作、丢弃排队通知并停止订阅。
+- 命令面三态（User/Automation/All）与工具栏命令桥的模板骨架见 [插件命令三态模板](../../../docs/guide/01-插件命令三态模板.md)。
 
 ## 测试接缝
 

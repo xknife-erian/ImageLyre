@@ -21,7 +21,7 @@
 
 ## 边界变化时改哪份文档
 
-先改 `docs/design/lukan/DESIGN-0005-插件形态与依赖约定.md` §2.1/§2.4/§4/§6、`docs/design/lukan/DESIGN-0006-命令注册表与动作条件.md` §7.3/§8.1、`docs/design/lukan/DESIGN-0009-工具栏命令化与命令面板.md` §3 与对应计划任务，再改本文件、`AboutFeature`/`AboutFeatureContext`/`AboutWindow` 与测试；新增关于项的信息（例如构建哈希、插件清单）先改本节与 `DESIGN-0001` 的菜单贡献说明；菜单主链的 `CommandId` 迁移与键表手势已由 `PLAN-0012` T02b 完成，工具栏命令化由 `PLAN-0013` T01 接入共享 `CommandRegistryICommand`，命令面板（T02b-P）、三态命令面模板（T02b-S）与 ImageJ 映射（T03b）仍属后续任务，本插件不因此自建第二套菜单或命令机制。
+先改 `docs/design/lukan/DESIGN-0005-插件形态与依赖约定.md` §2.1/§2.4/§4/§6、`docs/design/lukan/DESIGN-0006-命令注册表与动作条件.md` §7.3/§8.1、`docs/design/lukan/DESIGN-0009-工具栏命令化与命令面板.md` §3 与对应计划任务，再改本文件、`AboutFeature`/`AboutFeatureContext`/`AboutWindow` 与测试；新增关于项的信息（例如构建哈希、插件清单）先改本节与 `DESIGN-0001` 的菜单贡献说明；菜单主链的 `CommandId` 迁移与键表手势已由 `PLAN-0012` T02b 完成，工具栏命令化由 `PLAN-0013` T01 接入共享 `CommandRegistryICommand`，命令面板（T02b-P）与三态命令面模板（T02b-S）由 `PLAN-0013` T02/T04 完成；ImageJ 映射（T03b）仍属后续任务，本插件不因此自建第二套菜单或命令机制。
 
 ## 提供什么
 
@@ -30,6 +30,7 @@
 - `ShellSlots.Toolbar` 上的工具条按钮 `ToolbarButtonAttachment`，命令为 `CommandRegistryICommand`，绑定 `lyre.help.about`，与插件面板共用工具条槽位。
 - `AboutWindow`：只读产品/版本/运行时/操作系统/许可证信息，订阅本地化事件并按语言刷新。
 - `ILocalizationSource` 实现：提供 `lyre.feature.about.*` 的中英两套文案。
+- 命令面三态（User/Automation/All）的模板与注册/回滚骨架见 [插件命令三态模板](../../../../docs/guide/01-插件命令三态模板.md)。
 
 ## 宿主基础设施例外
 
@@ -63,5 +64,5 @@ dotnet tests\UnitTest.ImageLyre.Feature.About\bin\Debug\net10.0\UnitTest.ImageLy
 - 工具条槽位附着物（`IAttachmentRegistry`）没有移除接口，停止后按钮可能残留；这是 cangming v1 的已知缺口，归 G3/v2。
 - 命令执行体沿用菜单点击与工具条按钮在 UI 线程调用的现状，命令注册表本身不保证执行线程；命令面板等新入口接入前需按 `DESIGN-0006` 的 UI 线程规则调度。
 - 运行期插件启停与 `Stopped` 提供方语义不在 `PLAN-0009` 承诺内；本 Feature 不做窗口缓存或运行期重载。
-- 命令面板与三态命令面模板分别属于 T02b-P/T02b-S；本插件只完成工具栏共享命令桥接入。
+- 本插件不提供命令面板与三态模板；命令面板由 `ImageLyre.Feature.CommandPalette` 承担，三态模板由 `docs/guide/01-插件命令三态模板.md` 承担。
 - 窗口只支持单一实例；打开窗口期间再次点击菜单会激活既有窗口，停止后不会再创建新窗口的逻辑由宿主生命周期保证。

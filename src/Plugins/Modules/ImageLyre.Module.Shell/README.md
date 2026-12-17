@@ -15,8 +15,8 @@ M1 的壳插件：以 `BasePicoModule<IWorkbenchShell>` 的 `Module` 属性（�
 - 不放窗口状态与其它习惯：只存 Normal 状态的四个几何值，不存 `WindowState`（最大化时跳过记录），也不存面板宽度与 MRU；这些留给后续任务，`// ponytail:` 已在 `WindowGeometry.Capture` 标注。
 - 不放周期写盘：只在 `Closing` 时记录并 `Flush` 一次，拖动与缩放期间不写习惯文件；几何合法性（最小尺寸、有限数、与工作区相交至少 96px）由 `WindowGeometry` 判断，工作区取不到时只做尺寸校验。
 - 不覆盖 `Build(params object[])`：壳没有按参数产出不同窗体的产品需求，普通服务入口只走 `Module` 属性；窗口由基类默认 `Build()` 的 `Lazy` 首次求值触发。
-- 不放快捷键策略：壳只做 Avalonia 键盘事件到逻辑 `KeyCombination` 与 `KeybindingInputContext` 的转换、焦点控件到 `FocusScope` 的分类以及分发器调用，不判断具体是哪条快捷键，不写 F1、Ctrl+K 或 About 逻辑；菜单手势只从 `IKeybindingService` 的 Effective 条目格式化读取，不硬编码也不从命令默认键推断。工具栏命令化、命令面板 Feature/搜索/`Ctrl+K` 与三态命令面模板属于 T02b-T/P/S，命令失败与不可用的用户可见反馈由后续反馈能力承接。
-- 不放尚未存在的范围消费者：Canvas 内联文本、Panel、Modal 与 CommandPalette 的上下文只在 `ShellKeybindingAdapter.CreateContext` 保留显式范围覆盖入口，当前壳没有这些真实控件，不为它们伪造状态或做全局单键抢占。
+- 不放快捷键策略：壳只做 Avalonia 键盘事件到逻辑 `KeyCombination` 与 `KeybindingInputContext` 的转换、焦点控件到 `FocusScope` 的分类以及分发器调用，不判断具体是哪条快捷键，不写 F1、Ctrl+K 或 About 逻辑；菜单手势只从 `IKeybindingService` 的 Effective 条目格式化读取，不硬编码也不从命令默认键推断。命令面板 Feature/搜索/`Ctrl+K`、工具栏命令化与三态命令面模板已由 `PLAN-0013` T02/T01/T04 完成，命令失败与不可用的用户可见反馈由后续反馈能力承接。
+- 不放尚未存在的范围消费者：Canvas 内联文本、Panel 与 Modal 的上下文只在 `ShellKeybindingAdapter.CreateContext` 保留显式范围覆盖入口；命令面板是独立无模态浮动窗口，不经过该范围入口，壳不提供壳内 overlay 槽位。
 - 不声称已支持真实 IME 与全部平台输入：`IsImeComposing` 在 `ShellKeyboardShortcutHandler` 保留 `Func<bool>` 接缝，当前 `ShellWindow` 传入缺省策略并保持 `false`，因为 Avalonia/AtomUI 当前没有稳定的输入法组合状态查询接口；AltGr 产生字符与非 QWERTY 布局的完整平台处理也不在本次壳适配内，见「已知缺口」。`KeyCode.NumPadEnter` 也无法从 Avalonia `Key.Enter` 区分，未映射到独立小键盘回车。
 
 ## 依赖方向
@@ -62,10 +62,10 @@ M1 的壳插件：以 `BasePicoModule<IWorkbenchShell>` 的 `Module` 属性（�
 - 停止路径不自动 `Dispose`，`OnStopAsync` 是主清理点；运行期插件启停与 `Stopped` 提供方语义不在本计划承诺内。
 - 窗口几何保存仍依赖 `Closing` 事件，宿主停止顺序必须先关闭主窗体再停止 Host；主题菜单在 `--plugins` 中可注册但 CLI 不显示窗口。
 - IME 组合状态没有稳定的 Avalonia/AtomUI 查询接口，当前 `ShellWindow` 以缺省策略传入 `false`；该值不代表已支持真实中文 IME，必须按计划安排真实中文 IME 冒烟后替换接缝实现。
-- Canvas 内联文本、Panel、Modal 与 CommandPalette 尚无消费者；`ShellKeybindingAdapter.CreateContext` 的范围覆盖入口、非 QWERTY 布局与 AltGr 产生字符的平台语义、小键盘回车与 Avalonia 主回车无法区分，这些均未在真实窗口中验收。
-- 菜单命令失败、不可用与键表冲突的可见反馈尚未实现，当前只记录日志与 `CommandResult`；T02b-T 的工具栏命令化、T02b-P 的命令面板与 `Ctrl+K`、T02b-S 的三态命令面模板不在本期，壳不把日志当作产品级反馈。
+- Canvas 内联文本、Panel 与 Modal 尚无消费者；命令面板是独立无模态浮动窗口，不经过 `ShellKeybindingAdapter` 的范围覆盖入口。`CreateContext` 的范围覆盖入口、非 QWERTY 布局与 AltGr 产生字符的平台语义、小键盘回车与 Avalonia 主回车无法区分，这些均未在真实窗口中验收。
+- 菜单命令失败、不可用与键表冲突的可见反馈尚未实现，当前只记录日志与 `CommandResult`；T02b-T 的工具栏命令化、T02b-P 的命令面板与 `Ctrl+K`、T02b-S 的三态命令面模板已由 `PLAN-0013` 完成，但壳仍不把日志当作产品级反馈，命令面板也不是壳内 overlay。
 - 命令注册表或键表服务先停时壳只能使用最后快照；运行期插件停用/重建与 `G-QUIESCE` 仍是后续风险，本任务不新增运行期重建。
-- 桌面宿主必须实际装载 `ImageLyre.Module.Keybindings` 与 `ImageLyre.Module.KeybindingDispatch` 才能让 F1 经键表执行 `lyre.help.about`；壳的可选依赖只保证缺省宿主可启动，不保证 F1 有响应。菜单手势已从键表读取，但 ImageJ 全量映射与 T02b 后续入口仍不在本期。
+- 桌面宿主必须实际装载 `ImageLyre.Module.Keybindings` 与 `ImageLyre.Module.KeybindingDispatch` 才能让 F1 经键表执行 `lyre.help.about`；壳的可选依赖只保证缺省宿主可启动，不保证 F1 有响应。菜单手势已从键表读取，但 ImageJ 全量映射（T03b）仍不在本期。
 - 顶层菜单标题解析失败或过滤后没有可见项时只以普通警告日志隐藏，不使用固定诊断码；`DESIGN-0008` D11 当前只定义了 `LYRE-MENU-001`–`004`。
 - 菜单手势当前按 `KeyCombination` 的通用 `Ctrl/Alt/Shift/Win` 文本显示，平台本地化手势文本留待后续任务。
 
