@@ -1,5 +1,5 @@
 {
-  "schema": "lyre.release-manifest/v1",
+  "schema": "lyre.release-manifest/v2",
   "requiredContracts": [
     {
       "contract": "ImageLyre.Contracts.Platform.IPlatformCapabilities",
@@ -16,5 +16,25 @@
     "lyre.capability.performance",
     "lyre.feature.plugins",
     "lyre.feature.about"
+  ],
+  "protectedPlugins": [
+    "lyre.shell.workbench",
+    "lyre.feature.plugins",
+    "lyre.feature.about",
+    "lyre.feature.commandpalette",
+    "lyre.feature.preference",
+    "lyre.module.actionconditions",
+    "lyre.module.commands",
+    "lyre.module.habits",
+    "lyre.module.keybindingdispatch",
+    "lyre.module.keybindings",
+    "lyre.module.preferences",
+    "lyre.capability.platform",
+    "lyre.capability.performance"
+  ],
+  "criticalPlugins": [
+    "lyre.shell.workbench",
+    "lyre.module.commands",
+    "lyre.module.actionconditions"
   ]
 }

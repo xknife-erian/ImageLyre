@@ -206,6 +206,8 @@ public sealed class PluginGovernanceBuilderTests
         var manifest = new ReleaseManifest(
             ReleaseManifest.CurrentSchema,
             [new RequiredContract(contract, "平台能力是其他能力的前置")],
+            [],
+            [],
             []);
 
         // Act
@@ -224,7 +226,9 @@ public sealed class PluginGovernanceBuilderTests
         var manifest = new ReleaseManifest(
             ReleaseManifest.CurrentSchema,
             [],
-            ["ghost.plugin"]);
+            ["ghost.plugin"],
+            [],
+            []);
         PluginDescriptor alpha = Descriptor("alpha", typeof(AlphaModule));
 
         // Act
@@ -306,6 +310,8 @@ public sealed class PluginGovernanceBuilderTests
         var manifest = new ReleaseManifest(
             ReleaseManifest.CurrentSchema,
             [new RequiredContract(contract, "平台能力是其他能力的前置")],
+            [],
+            [],
             []);
         PluginDescriptor platform = Descriptor("platform", typeof(PlatformStandIn));
 
