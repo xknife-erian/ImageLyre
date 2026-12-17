@@ -81,6 +81,8 @@ public static class Program
                 LogDirectory = logging.LogDirectory,
                 LogDirectoryUnavailableReason = logging.FallbackReason,
                 LaunchId = Guid.NewGuid().ToString("N"),
+                BuildHash = SelfCheckDiagnostics.ComputeBuildHash(),
+                StartupReportPath = new StartupPayloadStore().FilePath,
                 RawArguments = options.RawArguments,
             };
             return CliHost.RunAsync(
@@ -160,6 +162,8 @@ public static class Program
                 LaunchId = Guid.NewGuid().ToString("N"),
                 SessionId = welcome?.SessionId,
                 WelcomeSessionAssociated = welcome is not null,
+                BuildHash = SelfCheckDiagnostics.ComputeBuildHash(),
+                StartupReportPath = new StartupPayloadStore().FilePath,
                 RawArguments = args,
             };
 

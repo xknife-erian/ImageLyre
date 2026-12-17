@@ -235,6 +235,28 @@ public sealed class SelfCheckDiagnosticsTests
             !string.IsNullOrWhiteSpace(entry.Reason));
     }
 
+    [Fact(DisplayName = "7.构建哈希入口返回当前进程可执行文件的非空 SHA-256，并可被自检快照沿用")]
+    public async Task Test007()
+    {
+        // Act
+        string? buildHash = SelfCheckDiagnostics.ComputeBuildHash();
+        var service = new SelfCheckDiagnostics(
+            null,
+            new SelfCheckDiagnosticsOptions
+            {
+                LaunchId = "launch-7",
+                BuildHash = buildHash,
+                StartupElapsedMs = 0,
+            },
+            new FixedTimeProvider(s_capturedAt));
+        SelfCheckSnapshot snapshot = await service.CaptureAsync(CancellationToken.None);
+
+        // Assert
+        buildHash.Should().NotBeNullOrWhiteSpace();
+        buildHash.Should().MatchRegex("^[0-9a-f]{64}$");
+        snapshot.BuildHash.Should().Be(buildHash);
+    }
+
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;

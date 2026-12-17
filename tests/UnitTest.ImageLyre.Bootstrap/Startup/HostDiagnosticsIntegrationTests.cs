@@ -14,7 +14,7 @@ namespace ImageLyre.Bootstrap.Tests.Startup;
 public sealed class HostDiagnosticsIntegrationTests
 {
     [Fact(DisplayName = "1.共享注册入口提供保护、操作可用性、自检与启动载荷服务")]
-    public void Test001()
+    public async Task Test001()
     {
         // Arrange
         using var temp = new TempDirectory();
@@ -38,6 +38,14 @@ public sealed class HostDiagnosticsIntegrationTests
         operations.Should().OnlyContain(operation => !operation.IsAvailable);
         provider.GetRequiredService<ISelfCheckDiagnostics>().Should().BeOfType<SelfCheckDiagnostics>();
         provider.GetRequiredService<StartupPayloadStore>().Should().BeSameAs(store);
+        SelfCheckDiagnosticsOptions registered =
+            provider.GetRequiredService<SelfCheckDiagnosticsOptions>();
+        registered.BuildHash.Should().NotBeNullOrWhiteSpace();
+        registered.StartupReportPath.Should().Be(store.FilePath);
+        SelfCheckSnapshot snapshot = await provider.GetRequiredService<ISelfCheckDiagnostics>()
+            .CaptureAsync(TestContext.Current.CancellationToken);
+        snapshot.BuildHash.Should().Be(registered.BuildHash);
+        snapshot.StartupReportPath.Should().Be(store.FilePath);
     }
 
     [Fact(DisplayName = "2.critical 缺失时 HostPlan 启动失败并把 lyre.startup/v1 失败载荷写入实际状态目录")]
@@ -79,6 +87,14 @@ public sealed class HostDiagnosticsIntegrationTests
         payload.LogDirectoryFallbackReason.Should().Be("实际目录不可写");
         payload.FailedStepId.Should().Be("host.plugins.start");
         payload.RootCauseMessage.Should().Contain("lyre.shell.workbench").And.Contain("缺失");
+        payload.BuildHash.Should().NotBeNullOrWhiteSpace();
+        payload.StartupReportPath.Should().Be(store.FilePath);
+        File.Exists(payload.StartupReportPath!).Should().BeTrue();
+        File.ReadAllText(payload.StartupReportPath!).Should().Contain(payload.LaunchId);
+        SelfCheckSnapshot failedSnapshot = await host.Services.GetRequiredService<ISelfCheckDiagnostics>()
+            .CaptureAsync(TestContext.Current.CancellationToken);
+        failedSnapshot.BuildHash.Should().Be(payload.BuildHash);
+        failedSnapshot.StartupReportPath.Should().Be(store.FilePath);
         payload.Steps.Should().Contain(step =>
             step.Id == "host.plugins.start" &&
             step.Outcome == StepOutcome.Failed.ToString());
@@ -117,6 +133,13 @@ public sealed class HostDiagnosticsIntegrationTests
         read.Payload!.Success.Should().BeTrue();
         read.Payload.LaunchId.Should().Be("launch-success");
         read.Payload.FailedStepId.Should().BeNull();
+        read.Payload.BuildHash.Should().NotBeNullOrWhiteSpace();
+        read.Payload.StartupReportPath.Should().Be(store.FilePath);
+        File.Exists(read.Payload.StartupReportPath!).Should().BeTrue();
+        SelfCheckSnapshot successSnapshot = await host.Services.GetRequiredService<ISelfCheckDiagnostics>()
+            .CaptureAsync(TestContext.Current.CancellationToken);
+        successSnapshot.BuildHash.Should().Be(read.Payload.BuildHash);
+        successSnapshot.StartupReportPath.Should().Be(store.FilePath);
         read.Payload.Steps.Should().Contain(step => step.Id == "host.plugins.start" && step.Outcome == "Completed");
         await host.StopAsync(TestContext.Current.CancellationToken);
     }
@@ -139,6 +162,50 @@ public sealed class HostDiagnosticsIntegrationTests
         // Assert
         register.Should().Throw<InvalidOperationException>()
             .WithMessage("*LYRE-PROTECT-001*");
+    }
+
+    [Fact(DisplayName = "5.后续注册覆盖载荷存储时，成功载荷与自检快照仍指向实际落盘文件")]
+    public async Task Test005()
+    {
+        // Arrange：组合根先注册 storeA，再由后续配置覆盖为 storeB
+        using var tempA = new TempDirectory();
+        using var tempB = new TempDirectory();
+        var storeA = new StartupPayloadStore(tempA.Path);
+        var storeB = new StartupPayloadStore(tempB.Path);
+        var options = new SelfCheckDiagnosticsOptions { LaunchId = "launch-override" };
+        ReleaseManifestReadResult manifest = new(
+            new ReleaseManifest(
+                ReleaseManifest.CurrentSchema,
+                [new RequiredContract("ImageLyre.Contracts.Platform.IPlatformCapabilities", "平台能力是前置。")],
+                [],
+                [],
+                []),
+            null);
+        var loggerFactory = new RecordingLoggerFactory();
+        using IHost host = BootstrapHostBuilder.Build(
+            loggerFactory,
+            HostMode.Headless,
+            services =>
+            {
+                HostDiagnosticsRegistration.Add(services, manifest, options, storeA);
+                services.AddSingleton(storeB);
+            },
+            args: []);
+
+        // Act
+        await host.StartAsync(TestContext.Current.CancellationToken);
+
+        // Assert
+        StartupPayloadReadResult read = await storeB.ReadAsync(TestContext.Current.CancellationToken);
+        read.Success.Should().BeTrue();
+        read.Payload!.StartupReportPath.Should().Be(storeB.FilePath);
+        File.Exists(read.Payload.StartupReportPath!).Should().BeTrue();
+        File.Exists(storeA.FilePath).Should().BeFalse();
+        SelfCheckSnapshot snapshot = await host.Services.GetRequiredService<ISelfCheckDiagnostics>()
+            .CaptureAsync(TestContext.Current.CancellationToken);
+        snapshot.StartupReportPath.Should().Be(storeB.FilePath);
+        snapshot.BuildHash.Should().Be(read.Payload.BuildHash);
+        await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
     private static ReleaseManifestReadResult CreateManifest(string criticalPluginId) =>

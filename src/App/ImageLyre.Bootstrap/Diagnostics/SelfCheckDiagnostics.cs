@@ -279,6 +279,17 @@ public sealed class SelfCheckDiagnostics : ISelfCheckDiagnostics
         });
     }
 
+    /// <summary>计算当前进程可执行文件的构建哈希，供组合根与自检快照使用同一来源。</summary>
+    /// <param name="executablePath">可执行文件路径；为 <see langword="null"/> 时读取当前进程路径。</param>
+    /// <returns>文件存在且可读时为小写 SHA-256；否则为 <see langword="null"/>。</returns>
+    /// <remarks>
+    /// 组合根可以先调用本方法把哈希写入 <see cref="SelfCheckDiagnosticsOptions.BuildHash"/>，避免启动载荷与
+    /// <see cref="SelfCheckDiagnostics"/> 各自计算时出现空值或口径差异；无法读取时仍返回 <see langword="null"/>，
+    /// 由快照的可用性与问题列表标明原因。
+    /// </remarks>
+    public static string? ComputeBuildHash(string? executablePath = null) =>
+        TryComputeBuildHash(NullIfWhiteSpace(executablePath) ?? NullIfWhiteSpace(Environment.ProcessPath));
+
     /// <inheritdoc />
     public async Task<LogTailResult> ReadRecentLogAsync(
         int maxLines,

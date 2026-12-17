@@ -95,7 +95,7 @@ public sealed class AppBootstrapService : IHostedService
                 ?? new SelfCheckDiagnosticsOptions();
             var store = (StartupPayloadStore?)_services.GetService(typeof(StartupPayloadStore))
                 ?? new StartupPayloadStore();
-            var payload = StartupPayloadComposer.CreateFailure(_report, options, error);
+            var payload = StartupPayloadComposer.CreateFailure(_report, PrepareOptions(options, store), error);
             StartupPayloadWriteResult result = await store.WriteAsync(payload, CancellationToken.None)
                 .ConfigureAwait(false);
             if (!result.Success)
@@ -117,8 +117,9 @@ public sealed class AppBootstrapService : IHostedService
 
         try
         {
+            SelfCheckDiagnosticsOptions prepared = PrepareOptions(options, store);
             StartupPayloadWriteResult result = await store.WriteAsync(
-                StartupPayloadComposer.CreateSuccess(_report, options),
+                StartupPayloadComposer.CreateSuccess(_report, prepared),
                 CancellationToken.None).ConfigureAwait(false);
             if (!result.Success)
                 _logger.LogError("启动成功载荷写出失败：{Reason}", result.Reason);
@@ -128,4 +129,15 @@ public sealed class AppBootstrapService : IHostedService
             _logger.LogError(writeError, "启动成功载荷写出时抛出异常。");
         }
     }
+
+    private static SelfCheckDiagnosticsOptions PrepareOptions(
+        SelfCheckDiagnosticsOptions options,
+        StartupPayloadStore store) =>
+        options with
+        {
+            BuildHash = string.IsNullOrWhiteSpace(options.BuildHash)
+                ? SelfCheckDiagnostics.ComputeBuildHash()
+                : options.BuildHash,
+            StartupReportPath = store.FilePath,
+        };
 }

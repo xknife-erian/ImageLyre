@@ -27,6 +27,12 @@ public static class HostDiagnosticsRegistration
     /// <param name="payloadStore">可选启动载荷存储；为 <see langword="null"/> 时使用默认状态目录。</param>
     /// <exception cref="ArgumentNullException">任一必需参数为 <see langword="null"/>。</exception>
     /// <exception cref="InvalidOperationException">发行清单不可用，无法建立保护策略。</exception>
+    /// <remarks>
+    /// 注册前补齐 <see cref="SelfCheckDiagnosticsOptions.BuildHash"/> 与 <see cref="SelfCheckDiagnosticsOptions.StartupReportPath"/>：
+    /// 前者与 <see cref="SelfCheckDiagnostics"/> 共用进程可执行文件哈希，后者指向本次实际写入的
+    /// <see cref="StartupPayloadStore.FilePath"/>；自检解析时再按容器中最终生效的载荷存储覆盖一次路径，
+    /// 避免后续测试或组合配置替换存储后字段与实际文件不一致。
+    /// </remarks>
     public static void Add(
         IServiceCollection services,
         ReleaseManifestReadResult manifest,
@@ -42,13 +48,27 @@ public static class HostDiagnosticsRegistration
                 $"插件保护策略不可用（{manifest.ProtectionDiagnostic?.Code ?? PluginProtectionDiagnosticCodes.PolicyUnavailable}）："
                 + $"{manifest.ProtectionDiagnostic?.Message ?? manifest.Diagnostic?.Message ?? "发行清单不是 lyre.release-manifest/v2。"}");
 
+        StartupPayloadStore store = payloadStore ?? new StartupPayloadStore();
+        SelfCheckDiagnosticsOptions effectiveOptions = options with
+        {
+            BuildHash = string.IsNullOrWhiteSpace(options.BuildHash)
+                ? SelfCheckDiagnostics.ComputeBuildHash()
+                : options.BuildHash,
+            StartupReportPath = store.FilePath,
+        };
         services.AddSingleton(manifest);
-        services.AddSingleton(options);
+        services.AddSingleton(effectiveOptions);
         services.AddSingleton<IPluginProtectionPolicy>(new PluginProtectionPolicy(releaseManifest));
         services.AddSingleton<IPluginOperationAvailability, ReadOnlyPluginOperationAvailability>();
-        services.AddSingleton<ISelfCheckDiagnostics>(provider => new SelfCheckDiagnostics(
-            provider.GetRequiredService<StartupReport>(),
-            options));
-        services.AddSingleton(payloadStore ?? new StartupPayloadStore());
+        services.AddSingleton<ISelfCheckDiagnostics>(provider =>
+        {
+            StartupPayloadStore actualStore = provider.GetRequiredService<StartupPayloadStore>();
+            SelfCheckDiagnosticsOptions registeredOptions =
+                provider.GetRequiredService<SelfCheckDiagnosticsOptions>();
+            return new SelfCheckDiagnostics(
+                provider.GetRequiredService<StartupReport>(),
+                registeredOptions with { StartupReportPath = actualStore.FilePath });
+        });
+        services.AddSingleton(store);
     }
 }

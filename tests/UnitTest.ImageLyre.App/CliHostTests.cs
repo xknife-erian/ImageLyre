@@ -207,7 +207,14 @@ public sealed class CliHostTests
             exitCode.Should().Be(1);
             output.ToString().Should().BeEmpty();
             error.ToString().Should().Contain("运行失败").And.Contain("host.plugins.start");
-            File.Exists(Path.Combine(stateDirectory, "startup-last.json")).Should().BeTrue();
+            string payloadPath = Path.Combine(stateDirectory, StartupPayloadStore.FileName);
+            File.Exists(payloadPath).Should().BeTrue();
+            StartupPayloadReadResult read = await new StartupPayloadStore(stateDirectory)
+                .ReadAsync(TestContext.Current.CancellationToken);
+            read.Success.Should().BeTrue();
+            read.Payload!.BuildHash.Should().NotBeNullOrWhiteSpace();
+            read.Payload.StartupReportPath.Should().Be(payloadPath);
+            File.Exists(read.Payload.StartupReportPath!).Should().BeTrue();
         }
         finally
         {
