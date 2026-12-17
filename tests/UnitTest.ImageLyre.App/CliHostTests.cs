@@ -1,6 +1,9 @@
 using FluentAssertions;
 using ImageLyre.App.Cli;
 using ImageLyre.App.Startup;
+using ImageLyre.Bootstrap.Diagnostics;
+using ImageLyre.Contracts.Governance;
+using Microsoft.Extensions.DependencyInjection;
 using System.Diagnostics;
 using System.Text.Json;
 using Xunit;
@@ -168,6 +171,62 @@ public sealed class CliHostTests
         exitCode.Should().Be(2);
         output.ToString().Should().BeEmpty();
         error.ToString().Should().Contain("plugins extra");
+    }
+
+    [Fact(DisplayName = "20.critical 插件缺失时 plugins 命令返回 1，stderr 报告启动失败并写入启动载荷")]
+    public async Task Test020()
+    {
+        // Arrange
+        string stateDirectory = Path.Combine(
+            Path.GetTempPath(),
+            "ImageLyre.Tests",
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stateDirectory);
+        var output = new StringWriter();
+        var error = new StringWriter();
+        try
+        {
+            // Act
+            int exitCode = await CliHost.RunAsync(
+                StartupOptions.Parse(["plugins"]),
+                output,
+                error,
+                TestContext.Current.CancellationToken,
+                diagnosticsOptions: new SelfCheckDiagnosticsOptions
+                {
+                    LaunchId = "cli-critical",
+                    LogDirectory = stateDirectory,
+                },
+                configureServices: services =>
+                {
+                    services.AddSingleton<IPluginProtectionPolicy>(new MissingCriticalPolicy());
+                    services.AddSingleton(new StartupPayloadStore(stateDirectory));
+                });
+
+            // Assert
+            exitCode.Should().Be(1);
+            output.ToString().Should().BeEmpty();
+            error.ToString().Should().Contain("运行失败").And.Contain("host.plugins.start");
+            File.Exists(Path.Combine(stateDirectory, "startup-last.json")).Should().BeTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(stateDirectory))
+                Directory.Delete(stateDirectory, recursive: true);
+        }
+    }
+
+    private sealed class MissingCriticalPolicy : IPluginProtectionPolicy
+    {
+        public string PolicyVersion => "test";
+
+        public IReadOnlyList<string> ProtectedPlugins => [];
+
+        public IReadOnlyList<string> CriticalPlugins => ["lyre.missing.critical"];
+
+        public bool IsProtected(string pluginId) => false;
+
+        public bool IsCritical(string pluginId) => pluginId == "lyre.missing.critical";
     }
 
     private static async Task<(int ExitCode, string Output, string Error)> RunAppAsync(params string[] arguments)

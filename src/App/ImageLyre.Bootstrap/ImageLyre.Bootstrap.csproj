@@ -16,6 +16,8 @@
   <ItemGroup>
     <!-- 只依赖契约，不按名字引用任何插件工程（DESIGN-0001 §3.2）。 -->
     <ProjectReference Include="..\..\Infrastructure\Contracts\ImageLyre.Contracts\ImageLyre.Contracts.csproj" />
+    <!-- 宿主保护策略与只读操作投影的实现位于 Governance；T04 组合根共用注册入口需要构造这两个服务。 -->
+    <ProjectReference Include="..\..\Infrastructure\ImageLyre.Governance\ImageLyre.Governance.csproj" />
   </ItemGroup>
 
   <!--

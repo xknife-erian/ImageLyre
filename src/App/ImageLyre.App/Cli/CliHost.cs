@@ -6,7 +6,10 @@ using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
 using ImageLyre.App.Startup;
 using ImageLyre.Bootstrap;
+using ImageLyre.Bootstrap.Diagnostics;
+using ImageLyre.Bootstrap.Startup;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Diagnostics;
 using ImageLyre.Contracts.Governance;
 using ImageLyre.Contracts.Platform;
 using ImageLyre.Governance;
@@ -14,6 +17,7 @@ using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Menus;
 using ImageLyre.Localization;
 using ImageLyre.UI.Desktop.Localization;
+using ImageLyre.UI.Desktop.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -73,6 +77,8 @@ public static class CliHost
     /// <param name="error">错误与诊断流，通常是 <see cref="Console.Error"/>；命令失败原因与测试回退日志写到这里，生产文件日志不写 stdout。</param>
     /// <param name="cancellationToken">取消令牌，只影响 <see cref="StartupCommand.Plugins"/> 启动 Bootstrap 的等待。</param>
     /// <param name="loggerFactory">生产组合根传入的 NLog 工厂；为 <see langword="null"/> 时使用 stderr 测试回退。</param>
+    /// <param name="diagnosticsOptions">宿主自检与启动载荷共享的环境选项；为 <see langword="null"/> 时使用默认值。</param>
+    /// <param name="configureServices">可选的宿主服务追加注册，供测试覆盖策略或载荷存储；生产入口不传。</param>
     /// <returns>进程退出码，取值见 <see cref="ExitSuccess"/>、<see cref="ExitRuntimeFailure"/> 与 <see cref="ExitUsageError"/>。</returns>
     /// <exception cref="ArgumentNullException">任一引用参数为 <see langword="null"/>。</exception>
     /// <exception cref="ArgumentException"><paramref name="options"/> 的命令为 <see cref="StartupCommand.Desktop"/>。</exception>
@@ -97,7 +103,9 @@ public static class CliHost
         TextWriter output,
         TextWriter error,
         CancellationToken cancellationToken,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        SelfCheckDiagnosticsOptions? diagnosticsOptions = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(output);
@@ -116,11 +124,12 @@ public static class CliHost
             return options.Command switch
             {
                 StartupCommand.Version => await WriteVersionAsync(output),
-                StartupCommand.Plugins => await WritePluginsAsync(output, effectiveFactory, cancellationToken),
+                StartupCommand.Plugins => await WritePluginsAsync(
+                    output, effectiveFactory, cancellationToken, diagnosticsOptions),
                 StartupCommand.PluginsCommand => await WritePluginsCommandAsync(
-                    output, options.Text, effectiveFactory, cancellationToken),
+                    output, options.Text, effectiveFactory, cancellationToken, diagnosticsOptions, configureServices),
                 StartupCommand.Platform => await WritePlatformCommandAsync(
-                    output, options.Text, effectiveFactory, cancellationToken),
+                    output, options.Text, effectiveFactory, cancellationToken, diagnosticsOptions),
                 StartupCommand.Help => await WriteHelpAsync(output),
                 StartupCommand.Invalid => await WriteInvalidAsync(options, error),
                 _ => throw new ArgumentOutOfRangeException(nameof(options), options.Command, "未知的启动命令。"),
@@ -158,11 +167,17 @@ public static class CliHost
     private static async Task<int> WritePluginsAsync(
         TextWriter output,
         ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SelfCheckDiagnosticsOptions? diagnosticsOptions)
     {
         var localization = new LocalizationService();
         localization.AddSource(new AppStringSource());
         var menus = new MenuRegistry();
+        ReleaseManifestReadResult manifest = ReleaseManifestReader.Read(
+            Path.Combine(AppContext.BaseDirectory, "release.manifest.json"));
+        SelfCheckDiagnosticsOptions effectiveDiagnostics = diagnosticsOptions ?? new SelfCheckDiagnosticsOptions();
+        if (string.IsNullOrWhiteSpace(effectiveDiagnostics.LaunchId))
+            effectiveDiagnostics = effectiveDiagnostics with { LaunchId = Guid.NewGuid().ToString("N") };
 
         IHost host = BootstrapHostBuilder.Build(
             loggerFactory,
@@ -171,6 +186,10 @@ public static class CliHost
             {
                 services.AddSingleton<ILocalizationService>(localization);
                 services.AddSingleton<IMenuRegistry>(menus);
+                HostDiagnosticsRegistration.Add(services, manifest, effectiveDiagnostics);
+                services.AddSingleton<SlotDiagnosticsAdapter>();
+                services.AddSingleton<ISlotDiagnostics>(provider =>
+                    provider.GetRequiredService<SlotDiagnosticsAdapter>());
             },
             args: []);
         try
@@ -225,7 +244,9 @@ public static class CliHost
     /// </remarks>
     private static async Task<IHost> StartCliBootstrapAsync(
         ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SelfCheckDiagnosticsOptions? diagnosticsOptions = null,
+        Action<IServiceCollection>? configureServices = null)
     {
         var sink = new GovernanceDiagnosticSink();
         var governanceFactory = new GovernanceLoggerFactory(loggerFactory, sink);
@@ -234,6 +255,9 @@ public static class CliHost
         var menus = new MenuRegistry();
         ReleaseManifestReadResult manifest = ReleaseManifestReader.Read(
             Path.Combine(AppContext.BaseDirectory, "release.manifest.json"));
+        SelfCheckDiagnosticsOptions effectiveDiagnostics = diagnosticsOptions ?? new SelfCheckDiagnosticsOptions();
+        if (string.IsNullOrWhiteSpace(effectiveDiagnostics.LaunchId))
+            effectiveDiagnostics = effectiveDiagnostics with { LaunchId = Guid.NewGuid().ToString("N") };
 
         IHost host = BootstrapHostBuilder.Build(
             governanceFactory,
@@ -243,12 +267,16 @@ public static class CliHost
                 services.AddSingleton<ILocalizationService>(localization);
                 services.AddSingleton<IMenuRegistry>(menus);
                 services.AddSingleton<IGovernanceDiagnosticSink>(sink);
-                services.AddSingleton(manifest);
+                HostDiagnosticsRegistration.Add(services, manifest, effectiveDiagnostics);
                 services.AddSingleton<IPluginGovernance>(provider => new PluginGovernance(
                     provider.GetRequiredService<IPluginManager>(),
                     sink,
                     manifest.Manifest,
                     manifest.Diagnostic));
+                services.AddSingleton<SlotDiagnosticsAdapter>();
+                services.AddSingleton<ISlotDiagnostics>(provider =>
+                    provider.GetRequiredService<SlotDiagnosticsAdapter>());
+                configureServices?.Invoke(services);
             },
             args: []);
 
@@ -282,9 +310,12 @@ public static class CliHost
         TextWriter output,
         bool text,
         ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SelfCheckDiagnosticsOptions? diagnosticsOptions = null,
+        Action<IServiceCollection>? configureServices = null)
     {
-        IHost host = await StartCliBootstrapAsync(loggerFactory, cancellationToken);
+        IHost host = await StartCliBootstrapAsync(
+            loggerFactory, cancellationToken, diagnosticsOptions, configureServices);
         try
         {
             PluginSnapshot snapshot = host.Services.GetRequiredService<IPluginGovernance>().Snapshot;
@@ -324,9 +355,10 @@ public static class CliHost
         TextWriter output,
         bool text,
         ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        SelfCheckDiagnosticsOptions? diagnosticsOptions = null)
     {
-        IHost host = await StartCliBootstrapAsync(loggerFactory, cancellationToken);
+        IHost host = await StartCliBootstrapAsync(loggerFactory, cancellationToken, diagnosticsOptions);
         try
         {
             IPluginManager manager = host.Services.GetRequiredService<IPluginManager>();

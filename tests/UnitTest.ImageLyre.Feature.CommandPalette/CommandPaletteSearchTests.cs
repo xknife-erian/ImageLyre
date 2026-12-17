@@ -341,12 +341,12 @@ public sealed class CommandPaletteSearchTests
     [InlineData("tools", "lyre.tools.preferences")]
     [InlineData("preferences", "lyre.tools.preferences")]
     [InlineData("settings", "lyre.tools.preferences")]
-    [InlineData("插件", "lyre.plugins.refresh")]
-    [InlineData("刷新", "lyre.plugins.refresh")]
-    [InlineData("治理", "lyre.plugins.refresh")]
-    [InlineData("plugins", "lyre.plugins.refresh")]
-    [InlineData("refresh", "lyre.plugins.refresh")]
-    [InlineData("governance", "lyre.plugins.refresh")]
+    [InlineData("插件", "lyre.plugins.center")]
+    [InlineData("插件中心", "lyre.plugins.center")]
+    [InlineData("扩展", "lyre.plugins.center")]
+    [InlineData("plugins", "lyre.plugins.center")]
+    [InlineData("plugin center", "lyre.plugins.center")]
+    [InlineData("extensions", "lyre.plugins.center")]
     [InlineData("浅色", "lyre.theme.light")]
     [InlineData("light", "lyre.theme.light")]
     [InlineData("深色", "lyre.theme.dark")]
@@ -392,7 +392,7 @@ public sealed class CommandPaletteSearchTests
         var localization = new TestLocalizationService();
         localization.SetText("test.about.title", "关于", "About");
         localization.SetText("test.preferences.title", "首选项", "Preferences");
-        localization.SetText("test.plugins.title", "刷新治理面板", "Refresh governance panel");
+        localization.SetText("test.plugins.title", "插件…", "Plugins…");
         localization.SetText("test.theme.light.title", "浅色", "Light");
         localization.SetText("test.theme.dark.title", "深色", "Dark");
         localization.SetText("test.theme.system.title", "跟随系统", "Follow system");
@@ -412,10 +412,10 @@ public sealed class CommandPaletteSearchTests
             titleKey: "test.preferences.title",
             keywords: ["工具", "首选项", "设置", "tools", "preferences", "settings"]),
         CreateCommand(
-            "lyre.plugins.refresh",
-            "Refresh governance panel",
+            "lyre.plugins.center",
+            "Plugins…",
             titleKey: "test.plugins.title",
-            keywords: ["插件", "刷新", "治理", "plugins", "refresh", "governance"]),
+            keywords: ["插件", "插件中心", "扩展", "plugins", "plugin center", "extensions"]),
         CreateCommand(
             "lyre.theme.light",
             "Light",

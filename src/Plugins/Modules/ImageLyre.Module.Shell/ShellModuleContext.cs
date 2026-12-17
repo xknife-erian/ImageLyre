@@ -8,6 +8,7 @@ using ImageLyre.Contracts.Habits;
 using ImageLyre.Shell.Contracts.Keybinding;
 using ImageLyre.Shell.Contracts.Theming;
 using ImageLyre.Shell.Contracts.Menus;
+using ImageLyre.Shell.Contracts.PluginCenter;
 
 namespace ImageLyre.Module.Shell;
 
@@ -91,6 +92,27 @@ internal sealed class ShellModuleContext : BaseModuleContext
     /// 主题菜单点击时由 <see cref="ShellModule.ApplyThemeAsync"/> 决定服务缺席的日志降级，解析发生在 UI 线程上的菜单回调里。
     /// </remarks>
     public IThemeService? ThemeService => _ioc?.Value.Resolve<IThemeService>();
+
+    /// <summary>桌面宿主注册的插件中心入口；无界面宿主没有该服务时返回 <see langword="null"/>。</summary>
+    /// <remarks>
+    /// <see cref="IPluginCenterHost"/> 只由桌面组合根注册，CLI 与无界面宿主没有该服务；命令执行时按可空结果降级，
+    /// 不把服务缺席变成壳启动失败。解析发生在 UI 线程的命令回调里。
+    /// </remarks>
+    public IPluginCenterHost? PluginCenterHost
+    {
+        get
+        {
+            try
+            {
+                return _ioc?.Value.Resolve<IPluginCenterHost>();
+            }
+            catch
+            {
+                // 可选宿主服务：CLI/无界面宿主未注册时命令按“宿主不可用”降级，不反噬壳启动或命令发现。
+                return null;
+            }
+        }
+    }
 
     /// <summary>用户习惯服务；提供者缺席时为 <see langword="null"/>，壳按默认几何打开窗口。</summary>
     /// <remarks>

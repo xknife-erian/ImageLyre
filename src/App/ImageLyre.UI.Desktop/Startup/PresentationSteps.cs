@@ -63,7 +63,11 @@ internal sealed class CreateSlotManagerStep : PresentationStep
     public override string Group => "composition";
 
     /// <inheritdoc />
-    protected override void Execute(DesktopBootstrapContext context) => context.SlotManager = new SlotManager();
+    protected override void Execute(DesktopBootstrapContext context)
+    {
+        context.SlotManager = new SlotManager();
+        context.SlotDiagnostics?.Attach(context.SlotManager);
+    }
 
     // ponytail: 唯一性只由 Plan 的“先装配后显示”和我这一处 new 保证；重复创建由后续步骤的空值断言兜住。
 }

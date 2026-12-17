@@ -22,6 +22,9 @@ public sealed class ShellStringSourceTests
             ["lyre.shell.menu.theme.dark"] = "深色",
             ["lyre.shell.menu.theme.system"] = "跟随系统",
             ["lyre.shell.menu.commandPalette"] = "命令面板",
+            ["lyre.shell.menu.extensions"] = "扩展",
+            ["lyre.shell.menu.pluginCenter"] = "插件…",
+            ["lyre.shell.command.pluginCenter.description"] = "打开插件中心，查看插件、依赖与自检诊断",
             ["lyre.shell.menu.languageZh"] = "中文",
             ["lyre.shell.menu.languageEn"] = "English",
             ["lyre.shell.menu.placeholderItem"] = "（菜单项由插件提供）",
@@ -59,6 +62,9 @@ public sealed class ShellStringSourceTests
             ["lyre.shell.menu.theme.dark"] = "Dark",
             ["lyre.shell.menu.theme.system"] = "Follow system",
             ["lyre.shell.menu.commandPalette"] = "Command Palette",
+            ["lyre.shell.menu.extensions"] = "Extensions",
+            ["lyre.shell.menu.pluginCenter"] = "Plugins…",
+            ["lyre.shell.command.pluginCenter.description"] = "Open the Plugin Center to inspect plugins, dependencies, and self-check diagnostics",
             ["lyre.shell.menu.languageZh"] = "中文",
             ["lyre.shell.menu.languageEn"] = "English",
             ["lyre.shell.menu.placeholderItem"] = "(Menu items supplied by plugins)",
@@ -114,11 +120,11 @@ public sealed class ShellStringSourceTests
         zhValue.Should().NotBe(enValue);
     }
 
-    [Fact(DisplayName = "5.全部登记键都以 lyre.shell. 为前缀且数量为 18")]
+    [Fact(DisplayName = "5.全部登记键都以 lyre.shell. 为前缀且数量为 21")]
     public void Test005()
     {
         // Act & Assert
-        ShellStringKeys.All.Should().HaveCount(18);
+        ShellStringKeys.All.Should().HaveCount(21);
         ShellStringKeys.All.Should().OnlyContain(
             key => key.StartsWith("lyre.shell.", StringComparison.Ordinal));
     }
@@ -136,6 +142,9 @@ public sealed class ShellStringSourceTests
             "lyre.shell.menu.theme.dark",
             "lyre.shell.menu.theme.system",
             "lyre.shell.menu.commandPalette",
+            "lyre.shell.menu.extensions",
+            "lyre.shell.menu.pluginCenter",
+            "lyre.shell.command.pluginCenter.description",
             "lyre.shell.menu.languageZh",
             "lyre.shell.menu.languageEn",
             "lyre.shell.menu.placeholderItem",

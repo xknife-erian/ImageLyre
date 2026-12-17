@@ -28,6 +28,7 @@ public sealed class ShellModuleThemeCommandTests
         // Assert
         started.Should().BeTrue();
         commandIds.OrderBy(id => id, StringComparer.Ordinal).Should().Equal(
+            "lyre.plugins.center",
             "lyre.theme.dark",
             "lyre.theme.light",
             "lyre.theme.system");
@@ -89,6 +90,7 @@ public sealed class ShellModuleThemeCommandTests
         harness.Commands.GetCommand("lyre.theme.light").Should().BeNull();
         harness.Commands.GetCommand("lyre.theme.dark").Should().BeNull();
         harness.Commands.GetCommand("lyre.theme.system").Should().BeNull();
+        harness.Commands.GetCommand("lyre.plugins.center").Should().BeNull();
         harness.Menus.Menus.Should().BeEmpty();
         harness.Menus.GetItems("view").Should().BeEmpty();
     }
@@ -110,6 +112,7 @@ public sealed class ShellModuleThemeCommandTests
         harness.Commands.GetCommand("lyre.theme.light").Should().BeNull();
         harness.Commands.GetCommand("lyre.theme.dark").Should().BeNull();
         harness.Commands.GetCommand("lyre.theme.system").Should().BeNull();
+        harness.Commands.GetCommand("lyre.plugins.center").Should().BeNull();
         harness.Menus.GetItems("view").Should().BeEmpty();
         (await harness.Module.StopServiceAsync()).Should().BeTrue();
     }

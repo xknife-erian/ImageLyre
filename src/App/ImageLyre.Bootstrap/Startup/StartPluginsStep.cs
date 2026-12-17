@@ -1,6 +1,7 @@
 using System.Reflection;
 using Cangming.PicoPlugins;
 using Cangming.PicoPlugins.Core;
+using ImageLyre.Contracts.Governance;
 using Microsoft.Extensions.Logging;
 
 namespace ImageLyre.Bootstrap.Startup;
@@ -33,7 +34,10 @@ public sealed class StartPluginsStep : IBootstrapStep<HostBootstrapContext>
     /// <summary>通知插件系统容器已构建，启动全部插件，并把失败插件汇总为降级诊断。</summary>
     /// <param name="context">Host 阶段上下文，提供容器、管理器与日志器。</param>
     /// <param name="cancellationToken">取消令牌，只取消插件启动的等待。</param>
-    /// <returns>全部插件启动完成时为 <see cref="StepOutcome.Completed"/>，存在 Failed 插件时为 <see cref="StepOutcome.Degraded"/>。</returns>
+    /// <returns>
+    /// 全部插件启动完成或仅存在非关键失败时为 <see cref="StepOutcome.Completed"/> 区间的结果；启动关键插件缺失或失败时为
+    /// <see cref="StepOutcome.Failed"/>，其余失败插件为 <see cref="StepOutcome.Degraded"/>。
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="context"/> 为 <see langword="null"/>。</exception>
     /// <exception cref="OperationCanceledException">插件启动等待被取消。</exception>
     public async ValueTask<StepResult> ExecuteAsync(
@@ -45,8 +49,16 @@ public sealed class StartPluginsStep : IBootstrapStep<HostBootstrapContext>
         PicoPluginSystem.NotifyServiceProviderBuilt(context.Services);
         await context.PluginManager.StartAsync().WaitAsync(cancellationToken);
 
-        StepResult result = CreateResult(
-            context.PluginManager.Plugins.Select(plugin => (GetPluginId(context.PluginManager, plugin), plugin.State)));
+        (string Id, PluginState State)[] plugins = context.PluginManager.Plugins
+            .Select(plugin => (GetPluginId(context.PluginManager, plugin), plugin.State))
+            .ToArray();
+        IPluginProtectionPolicy? policy = (IPluginProtectionPolicy?)context.Services.GetService(
+            typeof(IPluginProtectionPolicy));
+        StepResult result = policy is null
+            ? new StepResult(
+                StepOutcome.Failed,
+                new InvalidOperationException("宿主未注册 IPluginProtectionPolicy，无法检查启动关键插件。"))
+            : CreateResult(plugins, policy);
 
         int capabilityCount = context.PluginManager.Plugins.Count(
             plugin => GetPluginId(context.PluginManager, plugin).StartsWith("lyre.capability.", StringComparison.Ordinal));
@@ -80,6 +92,54 @@ public sealed class StartPluginsStep : IBootstrapStep<HostBootstrapContext>
             ? new StepResult(StepOutcome.Completed)
             : new StepResult(StepOutcome.Degraded, Diagnostics: diagnostics);
     }
+
+    /// <summary>按保护策略检查启动关键插件的缺失与失败，并把保护诊断并入步骤结果。</summary>
+    /// <param name="plugins">插件 Id 与运行期状态的序列，调用方按扫描顺序提供。</param>
+    /// <param name="policy">宿主 v2 发行清单生成的保护策略。</param>
+    /// <returns>
+    /// critical 缺失或失败时为 <see cref="StepOutcome.Failed"/>；只有非关键失败或受保护插件缺失/失败时为带诊断的
+    /// <see cref="StepOutcome.Degraded"/>；全部正常时为 <see cref="StepOutcome.Completed"/>。
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="plugins"/> 或 <paramref name="policy"/> 为 <see langword="null"/>。</exception>
+    internal static StepResult CreateResult(
+        IEnumerable<(string Id, PluginState State)> plugins,
+        IPluginProtectionPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(plugins);
+        ArgumentNullException.ThrowIfNull(policy);
+
+        (string Id, PluginState State)[] materialized = plugins.ToArray();
+        PluginProtectionEvaluation evaluation = PluginProtectionRules.Evaluate(
+            policy,
+            materialized.Select(plugin => plugin.Id),
+            materialized.Where(plugin => plugin.State == PluginState.Failed).Select(plugin => plugin.Id));
+        StepDiagnostic[] diagnostics =
+        [
+            .. materialized
+                .Where(plugin => plugin.State == PluginState.Failed)
+                .Select(plugin => new StepDiagnostic(plugin.Id, "插件启动状态为 Failed，已降级继续。")),
+            .. evaluation.Diagnostics.Select(ToStepDiagnostic),
+        ];
+
+        if (evaluation.BlocksStartup)
+        {
+            string message = "启动关键插件缺失或失败："
+                + string.Join("；", evaluation.Diagnostics.Select(diagnostic => diagnostic.Message));
+            return new StepResult(
+                StepOutcome.Failed,
+                new InvalidOperationException(message),
+                diagnostics.Length == 0 ? null : diagnostics);
+        }
+
+        return diagnostics.Length == 0
+            ? new StepResult(StepOutcome.Completed)
+            : new StepResult(StepOutcome.Degraded, Diagnostics: diagnostics);
+    }
+
+    private static StepDiagnostic ToStepDiagnostic(PluginProtectionDiagnostic diagnostic) =>
+        new(
+            diagnostic.PluginId ?? "插件保护策略",
+            $"{diagnostic.Code}：{diagnostic.Message}");
 
     /// <summary>优先读取构造失败占位条目保留的扫描期 Id，再回退管理器按类型查找。</summary>
     /// <param name="manager">插件管理器。</param>

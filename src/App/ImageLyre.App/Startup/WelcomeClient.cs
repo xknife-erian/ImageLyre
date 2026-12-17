@@ -65,6 +65,10 @@ internal sealed class WelcomeClient : IWelcomeNotifier, IDisposable
     public void Failed(string reason) => Write(WelcomeProtocol.FailedLine(reason));
 
     /// <inheritdoc />
+    public void LogDirectory(string logDirectory, string? fallbackReason = null) =>
+        Write(WelcomeProtocol.LogDirectoryLine(logDirectory, fallbackReason));
+
+    /// <inheritdoc />
     public void Dispose()
     {
         lock (_gate)

@@ -48,7 +48,7 @@ public sealed class ShellModuleTests
 
         // Assert
         started.Should().BeTrue();
-        registeredMenus.Should().Equal("view");
+        registeredMenus.Should().Equal("view", "extensions");
         registeredItems.Should().Equal(
             "lyre.shell.theme.light",
             "lyre.shell.theme.dark",
@@ -61,6 +61,7 @@ public sealed class ShellModuleTests
         commands.GetCommand("lyre.theme.light").Should().BeNull();
         commands.GetCommand("lyre.theme.dark").Should().BeNull();
         commands.GetCommand("lyre.theme.system").Should().BeNull();
+        commands.GetCommand("lyre.plugins.center").Should().BeNull();
     }
 
     [Fact(DisplayName = "3.OnDispose 释放启动时已注册的菜单句柄")]

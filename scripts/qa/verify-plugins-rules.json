@@ -4,7 +4,12 @@
     "ILocalizationService",
     "IMenuRegistry",
     "IPluginGovernance",
-    "IThemeService"
+    "IThemeService",
+    "IPluginProtectionPolicy",
+    "IPluginOperationAvailability",
+    "ISelfCheckDiagnostics",
+    "ISlotDiagnostics",
+    "IPluginCenterHost"
   ],
   "excludedPlugins": [
     {
@@ -19,12 +24,6 @@
       {
         "type": "AboutFeature",
         "file": "src/Plugins/Features/ImageLyre.Feature.About/AboutFeature.cs",
-        "reason": "实现 ISupportUsingIoC，只经 context 解析宿主服务",
-        "task": "T07"
-      },
-      {
-        "type": "PluginsFeature",
-        "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeature.cs",
         "reason": "实现 ISupportUsingIoC，只经 context 解析宿主服务",
         "task": "T07"
       },
@@ -61,30 +60,6 @@
         "target": "IMenuRegistry",
         "file": "src/Plugins/Features/ImageLyre.Feature.About/AboutFeatureContext.cs",
         "callSite": "AboutFeatureContext.Menus",
-        "reason": "宿主菜单注册表；强类型 context 属性解析",
-        "task": "T07"
-      },
-      {
-        "implementation": "PluginsFeature",
-        "target": "IPluginGovernance",
-        "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
-        "callSite": "PluginsFeatureContext.Governance",
-        "reason": "宿主只读治理快照；强类型 context 属性解析",
-        "task": "T07"
-      },
-      {
-        "implementation": "PluginsFeature",
-        "target": "ILocalizationService",
-        "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
-        "callSite": "PluginsFeatureContext.Localization",
-        "reason": "宿主本地化服务；强类型 context 属性解析",
-        "task": "T07"
-      },
-      {
-        "implementation": "PluginsFeature",
-        "target": "IMenuRegistry",
-        "file": "src/Plugins/Features/ImageLyre.Feature.Plugins/PluginsFeatureContext.cs",
-        "callSite": "PluginsFeatureContext.Menus",
         "reason": "宿主菜单注册表；强类型 context 属性解析",
         "task": "T07"
       },
@@ -126,6 +101,14 @@
         "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModuleContext.cs",
         "callSite": "ShellModuleContext.ThemeService",
         "reason": "仅桌面 UI 宿主注册的主题服务；菜单点击时经 context 属性解析",
+        "task": "T04"
+      },
+      {
+        "implementation": "ShellModule",
+        "target": "IPluginCenterHost",
+        "file": "src/Plugins/Modules/ImageLyre.Module.Shell/ShellModuleContext.cs",
+        "callSite": "ShellModuleContext.PluginCenterHost",
+        "reason": "仅桌面宿主注册的插件中心入口；命令执行时可选解析，缺失时安全降级",
         "task": "T04"
       },
       {

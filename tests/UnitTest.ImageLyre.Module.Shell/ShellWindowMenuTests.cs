@@ -243,7 +243,7 @@ public sealed class ShellWindowMenuTests : ShellHeadlessUiTestBase
             Dispatcher.UIThread.RunJobs();
             int after = commands.GetCommandCalls.Count;
 
-            (after - before).Should().Be(4);
+            (after - before).Should().Be(5);
             harness.Window.Close();
             Dispatcher.UIThread.RunJobs();
         });
@@ -272,7 +272,7 @@ public sealed class ShellWindowMenuTests : ShellHeadlessUiTestBase
             int afterClose = commands.GetCommandCalls.Count;
 
             whileOpen.Should().Be(before);
-            afterClose.Should().Be(before + 4);
+            afterClose.Should().Be(before + 5);
             harness.Window.Close();
             Dispatcher.UIThread.RunJobs();
         });

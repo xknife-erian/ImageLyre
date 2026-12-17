@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Cangming.PicoPlugins.Core;
 using Cangming.PicoPlugins.Core.Features;
+using ImageLyre.UI.Desktop.Diagnostics;
 
 namespace ImageLyre.UI.Desktop.Startup;
 
@@ -21,11 +22,13 @@ internal sealed class DesktopBootstrapContext
     /// <param name="desktop">经典桌面生命周期，显示组通过它替换主窗体。</param>
     /// <param name="pluginManager">已启动插件的管理器，取壳与附着都经过它。</param>
     /// <param name="splash">进程内轻量启动画面；Welcome 模式为 <see langword="null"/>。</param>
+    /// <param name="slotDiagnostics">槽位诊断适配器；为 <see langword="null"/> 时不接入槽位投影。</param>
     /// <exception cref="ArgumentNullException">任一非可选参数为 <see langword="null"/>。</exception>
     internal DesktopBootstrapContext(
         IClassicDesktopStyleApplicationLifetime desktop,
         IPluginManager pluginManager,
-        Window? splash)
+        Window? splash,
+        SlotDiagnosticsAdapter? slotDiagnostics = null)
     {
         ArgumentNullException.ThrowIfNull(desktop);
         ArgumentNullException.ThrowIfNull(pluginManager);
@@ -33,6 +36,7 @@ internal sealed class DesktopBootstrapContext
         Desktop = desktop;
         PluginManager = pluginManager;
         Splash = splash;
+        SlotDiagnostics = slotDiagnostics;
     }
 
     /// <summary>本次启动的经典桌面生命周期，只由显示组改写 <c>MainWindow</c>。</summary>
@@ -43,6 +47,9 @@ internal sealed class DesktopBootstrapContext
 
     /// <summary>进程内轻量启动画面；Welcome 模式为 <see langword="null"/>。</summary>
     internal Window? Splash { get; }
+
+    /// <summary>槽位诊断适配器；创建槽位后由第一步接入，未注册时为 <see langword="null"/>。</summary>
+    internal SlotDiagnosticsAdapter? SlotDiagnostics { get; }
 
     /// <summary>本次启动唯一的槽位管理器，由装配组第一步创建，注入、壳面板与 Feature 附着共用它。</summary>
     internal SlotManager? SlotManager { get; set; }

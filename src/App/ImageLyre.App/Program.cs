@@ -6,6 +6,7 @@ using Cangming.Logs.NLog;
 using ImageLyre.App.Cli;
 using ImageLyre.App.Startup;
 using ImageLyre.Bootstrap;
+using ImageLyre.Bootstrap.Diagnostics;
 using ImageLyre.Bootstrap.Startup;
 using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Localization;
@@ -68,18 +69,27 @@ public static class Program
     /// <returns>CLI 退出码。</returns>
     private static int RunCli(StartupOptions options)
     {
-        ILoggerFactory loggerFactory = CreateLogging(
+        LoggingSetup logging = CreateLogging(
             "ImageLyre.Cli",
             mirrorDiagnosticsToStderr: options.Command is StartupCommand.Plugins
                 or StartupCommand.PluginsCommand or StartupCommand.Platform);
+        ILoggerFactory loggerFactory = logging.LoggerFactory;
         try
         {
+            var diagnosticsOptions = new SelfCheckDiagnosticsOptions
+            {
+                LogDirectory = logging.LogDirectory,
+                LogDirectoryUnavailableReason = logging.FallbackReason,
+                LaunchId = Guid.NewGuid().ToString("N"),
+                RawArguments = options.RawArguments,
+            };
             return CliHost.RunAsync(
                 options,
                 Console.Out,
                 Console.Error,
                 CancellationToken.None,
-                loggerFactory).GetAwaiter().GetResult();
+                loggerFactory,
+                diagnosticsOptions).GetAwaiter().GetResult();
         }
         finally
         {
@@ -136,18 +146,29 @@ public static class Program
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static int RunDesktop(string[] args, WelcomeSession? welcome)
     {
-        ILoggerFactory loggerFactory = CreateLogging("ImageLyre", mirrorDiagnosticsToStderr: true);
+        LoggingSetup logging = CreateLogging("ImageLyre", mirrorDiagnosticsToStderr: true);
+        ILoggerFactory loggerFactory = logging.LoggerFactory;
         try
         {
             var localization = new LocalizationService();
             localization.AddSource(new AppStringSource());
             StartupTiming.Mark("本地化与日志工厂已就绪");
+            var diagnosticsOptions = new SelfCheckDiagnosticsOptions
+            {
+                LogDirectory = logging.LogDirectory,
+                LogDirectoryUnavailableReason = logging.FallbackReason,
+                LaunchId = Guid.NewGuid().ToString("N"),
+                SessionId = welcome?.SessionId,
+                WelcomeSessionAssociated = welcome is not null,
+                RawArguments = args,
+            };
 
             // ponytail: 单文件同步读，缺失/损坏由存储层回落默认；读偏好必须早于 AppBuilder，不能等宿主启动后补切。
             ThemePreferenceState preference = TomlThemePreferenceStore.CreateDefault().Load();
             StartupTiming.Mark("主题偏好已读取");
 
-            AppBuilder builder = AppBuilder.Configure<App>(() => new App(localization, loggerFactory, welcome))
+            AppBuilder builder = AppBuilder.Configure<App>(
+                    () => new App(localization, loggerFactory, welcome, diagnosticsOptions))
                 .UseAtomUIPlatformDetect(AtomUIWindowingPlatform.Auto)
                 .UseAtomUI(atomUI =>
                 {
@@ -195,8 +216,9 @@ public static class Program
     /// 返回的工厂仍可交给 Bootstrap，Bootstrap 的兼容守卫会保证 <c>LogHub</c> 可用。
     /// </para>
     /// </remarks>
-    private static ILoggerFactory CreateLogging(string application, bool mirrorDiagnosticsToStderr = false)
-    {        ILoggerFactory loggerFactory;
+    private static LoggingSetup CreateLogging(string application, bool mirrorDiagnosticsToStderr = false)
+    {
+        ILoggerFactory loggerFactory;
         try
         {
             loggerFactory = LoggerFactory.Create(builder => builder.AddNLog());
@@ -204,15 +226,32 @@ public static class Program
         catch (Exception ex)
         {
             Console.Error.WriteLine($"日志工厂创建失败：{ex.GetType().Name}：{ex.Message}");
-            return Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance;
+            return new LoggingSetup(
+                Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance,
+                null,
+                $"日志工厂创建失败：{ex.GetType().Name}：{ex.Message}");
         }
 
         string? configuredDirectory = Environment.GetEnvironmentVariable("LYRE_LOG_DIR");
+        string expectedDirectory = string.IsNullOrWhiteSpace(configuredDirectory)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), application, "logs")
+            : configuredDirectory;
         var options = new LogDefaultOptions(
             Directory: string.IsNullOrWhiteSpace(configuredDirectory) ? null : configuredDirectory);
+        string? logDirectory = null;
+        string? fallbackReason = null;
         try
         {
             string directory = DefaultLogging.Initialize(application, loggerFactory, options);
+            logDirectory = directory;
+            if (!string.Equals(
+                Path.GetFullPath(directory),
+                Path.GetFullPath(expectedDirectory),
+                StringComparison.OrdinalIgnoreCase))
+            {
+                fallbackReason = $"日志目录不可用，已回退到临时目录：{directory}";
+            }
+
             if (mirrorDiagnosticsToStderr)
                 MirrorDiagnosticsToStderr();
             loggerFactory.CreateLogger("ImageLyre.Logging").LogInformation("日志目录：{Directory}", directory);
@@ -221,10 +260,16 @@ public static class Program
         {
             // ponytail: 日志装配失败只记录诊断；等组合根有专门的支持包/自检通道后改为结构化上报。
             Console.Error.WriteLine($"日志管线初始化失败：{ex.GetType().Name}：{ex.Message}");
+            fallbackReason = $"日志管线初始化失败：{ex.GetType().Name}：{ex.Message}";
         }
 
-        return loggerFactory;
+        return new LoggingSetup(loggerFactory, logDirectory, fallbackReason);
     }
+
+    private sealed record LoggingSetup(
+        ILoggerFactory LoggerFactory,
+        string? LogDirectory,
+        string? FallbackReason);
 
     /// <summary>把 NLog 事件同时写到 stderr，保住桌面与插件 CLI 的现场诊断与冒烟文本。</summary>
     /// <remarks>

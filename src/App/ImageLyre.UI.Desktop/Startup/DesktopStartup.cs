@@ -8,17 +8,22 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using Cangming.PicoPlugins.Core;
 using ImageLyre.Bootstrap;
+using ImageLyre.Bootstrap.Diagnostics;
 using ImageLyre.Bootstrap.Startup;
 using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Contracts;
+using ImageLyre.Contracts.Diagnostics;
 using ImageLyre.Contracts.Governance;
 using ImageLyre.Governance;
+using ImageLyre.Shell.Contracts.PluginCenter;
 using ImageLyre.Shell.Contracts.Menus;
 using ImageLyre.Shell.Contracts.Theming;
 using ImageLyre.Shell.Menus;
 using ImageLyre.Shell.Theme;
 using ImageLyre.Shell.Theme.Preferences;
 using ImageLyre.Shell.Theme.Services;
+using ImageLyre.UI.Desktop.Diagnostics;
+using ImageLyre.UI.Desktop.PluginCenter;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -54,6 +59,7 @@ public static class DesktopStartup
     /// <param name="localization">本次启动共用的本地化服务，失败窗口、壳与 Feature 都从它取文案。</param>
     /// <param name="loggerFactory">宿主日志工厂，由 App 创建并传入，Bootstrap 用它初始化日志门面。</param>
     /// <param name="welcome">Welcome 拉起的会话；为空表示调试直连，使用进程内启动画面。</param>
+    /// <param name="diagnosticsOptions">宿主自检与启动载荷共享的环境选项；为空时使用默认值。</param>
     /// <returns>启动编排完成的任务；所有启动期异常在内部处理，不向调用方传播。</returns>
     /// <exception cref="ArgumentNullException">任一必需参数为 <see langword="null"/>。</exception>
     /// <remarks>
@@ -64,7 +70,8 @@ public static class DesktopStartup
         IClassicDesktopStyleApplicationLifetime desktop,
         ILocalizationService localization,
         ILoggerFactory loggerFactory,
-        WelcomeSession? welcome = null)
+        WelcomeSession? welcome = null,
+        SelfCheckDiagnosticsOptions? diagnosticsOptions = null)
     {
         ArgumentNullException.ThrowIfNull(desktop);
         ArgumentNullException.ThrowIfNull(localization);
@@ -72,6 +79,11 @@ public static class DesktopStartup
 
         IWelcomeNotifier? notifier = welcome?.Notifier;
         bool externalSplash = welcome is not null;
+        SelfCheckDiagnosticsOptions effectiveOptions = diagnosticsOptions ?? new SelfCheckDiagnosticsOptions();
+        if (string.IsNullOrWhiteSpace(effectiveOptions.LaunchId))
+            effectiveOptions = effectiveOptions with { LaunchId = Guid.NewGuid().ToString("N") };
+        string? logDirectory = effectiveOptions.LogDirectory;
+        string? logFallbackReason = effectiveOptions.LogDirectoryUnavailableReason;
 
         // 调试直连才创建进程内启动画面；Welcome 模式下画面归独立进程，避免双画面。
         StartupTiming.Mark("桌面编排开始");
@@ -142,12 +154,16 @@ public static class DesktopStartup
                     services.AddSingleton<IMenuRegistry>(new MenuRegistry());
                     services.AddSingleton<IGovernanceDiagnosticSink>(governanceSink);
                     services.AddSingleton<IThemeService>(CreateThemeService());
-                    services.AddSingleton(manifest);
+                    HostDiagnosticsRegistration.Add(services, manifest, effectiveOptions);
                     services.AddSingleton<IPluginGovernance>(provider => new PluginGovernance(
                         provider.GetRequiredService<IPluginManager>(),
                         governanceSink,
                         manifest.Manifest,
                         manifest.Diagnostic));
+                    services.AddSingleton<SlotDiagnosticsAdapter>();
+                    services.AddSingleton<ISlotDiagnostics>(provider =>
+                        provider.GetRequiredService<SlotDiagnosticsAdapter>());
+                    services.AddSingleton<IPluginCenterHost, PluginCenterHost>();
                 },
                 args: []);
 
@@ -169,7 +185,8 @@ public static class DesktopStartup
 
             IPluginManager pluginManager = host.Services.GetRequiredService<IPluginManager>();
             StartupReport report = host.Services.GetRequiredService<StartupReport>();
-            context = new DesktopBootstrapContext(desktop, pluginManager, splash);
+            SlotDiagnosticsAdapter slotDiagnostics = host.Services.GetRequiredService<SlotDiagnosticsAdapter>();
+            context = new DesktopBootstrapContext(desktop, pluginManager, splash, slotDiagnostics);
 
             // Host 与 Presentation 共用同一份报告：失败步骤与回滚标记落在同一个按组聚合的视图里。
             notifier?.Message("正在装配界面…");
@@ -197,6 +214,7 @@ public static class DesktopStartup
             }
 
             // 主窗体已经显示，通知独立 Welcome 关闭它的启动画面。
+            SendLogDirectory(notifier, logDirectory, logFallbackReason);
             notifier?.Ready();
 
             // Closed 只作兜底：关停动作自己也会关闭壳窗体，ExitArbiter 幂等，已进入关停时不再重复发起。
@@ -214,6 +232,7 @@ public static class DesktopStartup
             Console.Error.WriteLine($"启动失败：{ex}");
             logger.LogError(ex, "桌面启动失败。");
             DesktopStopPlan.CloseShell(context?.ShellWindow);
+            SendLogDirectory(notifier, logDirectory, logFallbackReason);
             notifier?.Failed(ex.Message);
 
             if (splash is not null)
@@ -224,7 +243,7 @@ public static class DesktopStartup
                     desktop.MainWindow = splash;
 
                 DesktopSmokeHooks.CloseAfterDelay(splash);
-                splash.ShowFailure(ex);
+                splash.ShowFailure(ex, logDirectory, logFallbackReason);
                 Environment.ExitCode = 1;
                 exitCode = 1;
                 Console.Error.WriteLine($"启动画面已转为失败状态：{splash.StatusText}");
@@ -302,5 +321,16 @@ public static class DesktopStartup
         {
             logger.LogError(ex, "桌面关停失败。");
         }
+    }
+
+    private static void SendLogDirectory(
+        IWelcomeNotifier? notifier,
+        string? logDirectory,
+        string? fallbackReason)
+    {
+        if (notifier is null || string.IsNullOrWhiteSpace(logDirectory))
+            return;
+
+        notifier.LogDirectory(logDirectory, fallbackReason);
     }
 }

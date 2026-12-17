@@ -3,6 +3,7 @@ using Cangming.PicoPlugins.Core;
 using FluentAssertions;
 using ImageLyre.Bootstrap.Installing;
 using ImageLyre.Bootstrap.Startup;
+using ImageLyre.Contracts.Governance;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -21,7 +22,11 @@ public sealed class BootstrapHostBuilderTests
         var loggerFactory = new RecordingLoggerFactory();
 
         // Act
-        using IHost host = BootstrapHostBuilder.Build(loggerFactory, HostMode.Headless, configure: null, args: []);
+        using IHost host = BootstrapHostBuilder.Build(
+            loggerFactory,
+            HostMode.Headless,
+            configure: services => services.AddSingleton<IPluginProtectionPolicy>(new NoProtectionPolicy()),
+            args: []);
 
         // Assert
         host.Services.GetRequiredService<ILoggerFactory>().Should().BeSameAs(loggerFactory);
@@ -35,7 +40,11 @@ public sealed class BootstrapHostBuilderTests
     {
         // Arrange
         var loggerFactory = new RecordingLoggerFactory();
-        using IHost host = BootstrapHostBuilder.Build(loggerFactory, HostMode.Headless, configure: null, args: []);
+        using IHost host = BootstrapHostBuilder.Build(
+            loggerFactory,
+            HostMode.Headless,
+            configure: services => services.AddSingleton<IPluginProtectionPolicy>(new NoProtectionPolicy()),
+            args: []);
 
         // Act
         await host.StartAsync(TestContext.Current.CancellationToken);
@@ -92,7 +101,11 @@ public sealed class BootstrapHostBuilderTests
         var loggerFactory = new RecordingLoggerFactory();
 
         // Act
-        using IHost host = BootstrapHostBuilder.Build(loggerFactory, HostMode.Headless, configure: null, args: []);
+        using IHost host = BootstrapHostBuilder.Build(
+            loggerFactory,
+            HostMode.Headless,
+            configure: services => services.AddSingleton<IPluginProtectionPolicy>(new NoProtectionPolicy()),
+            args: []);
 
         // Assert
         PicoPluginSettings.Options.StableAppId.Should().Be("imagelyre");
@@ -112,7 +125,11 @@ public sealed class BootstrapHostBuilderTests
         try
         {
             var loggerFactory = new RecordingLoggerFactory();
-            using IHost host = BootstrapHostBuilder.Build(loggerFactory, HostMode.Headless, configure: null, args: []);
+            using IHost host = BootstrapHostBuilder.Build(
+            loggerFactory,
+            HostMode.Headless,
+            configure: services => services.AddSingleton<IPluginProtectionPolicy>(new NoProtectionPolicy()),
+            args: []);
 
             PicoPluginSettings.Options.InstallRoot.Should().Be(installRoot);
             PicoPluginSettings.PluginManifestFileName.Should().Be("plugin.json");
@@ -129,7 +146,11 @@ public sealed class BootstrapHostBuilderTests
     public async Task Test007()
     {
         var loggerFactory = new RecordingLoggerFactory();
-        using IHost host = BootstrapHostBuilder.Build(loggerFactory, HostMode.Headless, configure: null, args: []);
+        using IHost host = BootstrapHostBuilder.Build(
+            loggerFactory,
+            HostMode.Headless,
+            configure: services => services.AddSingleton<IPluginProtectionPolicy>(new NoProtectionPolicy()),
+            args: []);
         await host.StartAsync(TestContext.Current.CancellationToken);
         try
         {
@@ -151,7 +172,7 @@ public sealed class BootstrapHostBuilderTests
         using IHost host = BootstrapHostBuilder.Build(
             loggerFactory,
             HostMode.Headless,
-            configure: null,
+            configure: services => services.AddSingleton<IPluginProtectionPolicy>(new NoProtectionPolicy()),
             args: [],
             hostVersion: new Version(4, 5, 6, 7));
 
@@ -165,7 +186,11 @@ public sealed class BootstrapHostBuilderTests
 
     private static async Task<IPluginManager> RunHostAsync(RecordingLoggerFactory loggerFactory)
     {
-        IHost host = BootstrapHostBuilder.Build(loggerFactory, HostMode.Headless, configure: null, args: []);
+        IHost host = BootstrapHostBuilder.Build(
+            loggerFactory,
+            HostMode.Headless,
+            configure: services => services.AddSingleton<IPluginProtectionPolicy>(new NoProtectionPolicy()),
+            args: []);
         try
         {
             await host.StartAsync(TestContext.Current.CancellationToken);
@@ -179,5 +204,18 @@ public sealed class BootstrapHostBuilderTests
             await host.StopAsync(TestContext.Current.CancellationToken);
             host.Dispose();
         }
+    }
+
+    private sealed class NoProtectionPolicy : IPluginProtectionPolicy
+    {
+        public string PolicyVersion => "test";
+
+        public IReadOnlyList<string> ProtectedPlugins => [];
+
+        public IReadOnlyList<string> CriticalPlugins => [];
+
+        public bool IsProtected(string pluginId) => false;
+
+        public bool IsCritical(string pluginId) => false;
     }
 }

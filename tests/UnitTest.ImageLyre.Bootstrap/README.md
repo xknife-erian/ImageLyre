@@ -1,6 +1,6 @@
 # UnitTest.ImageLyre.Bootstrap
 
-`ImageLyre.Bootstrap` 的单元测试工程，覆盖 Generic Host 构建、Step/Plan/Report、插件复合 Step、Plan 执行器与关停裁决。
+`ImageLyre.Bootstrap` 的单元测试工程，覆盖 Generic Host 构建、Step/Plan/Report、插件复合 Step、Plan 执行器与关停裁决，以及 T04 宿主诊断注册、critical 启动判定与 `lyre.startup/v1` 失败载荷。
 
 ## 意义
 

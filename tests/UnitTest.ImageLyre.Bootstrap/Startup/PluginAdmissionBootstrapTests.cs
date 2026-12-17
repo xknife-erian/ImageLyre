@@ -77,7 +77,7 @@ public sealed class PluginAdmissionBootstrapTests
         run.StandardOutput.Should().Contain(PluginId);
     }
 
-    [Fact(DisplayName = "4.损坏状态按 FailStartup 拒绝启动，AllowAll/DenyAll 显式降级")]
+    [Fact(DisplayName = "4.损坏状态按 FailStartup 拒绝启动；AllowAll 照常，DenyAll 因 critical 缺失按 T04 规则失败")]
     public async Task Test004()
     {
         using var scope = new AdmissionScope();
@@ -92,8 +92,8 @@ public sealed class PluginAdmissionBootstrapTests
         ParsePluginCount(allowed).Should().Be(10);
 
         AppRun denied = await RunPluginsAsync(scope, "DenyAll");
-        denied.ExitCode.Should().Be(0, denied.AllOutput);
-        ParsePluginCount(denied).Should().Be(0);
+        denied.ExitCode.Should().NotBe(0, denied.AllOutput);
+        denied.AllOutput.Should().Contain("LYRE-PROTECT-002");
     }
 
     [Fact(DisplayName = "5.LYRE_PLUGIN_ADMISSION_FAILURE 非法值直接失败而不是猜测")]

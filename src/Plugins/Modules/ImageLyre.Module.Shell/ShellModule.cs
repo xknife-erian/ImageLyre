@@ -10,6 +10,7 @@ using ImageLyre.Contracts.Habits;
 using ImageLyre.Shell.Contracts;
 using ImageLyre.Shell.Contracts.Keybinding;
 using ImageLyre.Shell.Contracts.Menus;
+using ImageLyre.Shell.Contracts.PluginCenter;
 using ImageLyre.Shell.Contracts.Theming;
 using Microsoft.Extensions.Logging;
 
@@ -46,6 +47,9 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
     private readonly ShellStringSource _stringSource = new();
     private readonly Lazy<IWorkbenchShell> _shell;
     private IDisposable? _viewMenuHandle;
+    private IDisposable? _extensionsMenuHandle;
+    private IDisposable? _pluginCenterItemHandle;
+    private IDisposable? _pluginCenterCommandHandle;
     private readonly List<IDisposable> _viewItemHandles = [];
     private readonly List<IDisposable> _themeCommandHandles = [];
 
@@ -129,11 +133,11 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
         modules.After<IKeybindingService>();
     }
 
-    /// <summary>启动时注册壳文案源、三个主题命令与视图菜单；注册失败时按逆序回滚命令与菜单句柄，不构造任何控件。</summary>
+    /// <summary>启动时注册壳文案源、主题与插件中心命令、视图与扩展菜单；注册失败时按逆序回滚命令与菜单句柄，不构造任何控件。</summary>
     /// <returns>成功时为 <see langword="true"/>；文案源、命令或菜单注册失败时异常向上抛出。</returns>
     /// <exception cref="InvalidOperationException">宿主未注册 <c>ILocalizationService</c> 或 <c>IMenuRegistry</c>，命令或菜单注册发生冲突。</exception>
     /// <remarks>
-    /// <c>OnStartAsync</c> 早于 Avalonia 就绪，构建窗口必须留到 <see cref="Module"/>；这里按“文案源 → 主题命令 → 视图菜单 → 四项菜单项”
+    /// <c>OnStartAsync</c> 早于 Avalonia 就绪，构建窗口必须留到 <see cref="Module"/>；这里按“文案源 → 主题与插件中心命令 → 视图菜单 → 四项视图菜单项 → 扩展菜单与插件中心项”
     /// 的顺序注册，使窗口构造时命令与标题键都可解析。任一步抛出异常时释放本次已登记的菜单与命令句柄并把异常交给管理器；
     /// 文案源没有移除接口，已追加的来源按 <c>DESIGN-0005</c> §8 的已知缺口保留。
     /// </remarks>
@@ -143,8 +147,10 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
         {
             _context.Localization.AddSource(_stringSource);
             RegisterThemeCommands();
+            RegisterPluginCenterCommand();
             RegisterViewMenu();
-            s_logger.LogInformation("壳插件已启动：主题命令、视图菜单与文案源已注册。");
+            RegisterExtensionMenu();
+            s_logger.LogInformation("壳插件已启动：主题与插件中心命令、视图与扩展菜单及文案源已注册。");
 
             return Task.FromResult(true);
         }
@@ -202,6 +208,48 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
         ExecuteAsync = async (_, _) => await ApplyThemeAsync(preference).ConfigureAwait(false),
     };
 
+    /// <summary>注册宿主级 <c>lyre.plugins.center</c> User 命令，菜单入口与后续命令面板共用同一身份。</summary>
+    private void RegisterPluginCenterCommand()
+    {
+        _pluginCenterCommandHandle = _context.Commands.Value.RegisterCommand(new CommandDescriptor
+        {
+            CommandId = "lyre.plugins.center",
+            DisplayName = "Plugins…",
+            TitleKey = ShellStringKeys.MenuPluginCenter,
+            Surfaces = CommandSurface.User,
+            Description = "Open the Plugin Center to inspect plugins, dependencies, and self-check diagnostics",
+            DescriptionKey = ShellStringKeys.CommandPluginCenterDescription,
+            Keywords = ["插件", "插件中心", "扩展", "plugins", "plugin center", "extensions"],
+            ExecuteAsync = async (_, cancellationToken) => await OpenPluginCenterAsync(cancellationToken).ConfigureAwait(false),
+        });
+    }
+
+    /// <summary>打开插件中心；宿主服务缺席或提供者打开失败时返回失败结果。</summary>
+    private async Task<CommandResult> OpenPluginCenterAsync(CancellationToken cancellationToken)
+    {
+        IPluginCenterHost? host = _context.PluginCenterHost;
+        if (host is null)
+        {
+            s_logger.LogWarning("插件中心宿主未注册，无法打开插件中心。");
+            return CommandResult.Failed("插件中心宿主不可用。");
+        }
+
+        try
+        {
+            await host.OpenAsync(cancellationToken).ConfigureAwait(false);
+            return CommandResult.Success();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogError(ex, "打开插件中心失败。");
+            return CommandResult.Failed("打开插件中心失败。");
+        }
+    }
+
     /// <summary>注册「视图」顶层菜单与浅色/深色/跟随系统/命令面板四个菜单项。</summary>
     /// <remarks>
     /// 菜单项只携带 <c>CommandId</c>，不保存回调或手势；标题与手势由窗口按命令注册表、键表和本地化服务解析。
@@ -236,6 +284,21 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
             titleKey,
             $"lyre.theme.{id}",
             order));
+    }
+
+    /// <summary>注册「扩展」顶层菜单与「插件…」叶子，叶子只声明宿主命令 Id，不拥有实现。</summary>
+    private void RegisterExtensionMenu()
+    {
+        IMenuRegistry menus = _context.Menus;
+        _extensionsMenuHandle = menus.RegisterMenu(
+            new MenuDefinition("extensions", ShellStringKeys.MenuExtensions, 50));
+        _pluginCenterItemHandle = menus.RegisterItem(new MenuItemDefinition(
+            "extensions",
+            "lyre.shell.pluginCenter",
+            ShellStringKeys.MenuPluginCenter,
+            "lyre.plugins.center",
+            10));
+        s_logger.LogInformation("扩展菜单已注册：插件…。");
     }
 
     /// <summary>把主题命令执行转成主题服务的一次意图；失败只记日志并返回失败结果。</summary>
@@ -315,6 +378,10 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
         _viewItemHandles.Clear();
         _viewMenuHandle?.Dispose();
         _viewMenuHandle = null;
+        _pluginCenterItemHandle?.Dispose();
+        _pluginCenterItemHandle = null;
+        _extensionsMenuHandle?.Dispose();
+        _extensionsMenuHandle = null;
     }
 
     /// <summary>释放当前登记的三个主题命令句柄；重复调用幂等。</summary>
@@ -324,5 +391,7 @@ public sealed class ShellModule : BasePicoModule<IWorkbenchShell>, ISupportSlotM
             handle.Dispose();
 
         _themeCommandHandles.Clear();
+        _pluginCenterCommandHandle?.Dispose();
+        _pluginCenterCommandHandle = null;
     }
 }

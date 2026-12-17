@@ -1,4 +1,6 @@
 using Cangming.PicoPlugins.Core;
+using ImageLyre.Bootstrap.Diagnostics;
+using ImageLyre.Contracts.Diagnostics;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -22,6 +24,7 @@ public sealed class AppBootstrapService : IHostedService
     private readonly IServiceProvider _services;
     private readonly IPluginManager _pluginManager;
     private readonly ILogger<AppBootstrapService> _logger;
+    private readonly StartupReport _report;
 
     /// <summary>创建 HostPlan 执行服务。</summary>
     /// <param name="plan">Host 阶段 Plan，由组合根注册为单例。</param>
@@ -51,6 +54,7 @@ public sealed class AppBootstrapService : IHostedService
         _services = services;
         _pluginManager = pluginManager;
         _logger = logger;
+        _report = report;
     }
 
     /// <summary>按扁平顺序执行 HostPlan，并在每一步结束后写入报告。</summary>
@@ -58,10 +62,23 @@ public sealed class AppBootstrapService : IHostedService
     /// <returns>Plan 执行完成的任务。</returns>
     /// <exception cref="OperationCanceledException">步骤在取消后中止，宿主启动被取消。</exception>
     /// <exception cref="InvalidOperationException">步骤返回 <see cref="StepOutcome.Failed"/>，宿主启动失败。</exception>
-    public Task StartAsync(CancellationToken cancellationToken)
+    public async Task StartAsync(CancellationToken cancellationToken)
     {
         var context = new HostBootstrapContext(_host, _services, _pluginManager, _logger);
-        return _runner.RunAsync(context, cancellationToken);
+        try
+        {
+            await _runner.RunAsync(context, cancellationToken).ConfigureAwait(false);
+            await TryWriteSuccessPayloadAsync().ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            await TryWriteFailurePayloadAsync(ex).ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>停止本次启动的插件管理器，由宿主关停流程调用。</summary>
@@ -69,4 +86,46 @@ public sealed class AppBootstrapService : IHostedService
     /// <returns>插件停止完成的任务。</returns>
     public Task StopAsync(CancellationToken cancellationToken) =>
         _pluginManager.StopAsync().WaitAsync(cancellationToken);
+
+    private async Task TryWriteFailurePayloadAsync(Exception error)
+    {
+        try
+        {
+            var options = (SelfCheckDiagnosticsOptions?)_services.GetService(typeof(SelfCheckDiagnosticsOptions))
+                ?? new SelfCheckDiagnosticsOptions();
+            var store = (StartupPayloadStore?)_services.GetService(typeof(StartupPayloadStore))
+                ?? new StartupPayloadStore();
+            var payload = StartupPayloadComposer.CreateFailure(_report, options, error);
+            StartupPayloadWriteResult result = await store.WriteAsync(payload, CancellationToken.None)
+                .ConfigureAwait(false);
+            if (!result.Success)
+                _logger.LogError("启动失败载荷写出失败：{Reason}", result.Reason);
+        }
+        catch (Exception writeError)
+        {
+            // 失败载荷是诊断证据，写出失败不能掩盖最初的启动失败。
+            _logger.LogError(writeError, "启动失败载荷写出时抛出异常。");
+        }
+    }
+
+    private async Task TryWriteSuccessPayloadAsync()
+    {
+        var options = (SelfCheckDiagnosticsOptions?)_services.GetService(typeof(SelfCheckDiagnosticsOptions));
+        var store = (StartupPayloadStore?)_services.GetService(typeof(StartupPayloadStore));
+        if (options is null || store is null)
+            return;
+
+        try
+        {
+            StartupPayloadWriteResult result = await store.WriteAsync(
+                StartupPayloadComposer.CreateSuccess(_report, options),
+                CancellationToken.None).ConfigureAwait(false);
+            if (!result.Success)
+                _logger.LogError("启动成功载荷写出失败：{Reason}", result.Reason);
+        }
+        catch (Exception writeError)
+        {
+            _logger.LogError(writeError, "启动成功载荷写出时抛出异常。");
+        }
+    }
 }

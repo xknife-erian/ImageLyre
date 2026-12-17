@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using ImageLyre.Bootstrap.Startup;
+using ImageLyre.Bootstrap.Diagnostics;
 using ImageLyre.Bootstrap.Welcome;
 using ImageLyre.Contracts;
 using ImageLyre.UI.Desktop.Startup;
@@ -24,16 +25,19 @@ public sealed partial class App : Application
     private readonly ILocalizationService _localization;
     private readonly ILoggerFactory _loggerFactory;
     private readonly WelcomeSession? _welcome;
+    private readonly SelfCheckDiagnosticsOptions? _diagnosticsOptions;
 
     /// <summary>创建应用实例。</summary>
     /// <param name="localization">本地化服务，主界面与启动画面共用同一实例。</param>
     /// <param name="loggerFactory">宿主日志工厂，转交给 Presentation 用于构建 Generic Host。</param>
     /// <param name="welcome">Welcome 拉起的会话；调试直连为 <see langword="null"/>。</param>
+    /// <param name="diagnosticsOptions">宿主自检与启动载荷共享的环境选项；为 <see langword="null"/> 时由 Presentation 使用默认值。</param>
     /// <exception cref="ArgumentNullException"><paramref name="localization"/> 或 <paramref name="loggerFactory"/> 为 <see langword="null"/>。</exception>
     public App(
         ILocalizationService localization,
         ILoggerFactory loggerFactory,
-        WelcomeSession? welcome = null)
+        WelcomeSession? welcome = null,
+        SelfCheckDiagnosticsOptions? diagnosticsOptions = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(loggerFactory);
@@ -41,6 +45,7 @@ public sealed partial class App : Application
         _localization = localization;
         _loggerFactory = loggerFactory;
         _welcome = welcome;
+        _diagnosticsOptions = diagnosticsOptions;
         StartupTiming.Mark("App 已构造");
     }
 
@@ -53,7 +58,7 @@ public sealed partial class App : Application
     {
         StartupTiming.Mark("生命周期回调开始");
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-            _ = DesktopStartup.RunAsync(desktop, _localization, _loggerFactory, _welcome);
+            _ = DesktopStartup.RunAsync(desktop, _localization, _loggerFactory, _welcome, _diagnosticsOptions);
 
         base.OnFrameworkInitializationCompleted();
     }
