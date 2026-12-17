@@ -5,7 +5,8 @@
 | 0.1 | 2026-12-17 | 历史 | lukan | 初稿：插件中心为内置核心 Feature，扩展菜单、模态窗口、当前全部产品插件核心、首期只读、槽位基础表；已进入三方评审 |
 | 0.2 | 2026-12-17 | 历史 | lukan | 三位专家第一、二轮辩论后的收敛稿：入口/内容分离与宿主兜底、保护/启动关键性两轴、自检宿主级、槽位投影、报告脱敏、R0 内部只读 |
 | 0.3 | 2026-12-17 | 历史 | lukan | 第三轮应改处置：策略载体定为 release manifest v2；`IPluginCenterHost`/内容提供者接口、窗口所有权与兜底顺序定稿；自检快照/日志尾/启动失败载荷和 `LYRE-SELF-*` 定形；槽位 `ISlotDiagnostics` 投影；插件页用户/诊断分层；旧运行五读数与空态、报告与 CLI 边界明确 |
-| 1.0 | 2026-12-17 | 已定稿（实施前 owner 确认项见 §9） | lukan | 三位专家最终接受；收口最后应改：提供者异常/窗口显示后语义、启动路径只接受 v2 策略、R0 不把尚未实现的 `lyre doctor` 当现有兜底、`lyre.startup/v1` 固定状态目录与文件；设计不再有阻断项 |
+| 1.0 | 2026-12-17 | 历史 | lukan | 三位专家最终接受；收口最后应改：提供者异常/窗口显示后语义、启动路径只接受 v2 策略、R0 不把尚未实现的 `lyre doctor` 当现有兜底、`lyre.startup/v1` 固定状态目录与文件；设计不再有阻断项 |
+| 1.1 | 2026-12-17 | 已定稿（owner 已确认） | lukan | owner 确认：critical 子集按 Shell/Commands/ActionConditions；当前 13 个 protected 为底座阶段策略、不写成永久机制；R1 重启生效版可先公开；报告不导出完整命令行参数；CLI 排期与契约命名定稿；设计收口 |
 
 ## 1 目标与范围
 
@@ -41,7 +42,7 @@
 
 **单一策略载体**：`release.manifest.json` 升级为 `lyre.release-manifest/v2`，保留 `requiredContracts` 与 `officialPlugins`，新增 `protectedPlugins`、`criticalPlugins`；`ReleaseManifestReader` 读取并校验 v2，启动路径**只接受 v2**，v1 仅允许迁移/工具读取、不得用于启动保护；v1、未知 schema、缺失或非法文件一律产生 `LYRE-PROTECT-001` 并按宿主失败面处理，不能静默降级成空保护。Desktop 与 CLI 组合根使用同一 `IPluginProtectionPolicy` 实例，插件中心按 Id 查询，不在 Feature 或代码常量硬编码名单。`IPluginProtectionPolicy` 为宿主基础设施只读服务（读取 v2 并带 `PolicyVersion`），注册位置写入 `DESIGN-0005`；`protected` 插件缺失/启动失败产生 `LYRE-PROTECT-002` 诊断；非法用户操作被策略拒绝使用 `LYRE-PROTECT-003`。
 
-`critical` 当前建议子集为 `lyre.shell.workbench`、`lyre.module.commands`、`lyre.module.actionconditions`（没有 Shell/命令链就无法使用软件）；`lyre.feature.plugins` 是 protected 但非 critical，以便其启动失败时由宿主入口兜底。`StartPluginsStep` 及宿主组合根必须在启动后按 `IPluginProtectionPolicy` 显式检查 critical 插件状态，不能只依赖启动顺序或失败传播“碰巧”成立；critical 缺失/失败产生启动失败或受限结果，protected 非关键插件失败只进入降级并显示影响。`critical` 子集是策略数据，可调整而不改窗口/机制，但调整必须经过宿主发布策略并同步测试。
+`critical` 当前策略子集为 `lyre.shell.workbench`、`lyre.module.commands`、`lyre.module.actionconditions`（没有 Shell/命令链就无法使用软件），owner 已确认；`lyre.feature.plugins` 是 protected 但非 critical，以便其启动失败时由宿主入口兜底。`StartPluginsStep` 及宿主组合根必须在启动后按 `IPluginProtectionPolicy` 显式检查 critical 插件状态，不能只依赖启动顺序或失败传播“碰巧”成立；critical 缺失/失败产生启动失败或受限结果，protected 非关键插件失败只进入降级并显示影响。`critical` 子集是策略数据，可调整而不改窗口/机制，但调整必须经过宿主发布策略并同步测试。
 
 ## 3 当前发行策略与保护
 
@@ -63,7 +64,7 @@
 | `lyre.capability.platform` | 平台能力 | 是 | 否 |
 | `lyre.capability.performance` | 性能监控 | 是 | 否 |
 
-**与既有文档的偏差**：`ADR-0001` 与 PRD 的“官方预装、可替换/可禁用”描述与本发行策略“全部产品插件受保护、用户不可停用/卸载”存在口径冲突；本设计不改变机制层，只将当前发行策略登记为 v2 策略数据。实施前必须修订 ADR/PRD 或在计划中登记为显式发行偏差，不能在未同步文档时宣称两条口径同时成立。
+**与既有文档的偏差**：`ADR-0001` 与 PRD 的“官方预装、可替换/可禁用”描述与本发行策略“全部产品插件受保护、用户不可停用/卸载”存在口径冲突；本设计不改变机制层，只将当前发行策略登记为 v2 策略数据。owner 已确认在底座阶段先按本设计执行，不把 13 个 protected 写成永久机制身份；ADR/PRD 差异登记为当前发行偏差，待 G4/市场阶段重新评估并同步修订，不能在未同步文档时宣称两条口径同时成立。
 
 ## 4 入口、窗口与失败路径
 
@@ -99,6 +100,8 @@ public interface IPluginCenterHost
 }
 ```
 
+上述两个接口归 `ImageLyre.Shell.Contracts`，不引用 Avalonia 窗口类型；窗口由正常路径的插件中心 Feature 打开，宿主兜底窗口由宿主打开。
+
 - 插件中心 Feature 在 `OnStartAsync` 注册内容提供者，在 `OnStopAsync` 释放注册；提供者打开自己的模态窗口（像 About/Preference 一样取主窗口拥有者），宿主命令只调用 `IPluginCenterHost.OpenAsync`，不直接依赖 Feature 类型。
 - 没有提供者、提供者抛异常且尚未显示窗口时，宿主打开同一入口的兜底诊断窗口，使用 `IPluginGovernance`、`IPluginProtectionPolicy` 与 `ISelfCheckDiagnostics` 的最小内容；凡是逃出 `OpenAsync` 的异常一律视为窗口尚未显示，窗口显示后的异常必须由提供者内部捕获并关闭自身，不得再向外抛，宿主不得叠加第二个模态窗口。Feature 在停止/释放时撤销提供者，宿主后续点击落到兜底内容。
 - Shell 本身失败时只能由 Welcome/启动画面失败面、`lyre.startup/v1` 文件、日志和现有 CLI 承担；不假装应用内菜单存在。
@@ -111,7 +114,7 @@ public interface IPluginCenterHost
 
 ### 5.1 治理、保护与策略
 
-`IPluginGovernance` 的 `PluginSnapshot` 继续提供插件、依赖树、诊断与受限模式，**不修改 `PluginRecord`、`lyre.plugins/v1` 与现有 CLI Schema**。插件中心新增宿主只读 `IPluginProtectionPolicy`（`PolicyVersion`、`IsProtected`/`IsCritical`），与 v2 发行清单同源、Desktop/CLI 共用；插件中心按 Id 连接治理记录与策略，不向 `PluginRecord` 加字段。`IsAdmitted`、`PackageId` 等准入/安装信息暂不加入冻结的 v1 schema，未来管理/运营用新的版本化投影提供；`Origin` 继续只表示 cangming 运行域，不冒充用户理解的安装来源。
+`IPluginGovernance` 的 `PluginSnapshot` 继续提供插件、依赖树、诊断与受限模式，**不修改 `PluginRecord`、`lyre.plugins/v1` 与现有 CLI Schema**。插件中心新增宿主只读 `IPluginProtectionPolicy`（`PolicyVersion`、`IsProtected`/`IsCritical`），契约归 `ImageLyre.Contracts.Governance`，与 v2 发行清单同源、Desktop/CLI 共用；插件中心按 Id 连接治理记录与策略，不向 `PluginRecord` 加字段。`IsAdmitted`、`PackageId` 等准入/安装信息暂不加入冻结的 v1 schema，未来管理/运营用新的版本化投影提供；`Origin` 继续只表示 cangming 运行域，不冒充用户理解的安装来源。
 
 `IPluginOperationAvailability` 是后续管理动作的能力投影（操作、Unavailable 原因、是否需要重启）；R0 对每个插件返回全部不可用及原因，UI 不自行推断能力或显示按钮。安装服务与未来生命周期协调器在执行前同时检查 `IPluginProtectionPolicy` 与准入策略；窗口不直接调用 `IPluginManager`、安装服务或状态机。签名、发布者、权限、许可、信任状态属于后续版本化投影，本期不显示空列或伪造字段。
 
@@ -138,15 +141,15 @@ public sealed record LogTailResult(
 
 `SelfCheckSnapshot` 的事实字段固定为：`SchemaVersion`（`lyre.selfcheck/v1`）、`CapturedAt`、`LaunchId`、`SessionId`、`AppVersion`、`BuildConfig`、`BuildHash`、Git 提交/分支、OS/运行时/进程架构、进程 Id/启动时间/可执行文件路径、用户参数（可脱敏）、`StartupSteps`（步骤 Id/组/阶段/结局/耗时/回滚/诊断，来自 `StartupReport` 与 `StartupTiming` 的共同时间轴）、工作集内存、实际日志目录/最近日志文件、Welcome/App 会话关联、`Issues`（错误码/消息/字段归属）与各可用性状态。Git、日志路径等采不到时标为不可用/未知原因，不把“不适用”和“采集失败”混成空串；`LYRE-SELF-*` 为封闭诊断码集（`001` 快照不可用、`002` 日志不可读/截断、`003` 启动报告不可用、`004` 字段不可用、`005` 报告写出失败，具体命名在实现前补齐），自检错误不进入治理诊断，也不经治理包装器。
 
-**原始快照与脱敏报告分离**：`SelfCheckSnapshot` 是宿主进程内的结构化事实，不作为 CLI/Agent 公共输出；`SelfCheckReportFormatter` 输出脱敏报告模型（`lyre.selfcheck/v1` 的公共 JSON/摘要）和可读文本。摘要默认不含原始日志正文，脱敏用户名/主机名/会话/命令参数，保留可执行的下一步；支持包导出必须显式勾选日志尾、先预览再写文件，日志尾按行数与字节双上限、带截断标记，报告总量受 SYS-005 的 20 MB 口径约束，原子写、UTF-8、文件名带时间戳与构建哈希，不自动联网。日志读取使用实际日志目录（含临时目录回退与轮转说明），不重算默认路径；读取异步、可取消、有界，不在 UI 线程做无界 I/O。
+**原始快照与脱敏报告分离**：`SelfCheckSnapshot` 是宿主进程内的结构化事实，不作为 CLI/Agent 公共输出；`SelfCheckReportFormatter` 输出脱敏报告模型（`lyre.selfcheck/v1` 的公共 JSON/摘要）和可读文本。摘要默认不含原始日志正文，脱敏用户名/主机名/会话/命令参数，保留可执行的下一步；支持包导出必须显式勾选日志尾、先预览再写文件，日志尾按行数与字节双上限、带截断标记，报告总量受 SYS-005 的 20 MB 口径约束，原子写、UTF-8、文件名带时间戳与构建哈希，不自动联网。**owner 已确认不提供完整命令行参数导出**，命令行参数只保留无路径/无会话值的模式开关，支持包和摘要都不得还原原始参数。日志读取使用实际日志目录（含临时目录回退与轮转说明），不重算默认路径；读取异步、可取消、有界，不在 UI 线程做无界 I/O。
 
-**CLI/Agent 出口**：本设计确立 `lyre.selfcheck/v1` 作为自检事实/报告契约，后续 CLI 任务将其登记进 `lyre schema` 并提供只读命令或 `lyre doctor` 的版本化映射；现有 `lyre.doctor/v1` Schema 保持冻结、不做不兼容改动。R0 仅共享宿主实现与报告格式化，不新增 CLI 子命令；R0 的故障兜底使用现有 `lyre plugins`、`lyre.startup/v1` 与日志，`lyre doctor` 不在 R0 既有命令中。不得出现桌面专属的第三套采集。
+**CLI/Agent 出口**：CLI 方案定为：后续 CLI 任务按现有 P0 契约实现 `lyre doctor`（环境、路径、沙箱宿主、版本，输出保持 `lyre.doctor/v1`），并新增 `lyre selfcheck --json` 输出脱敏的 `lyre.selfcheck/v1` 完整报告；两者共用宿主 `ISelfCheckDiagnostics`，`lyre schema` 同步登记 `lyre.selfcheck/v1`，`lyre.doctor/v1` 不做不兼容改动。契约归 `ImageLyre.Contracts.Diagnostics`，实现由桌面与 CLI 共享宿主层提供。R0 不实现上述命令，仅共享宿主实现与报告格式化；R0 故障兜底使用现有 `lyre plugins`、`lyre.startup/v1` 与日志，`lyre doctor` 不在 R0 既有命令中。不得出现桌面专属的第三套采集。
 
 **启动失败载荷**：宿主约定固定文件 `%LOCALAPPDATA%\ImageLyre\startup-last.json`（schema `lyre.startup/v1`，宿主状态目录可注入，原子写），以 `LaunchId` 关联同一次启动；文件记录失败/成功步骤、根因类型与消息、日志目录、启动报告路径、构建哈希。App 在启动失败和主窗口显示前尽量写入；Welcome 与 `--dev` 启动画面按同一固定路径只读读取，显示摘要、失败步骤、复制与打开日志；文件不存在或读取失败时显示最小原因与日志目录，不阻塞启动。若该状态目录不可写、现有日志逻辑回退到临时目录，宿主须通过 Welcome 会话管道或退出信息同时携带实际日志目录与回退原因，失败面不得只凭固定路径推断日志位置；若写入与通道都失败，失败面仍显示最小原因与明确的可查日志目录说明，不能把错误吞掉。`StartupReport` 只在内存中的现状由宿主负责落盘为最后一次启动报告，采集/写入失败不反噬启动。
 
 ### 5.3 槽位基础表与投影
 
-当前 cangming v1 的 `ISlotManager.GetAllSlots/GetSlotContents/SlotContentChanged` 只作为宿主 `ISlotDiagnostics` 的适配器输入；窗口、测试、报告只消费 Lyre 侧只读投影，不能把 v1 API 写进 UI 契约：
+当前 cangming v1 的 `ISlotManager.GetAllSlots/GetSlotContents/SlotContentChanged` 只作为宿主 `ISlotDiagnostics` 的适配器输入；`ISlotDiagnostics`/`SlotTableSnapshot` 契约归 `ImageLyre.Contracts.Diagnostics`，窗口、测试、报告只消费 Lyre 侧只读投影，不能把 v1 API 写进 UI 契约：
 
 ```csharp
 public interface ISlotDiagnostics
@@ -212,7 +215,7 @@ public sealed record SlotTableRow(
 
 R0（本设计）：插件中心只读窗口、自检/依赖/槽位基础表/启动日志/脱敏报告，旧停靠面板/工具栏刷新/旧菜单/旧 refresh 命令退役；不宣称 CORE-12/IX-12。
 
-R1（后续独立任务）：接现有 G4 `IPluginInstallService.Stage` 与 `IPluginAdmissionPolicy`，提供本地包安装/更新/卸载/禁用并明确**重启后生效**；安装前展示包身份、版本、宿主兼容区间、来源/权限等真源能提供的字段，核心保护在服务层拒绝；仍不等于 CORE-12 的“无需重启”，对外不得冒充完成，CORE-12 保持开放。
+R1（后续独立任务）：接现有 G4 `IPluginInstallService.Stage` 与 `IPluginAdmissionPolicy`，提供本地包安装/更新/卸载/禁用并明确**重启后生效**；安装前展示包身份、版本、宿主兼容区间、来源/权限等真源能提供的字段，核心保护在服务层拒绝；owner 已允许该“重启生效”版本先对外发布，但仍不等于 CORE-12 的“无需重启”，不得冒充完成，CORE-12 保持开放。
 
 R2（G3/G-QUIESCE 后）：宿主生命周期协调器处理运行期启用/禁用/重启、依赖与槽位撤销、失败回滚与审计；窗口再评估非模态/进度交互，仍经协调器与策略检查，不直接调用 `IPluginManager`。
 
@@ -222,16 +225,18 @@ R3（市场阶段）：市场目录、发布者/签名/权限/许可、更新通
 
 - **策略/核心**：`release.manifest.json` v2 携带 `officialPlugins`/`protectedPlugins`/`criticalPlugins`，`ReleaseManifestReader` 校验；13 个产品插件 protected、critical 子集按 §2.2；`IPluginProtectionPolicy` 宿主共享、Feature 不硬编码名单；`critical` 缺失/失败由宿主启动步骤显式判断；protected 非关键失败降级；`lyre.plugins/v1` 与 `PluginRecord` 不新增字段；ADR/PRD 偏差已登记并同步修订。
 - **入口/兜底**：Shell 注册“扩展→插件…”及宿主 `lyre.plugins.center` 命令；`IPluginCenterHost`/`IPluginCenterContentProvider` 有测试覆盖注册顺序、停止撤销、提供者缺失/抛异常兜底、已显示后异常不叠加窗口；Shell 未启动时 `lyre.startup/v1` 失败面可用；正常只有一个菜单入口；`lyre.plugins.refresh` 删除并登记破坏性变更；旧菜单/工具栏/停靠面板退役。
-- **自检**：`ISelfCheckDiagnostics` 桌面与 CLI 同实现、可选延迟解析；`SelfCheckSnapshot`/`LogTailResult` 字段、可用性、`LYRE-SELF-*` 封闭集、实际日志目录、有界异步日志、摘要/导出脱敏与上限/预览/截断、自检错误不污染治理；`lyre.startup/v1` 固定状态文件写入/读取；`ISlotDiagnostics` 与自检报告共用槽位投影；R0 的 CLI 兜底使用现有 `lyre plugins`/日志/启动载荷，`lyre.selfcheck/v1` 的 JSON schema 与后续命令另行登记。
+- **自检**：`ISelfCheckDiagnostics` 桌面与 CLI 同实现、可选延迟解析；`SelfCheckSnapshot`/`LogTailResult` 字段、可用性、`LYRE-SELF-*` 封闭集、实际日志目录、有界异步日志、摘要/导出脱敏与上限/预览/截断、不导出完整命令行参数、自检错误不污染治理；`lyre.startup/v1` 固定状态文件写入/读取；`ISlotDiagnostics` 与自检报告共用槽位投影；R0 的 CLI 兜底使用现有 `lyre plugins`/日志/启动载荷，后续 `lyre doctor` + `lyre selfcheck --json`（`lyre.selfcheck/v1`）登记 schema 与命令。
 - **槽位**：窗口/测试不引用 `ISlotManager`；v1 适配器输出稳定 `SlotTableSnapshot`，`SlotContentChanged` 合并整表失效；缺失服务/空槽位/类型不可映射有降级；未来 v2 只替换适配器与投影版本。
 - **窗口**：About 同款模态、单实例、插件/诊断两组导航、首屏健康结论、插件自身只读行、用户层不暴露 critical/Module 等技术列、空态说明、旧运行五读数与来源/降级、语言切换、合并刷新、关闭/停止竞态、报告失败路径均有测试；不宣称 CORE-12/IX-12。
 - **文档同步**：IX-12/IX-13、外观规格的“插件”菜单与“唯一模态窗口”口径、PRD 的“官方预装、可替换”、`DESIGN-0005` 宿主基础设施表（`IPluginProtectionPolicy`、`ISelfCheckDiagnostics`、`ISlotDiagnostics`、`IPluginCenterHost`）、`DESIGN-0006` 的 `lyre.plugins.refresh` 删除、`DESIGN-0008` 菜单兜底、CLI 契约/`lyre schema`、Feature/Shell README 与 QA/smoke 旧入口检查、Feature.Plugins README 中 `lyre.capability.broken` 旧 Id 等文档误差。
 
-## 9 待评审/待 owner 确认
+## 9 Owner 确认与设计收口
 
-1. `critical` 当前子集是否采用 Shell/Commands/ActionConditions，其余保护插件只降级不阻断；13 个 protected 与 critical 子集写入 v2 发行清单；ADR/PRD 的“官方可替换/可禁用”偏差如何裁定。
-2. 当前发行策略是否确认“13 个全部 protected、用户不可停用/卸载”；长期 G4/市场阶段是否收缩保护集合。
-3. R0 只作内部 G2/G3、不对外宣称 CORE-12/IX-12；R1 的“重启生效”本地安装/更新/卸载/禁用是否允许先公开但 CORE-12 继续开放。
-4. 报告隐私默认口径：摘要不含日志正文与命令参数；支持包日志尾勾选/预览/上限，是否允许导出完整命令行参数。
-5. `lyre.selfcheck/v1` 的 CLI 命令排期：R0 只共享宿主实现与报告格式化，后续 CLI 任务是否按本设计登记 schema/命令；`lyre.doctor/v1` 的映射由 CLI 契约任务决定。
-6. `IPluginCenterHost`/内容提供者的契约命名与归属程序集在实施前由设计负责人确认；本设计已固定职责、注册顺序与兜底语义。
+2026-12-17，owner 已确认以下实施口径，设计 1.1 收口：
+
+1. `critical` 子集采用 Shell/Commands/ActionConditions，其余保护插件只降级不阻断；13 个 `protected` 与 `critical` 子集写入 v2 发行清单。
+2. 当前底座阶段按“13 个 protected、用户不可停用/卸载”执行，不写成永久机制身份；ADR/PRD 的“官方可替换/可禁用”差异登记为当前发行偏差，待 G4/市场阶段重新评估。
+3. R0 只作内部 G2/G3、不对外宣称 CORE-12/IX-12；R1 的“重启生效”本地安装/更新/卸载/禁用允许先公开，但 CORE-12 保持开放。
+4. 报告摘要默认不含日志正文，所有报告和摘要均不导出完整命令行参数，仅保留无路径/无会话值的模式开关；支持包仍需日志尾显式勾选、预览、脱敏与上限。
+5. `lyre selfcheck --json` 与 `lyre.doctor` 的排期和契约按 §5.2：后续 CLI 任务实现 `lyre doctor`（`lyre.doctor/v1` 不变）与 `lyre selfcheck --json`（`lyre.selfcheck/v1` 新登记），共用宿主自检实现；R0 不新增命令。
+6. 契约归属定为：`IPluginProtectionPolicy` 在 `ImageLyre.Contracts.Governance`；`ISelfCheckDiagnostics`、`ISlotDiagnostics` 在 `ImageLyre.Contracts.Diagnostics`；`IPluginCenterHost`/`IPluginCenterContentProvider` 在 `ImageLyre.Shell.Contracts`；宿主实现由 Desktop/Cli 组合根共享注册并同步 `DESIGN-0005`。
