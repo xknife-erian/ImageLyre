@@ -2,7 +2,7 @@
 
 ## 意义
 
-本工程是第 8 套测试，守住 `ImageLyre.UI.Desktop` 的桌面 Presentation 契约：`PresentationPlan` 的组序与步骤顺序、轻量启动画面到主窗体的装配顺序。它把“桌面启动到底按什么顺序发生”变成可断言的数据，而不是只能靠启动日志与人工点窗口确认。当前 `Startup/PresentationPlanTests.cs` 断言 `splash`/`composition`/`show` 三组的固定组序、组容量与扁平后的 Step Id 序列；`DesktopStopPlan` 的关壳/停宿主由 `smoke-m1.ps1` 的退出路径与失败注入实跑覆盖，不在本工程启动真实窗口。
+本工程是第 8 套测试，守住 `ImageLyre.UI.Desktop` 的桌面 Presentation 契约：`PresentationPlan` 的组序与步骤顺序、轻量启动画面到主窗体的装配顺序，以及槽位诊断适配器的只读投影。它把“桌面启动到底按什么顺序发生”与“v1 槽位怎样变成 Lyre 侧四列表”变成可断言的数据，而不是只能靠启动日志与人工点窗口确认。当前 `Startup/PresentationPlanTests.cs` 断言 `splash`/`composition`/`show` 三组的固定组序、组容量与扁平后的 Step Id 序列；`Diagnostics/SlotDiagnosticsAdapterTests.cs` 覆盖四列投影、附件类别映射、接入前后时序、无槽位/无附件/错误降级、事件失效合并与后台异步取消；`DesktopStopPlan` 的关壳/停宿主由 `smoke-m1.ps1` 的退出路径与失败注入实跑覆盖，不在本工程启动真实窗口。
 
 ## 边界（不放什么）
 
@@ -12,7 +12,7 @@
 
 ## 依赖方向
 
-引用 `ImageLyre.UI.Desktop`、`xunit.v3`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` 与 `FluentAssertions`；不引用 `ImageLyre.App`、不引用任何 UI 或插件工程。`PresentationPlan` 与各 Step 是 Presentation 的内部类型，测试经工程里的 `InternalsVisibleTo` 访问，不为了测试把它们改成公开契约。被 `src/ImageLyre.slnx` 引用。
+引用 `ImageLyre.UI.Desktop`（经它取桌面诊断适配器与 `ImageLyre.Contracts.Diagnostics` 投影）、`ImageLyre.Shell.Attachments`（真实 `DockPaneAttachment` 夹具）、`Cangming.PicoPlugins.Avalonias`（真实工具栏/状态栏/内容附件夹具）、`xunit.v3`、`xunit.runner.visualstudio`、`Microsoft.NET.Test.Sdk` 与 `FluentAssertions`；不引用 `ImageLyre.App`、不引用任何 Feature 或 Module 工程。`PresentationPlan` 与各 Step 是 Presentation 的内部类型，测试经工程里的 `InternalsVisibleTo` 访问，不为了测试把它们改成公开契约；槽位消费者只用 `ISlotDiagnostics` 与 `SlotTableSnapshot`，只有适配器接入路径使用 v1 槽位管理器。被 `src/ImageLyre.slnx` 引用。
 
 ## 怎么跑
 
