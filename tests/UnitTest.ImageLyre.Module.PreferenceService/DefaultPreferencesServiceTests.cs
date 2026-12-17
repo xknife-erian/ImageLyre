@@ -358,4 +358,90 @@ public sealed class DefaultPreferencesServiceTests : IDisposable
 
         service.Dispose();
     }
+
+    [Fact(DisplayName = "16.首选项文件路径被目录占据时构造不抛，内存可读写且保存不抛")]
+    public void Test016()
+    {
+        // Arrange
+        Directory.CreateDirectory(_filePath);
+        DefaultPreferencesService? service = null;
+
+        // Act
+        Action create = () => service = CreateService();
+
+        // Assert
+        create.Should().NotThrow();
+        service.Should().NotBeNull();
+        service!.Initialize([new FakeManifestPlugin(new ServiceTestManifest().ToRecordArray())]);
+        service.ModifyPreferenceValue(TestPreferences.Count, 42);
+        service.GetPreferenceValue<int>(TestPreferences.Count).Should().Be(42);
+        Directory.Exists(_filePath).Should().BeTrue();
+        Action dispose = () => service.Dispose();
+        dispose.Should().NotThrow();
+    }
+
+    [Fact(DisplayName = "17.父路径是文件导致目录创建失败时构造不抛，内存可读写且后续保存不抛")]
+    public void Test017()
+    {
+        // Arrange
+        string blockedParent = Path.Combine(_rootDirectory, "blocked-parent");
+        File.WriteAllText(blockedParent, "not a directory");
+        DefaultPreferencesService? service = null;
+
+        // Act
+        Action create = () => service = new DefaultPreferencesService(blockedParent);
+
+        // Assert
+        create.Should().NotThrow();
+        service.Should().NotBeNull();
+        service!.Initialize([new FakeManifestPlugin(new ServiceTestManifest().ToRecordArray())]);
+        service.ModifyPreferenceValue(TestPreferences.Title, "内存标题");
+        service.GetPreferenceValue<string>(TestPreferences.Title).Should().Be("内存标题");
+        File.Exists(blockedParent).Should().BeTrue();
+        Action dispose = () => service.Dispose();
+        dispose.Should().NotThrow();
+    }
+
+    [Fact(DisplayName = "18.首选项文件被独占打开导致读取失败时构造不抛，释放后内存与保存可用")]
+    public void Test018()
+    {
+        // Arrange
+        File.WriteAllText(_filePath, "[Test]\ncount = 1\n");
+        DefaultPreferencesService? service = null;
+
+        // Act
+        using (var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Action create = () => service = CreateService();
+            create.Should().NotThrow();
+        }
+
+        // Assert
+        service.Should().NotBeNull();
+        service!.Initialize([new FakeManifestPlugin(new ServiceTestManifest().ToRecordArray())]);
+        service.ModifyPreferenceValue(TestPreferences.Count, 42);
+        service.GetPreferenceValue<int>(TestPreferences.Count).Should().Be(42);
+        File.ReadAllText(_filePath).Should().Contain("count = 42");
+        Action dispose = () => service.Dispose();
+        dispose.Should().NotThrow();
+    }
+
+    [Fact(DisplayName = "19.ResetPreferencesFile 在文件路径被目录占据时返回 false 且不抛")]
+    public void Test019()
+    {
+        // Arrange
+        Directory.CreateDirectory(_filePath);
+        var service = CreateService();
+        bool resetResult = true;
+
+        // Act
+        Action reset = () => resetResult = service.ResetPreferencesFile();
+
+        // Assert
+        reset.Should().NotThrow();
+        resetResult.Should().BeFalse();
+        Directory.Exists(_filePath).Should().BeTrue();
+        File.Exists(_filePath).Should().BeFalse();
+        service.Dispose();
+    }
 }

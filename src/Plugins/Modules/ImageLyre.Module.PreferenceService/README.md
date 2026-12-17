@@ -19,7 +19,7 @@
 本工程按「先搬后修」移植 `Rays.Module.PreferenceService` 的行为，下列口径与上游一致，改动前先看 `docs/plans/lukan/PLAN-0007-首选项插件移植.md` §5：
 
 - 文件形状是分组 TOML：键的分组名逐层对应表，键名对应表内的项；服务在注册默认记录后会**清空整张表并用内存映射重建**，因此文件里未被任何清单声明的键会被丢弃。
-- 构造时若文件存在就整份反序列化，解析失败直接抛 `TomlException`，既不归档损坏文件也不回落默认值。
+- 构造时若文件存在就整份反序列化，解析失败直接抛 `TomlException`，既不归档损坏文件也不回落默认值；若文件读取或创建因 `IOException`/`UnauthorizedAccessException` 失败，则记录错误并以空 TOML 表继续，内存首选项仍可注册与读写，后续保存沿用失败只记日志的路径。
 - 写入是「改写表 → 立即落盘 → 触发 `PreferenceUpdated`」三步；`MultiModifyPreference` 逐项调用单值写入，因此批量保存会多次落盘。
 - 落盘先写同目录临时文件 `<文件名>.tmp-<guid>`，再 `File.Move(overwrite: true)` 原子替换，遇 `IOException` 或 `UnauthorizedAccessException` 重试三次；三次都失败只记错误日志，内存值保留而文件保持旧内容。
 - 值转换由 `ObjectTomlConverter` 负责：基础类型直存，枚举存字符串，字典与自定义对象存表，集合存数组；读取时按默认值的运行时类型反解。

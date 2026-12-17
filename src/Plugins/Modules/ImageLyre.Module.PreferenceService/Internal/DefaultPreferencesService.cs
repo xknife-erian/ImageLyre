@@ -20,7 +20,7 @@ namespace ImageLyre.Module.PreferenceService.Internal;
 /// 调用方必须自己保证同一时刻只有一个写入方，否则内存映射、文件与事件会各说各话。
 /// </para>
 /// <para>
-/// 异常隔离：缺键与转换失败向调用方抛异常；落盘失败只记错误日志并保留内存值，不让首选项问题演变成启动失败。
+/// 异常隔离：缺键与转换失败向调用方抛异常；文件读取、创建与落盘失败只记错误日志并保留内存值，不让首选项问题演变成启动失败。
 /// </para>
 /// </remarks>
 internal sealed partial class DefaultPreferencesService : IPreferencesService
@@ -40,6 +40,11 @@ internal sealed partial class DefaultPreferencesService : IPreferencesService
     /// <param name="preferencesFileName">首选项文件名，默认 <see cref="DefaultPreferenceInfo.DEFAULT_FILE_NAME"/>。</param>
     /// <exception cref="ArgumentException"><paramref name="configPath"/> 或 <paramref name="preferencesFileName"/> 为空。</exception>
     /// <exception cref="Tomlyn.TomlException">文件存在但内容不是合法 TOML。</exception>
+    /// <remarks>
+    /// 文件读取或创建因 <see cref="IOException"/>、<see cref="UnauthorizedAccessException"/> 失败时记录错误并使用空的 TOML 表继续，
+    /// 内存首选项仍可注册与读写，后续落盘由 <see cref="SavePreferencesFile"/> 按既有失败路径记录并保留内存值。
+    /// 文件存在但内容损坏时的 <see cref="Tomlyn.TomlException"/> 行为保持不变。
+    /// </remarks>
     public DefaultPreferencesService(string configPath,
                                      string preferencesFileName = DefaultPreferenceInfo.DEFAULT_FILE_NAME)
     {
@@ -51,8 +56,16 @@ internal sealed partial class DefaultPreferencesService : IPreferencesService
 
         if (File.Exists(FilePath))
         {
-            var toml = File.ReadAllText(FilePath);
-            _globalPreferencesTable = TomlSerializer.Deserialize<TomlTable>(toml) ?? new TomlTable();
+            try
+            {
+                var toml = File.ReadAllText(FilePath);
+                _globalPreferencesTable = TomlSerializer.Deserialize<TomlTable>(toml) ?? new TomlTable();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                s_logger.LogError(ex, "读取首选项文件失败，路径 {FilePath}；本次使用空首选项并继续。", FilePath);
+                _globalPreferencesTable = new TomlTable();
+            }
         }
         else
         {
@@ -186,7 +199,7 @@ internal sealed partial class DefaultPreferencesService : IPreferencesService
     }
 
     /// <summary>删除并重建首选项文件。</summary>
-    /// <returns>文件被删除重建或原本不存在而直接创建返回 <see langword="true"/>；删除失败返回 <see langword="false"/>。</returns>
+    /// <returns>文件被删除重建或原本不存在而直接创建返回 <see langword="true"/>；删除或重建失败返回 <see langword="false"/>。</returns>
     public bool ResetPreferencesFile()
     {
         try
@@ -196,9 +209,8 @@ internal sealed partial class DefaultPreferencesService : IPreferencesService
                 File.Delete(FilePath);
                 _globalPreferencesTable?.Clear();
                 PreferenceUpdated?.Invoke(this, new PreferencesChangedEventArgs(null, null, null));
-                CreatePreferencesFile();
 
-                return true;
+                return CreatePreferencesFile();
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -208,23 +220,35 @@ internal sealed partial class DefaultPreferencesService : IPreferencesService
             return false;
         }
 
-        CreatePreferencesFile();
-
-        return true;
+        return CreatePreferencesFile();
     }
 
-    private void CreatePreferencesFile()
+    /// <summary>尝试创建首选项文件与所在目录；失败时记录错误并把内存表置为空表。</summary>
+    /// <returns>成功创建文件并进入初始落盘时为 <see langword="true"/>；文件或目录创建失败时为 <see langword="false"/>。</returns>
+    private bool CreatePreferencesFile()
     {
         var directory = Path.GetDirectoryName(FilePath);
 
-        if (!string.IsNullOrEmpty(directory))
-            Directory.CreateDirectory(directory);
+        try
+        {
+            if (!string.IsNullOrEmpty(directory))
+                Directory.CreateDirectory(directory);
 
-        using (var stream = File.Create(FilePath))
-            stream.Flush();
+            using (var stream = File.Create(FilePath))
+                stream.Flush();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogError(ex, "创建首选项文件失败，路径 {FilePath}；本次使用内存首选项并继续。", FilePath);
+            _globalPreferencesTable = new TomlTable();
+
+            return false;
+        }
 
         _globalPreferencesTable = new TomlTable();
         SavePreferencesFile();
+
+        return true;
     }
 
     private void UpdatePreferenceToTomlTable(PreferenceKey key, object newValue)
