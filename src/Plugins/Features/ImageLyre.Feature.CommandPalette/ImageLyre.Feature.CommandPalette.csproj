@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- 命令面板的搜索、最近记录、IME 组合状态与窗口是内部实现，测试工程直接验证它们。 -->
+    <InternalsVisibleTo Include="UnitTest.ImageLyre.Feature.CommandPalette" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 命令面板窗口走 AtomUI/Avalonia 路线包；只引用契约，不引用任何 Feature 或 Module 工程。 -->
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="AtomUI.Desktop.Controls" />
+    <PackageReference Include="Cangming.Logs" />
+    <PackageReference Include="Cangming.PicoPlugins" />
+    <PackageReference Include="Cangming.PicoPlugins.Avalonias" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 命令、按键、习惯与本地化走契约，键表契约来自 Shell.Contracts；不依赖 IMenuRegistry。 -->
+    <ProjectReference Include="..\..\..\Infrastructure\Contracts\ImageLyre.Contracts\ImageLyre.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\Contracts\ImageLyre.Shell.Contracts\ImageLyre.Shell.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>
