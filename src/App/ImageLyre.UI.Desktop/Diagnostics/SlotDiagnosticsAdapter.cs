@@ -12,7 +12,8 @@ namespace ImageLyre.UI.Desktop.Diagnostics;
 /// <see cref="ISlotDiagnostics"/> 与 <see cref="SlotTableSnapshot"/>，不引用 cangming v1 槽位管理器类型。
 /// </para>
 /// <para>
-/// 生命周期与并发：槽位内容变化事件只用于把缓存整表标为失效，多次事件合并为下一次采集的一次重读；
+/// 生命周期与并发：槽位内容变化事件会把缓存整表标为失效，并通过 <see cref="Changed"/> 向外部订阅方转发整表失效信号；
+/// 外部信号的合并与切 UI 线程由订阅方负责，未接入、Detach 或 Dispose 后不再转发；多次内部事件合并为下一次采集的一次重读，
 /// 采集在后台线程读取完整快照，取消令牌可中止读取或等待，读取失败返回带错误的不可用快照且不缓存，后续采集可以重试。
 /// </para>
 /// </remarks>
@@ -30,6 +31,9 @@ public sealed class SlotDiagnosticsAdapter : ISlotDiagnostics, IDisposable
     private long _invalidationVersion;
     private bool _invalidated = true;
     private bool _disposed;
+
+    /// <inheritdoc />
+    public event EventHandler? Changed;
 
     /// <summary>当前是否已接入可用的槽位数据源。</summary>
     public bool IsAttached
@@ -211,6 +215,7 @@ public sealed class SlotDiagnosticsAdapter : ISlotDiagnostics, IDisposable
 
     private void OnSourceChanged(ISlotSource source)
     {
+        EventHandler? handlers;
         lock (_gate)
         {
             if (_disposed || !ReferenceEquals(_source, source))
@@ -219,7 +224,10 @@ public sealed class SlotDiagnosticsAdapter : ISlotDiagnostics, IDisposable
             _cachedSnapshot = null;
             _invalidated = true;
             _invalidationVersion++;
+            handlers = Changed;
         }
+
+        handlers?.Invoke(this, EventArgs.Empty);
     }
 
     private ISlotSource? DetachSourceLocked()

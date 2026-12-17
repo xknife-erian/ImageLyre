@@ -293,6 +293,100 @@ public sealed class SlotDiagnosticsAdapterTests
         adapter.Dispose();
     }
 
+    [Fact(DisplayName = "11.Changed 订阅只转发失效信号，Attach 本身不触发，退订后不再收到")]
+    public void Test011()
+    {
+        // Arrange
+        var source = new FakeSlotSource();
+        var adapter = new SlotDiagnosticsAdapter();
+        int changed = 0;
+        EventHandler handler = (_, _) => changed++;
+
+        // Act & Assert：订阅、接入与第一次失效
+        adapter.Changed += handler;
+        adapter.AttachSource(source);
+        changed.Should().Be(0);
+        source.RaiseChanged();
+        changed.Should().Be(1);
+
+        // Act & Assert：退订后不再转发
+        adapter.Changed -= handler;
+        source.RaiseChanged();
+        changed.Should().Be(1);
+        adapter.Dispose();
+    }
+
+    [Fact(DisplayName = "12.Detach 后 Changed 不再触发，重新 Attach 后订阅者恢复接收")]
+    public void Test012()
+    {
+        // Arrange
+        var source = new FakeSlotSource();
+        var adapter = new SlotDiagnosticsAdapter();
+        int changed = 0;
+        adapter.Changed += (_, _) => changed++;
+        adapter.AttachSource(source);
+        source.RaiseChanged();
+        changed.Should().Be(1);
+
+        // Act：撤下数据源
+        adapter.Detach();
+
+        // Assert
+        source.RaiseChanged();
+        changed.Should().Be(1);
+
+        // Act：重新接入
+        adapter.AttachSource(source);
+        source.RaiseChanged();
+        changed.Should().Be(2);
+        adapter.Dispose();
+    }
+
+    [Fact(DisplayName = "13.Dispose 后源事件仍到达也不再触发 Changed")]
+    public void Test013()
+    {
+        // Arrange
+        var source = new FakeSlotSource();
+        var adapter = new SlotDiagnosticsAdapter();
+        int changed = 0;
+        adapter.Changed += (_, _) => changed++;
+        adapter.AttachSource(source);
+        source.RaiseChanged();
+        changed.Should().Be(1);
+
+        // Act
+        adapter.Dispose();
+
+        // Assert
+        source.RaiseChanged();
+        changed.Should().Be(1);
+    }
+
+    [Fact(DisplayName = "14.事件风暴每个信号都触发 Changed，但 Cache 仍只重读一次并返回最新行")]
+    public async Task Test014()
+    {
+        // Arrange
+        var source = new FakeSlotSource { Rows = [Row("alpha", "Alpha")] };
+        var adapter = new SlotDiagnosticsAdapter();
+        adapter.AttachSource(source);
+        SlotTableSnapshot first = await adapter.CaptureAsync(CancellationToken.None);
+        int changed = 0;
+        adapter.Changed += (_, _) => changed++;
+        source.Rows = [Row("beta", "Beta")];
+
+        // Act
+        for (int index = 0; index < 20; index++)
+            source.RaiseChanged();
+        SlotTableSnapshot second = await adapter.CaptureAsync(CancellationToken.None);
+
+        // Assert
+        changed.Should().Be(20);
+        source.ReadCount.Should().Be(2);
+        first.Rows.Should().ContainSingle().Which.SlotName.Should().Be("alpha");
+        second.Rows.Should().ContainSingle().Which.SlotName.Should().Be("beta");
+        adapter.Dispose();
+    }
+
     private static SlotSourceRow Row(string slotName, string displayName, params IFeatureAttachment[] attachments) =>
         new(slotName, displayName, attachments);
 
