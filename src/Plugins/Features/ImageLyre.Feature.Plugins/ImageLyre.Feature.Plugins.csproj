@@ -6,20 +6,17 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 面板控件走 Avalonia/AtomUI；只消费契约与治理模型，不引用任何 Module。 -->
+    <!-- 窗口走 Avalonia/AtomUI；只消费契约、治理与 Shell 插件中心宿主契约，不引用任何 Module。 -->
     <PackageReference Include="Avalonia" />
     <PackageReference Include="AtomUI.Desktop.Controls" />
     <PackageReference Include="Cangming.Logs" />
     <PackageReference Include="Cangming.PicoPlugins" />
-    <PackageReference Include="Cangming.PicoPlugins.Avalonias" />
-    <PackageReference Include="Cangming.Toolkit" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\Infrastructure\Contracts\ImageLyre.Contracts\ImageLyre.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Infrastructure\Contracts\ImageLyre.Shell.Contracts\ImageLyre.Shell.Contracts.csproj" />
     <ProjectReference Include="..\..\..\Infrastructure\ImageLyre.Governance\ImageLyre.Governance.csproj" />
-    <ProjectReference Include="..\..\..\Infrastructure\ImageLyre.Shell.Attachments\ImageLyre.Shell.Attachments.csproj" />
   </ItemGroup>
 
 </Project>
